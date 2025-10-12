@@ -1,0 +1,29 @@
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Text, ForeignKey
+from sqlalchemy.sql import func
+from sqlalchemy.orm import relationship
+from app.core.database import Base
+
+class Organization(Base):
+    __tablename__ = "organizations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(255), nullable=False, index=True)
+    description = Column(Text, nullable=True)
+    website = Column(String(255), nullable=True)
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    
+    # Relationships
+    user_organizations = relationship("UserOrganization", back_populates="organization")
+    teams = relationship("Team", back_populates="organization")
+    created_by = relationship("User", back_populates="created_organizations")
+    invitations = relationship("Invitation", back_populates="organization")
+    
+    # Lead Management Relationships
+    leads = relationship("Lead", back_populates="organization")
+    lead_sources = relationship("LeadSource", back_populates="organization")
+    
+    def __repr__(self):
+        return f"<Organization(id={self.id}, name='{self.name}')>"

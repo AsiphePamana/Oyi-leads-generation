@@ -1,0 +1,20 @@
+from fastapi import APIRouter
+from .auth import router as auth_router
+from .users import router as users_router
+from .organizations import router as organizations_router
+from .teams import router as teams_router
+from .invitations import router as invitations_router
+from .leads import router as leads_router
+from .lead_sources import router as lead_sources_router
+from .lead_notes import router as lead_notes_router
+
+api_router = APIRouter()
+
+api_router.include_router(auth_router, prefix="/auth", tags=["authentication"])
+api_router.include_router(users_router, prefix="/users", tags=["users"])
+api_router.include_router(organizations_router, prefix="/organizations", tags=["organizations"])
+api_router.include_router(teams_router, prefix="/teams", tags=["teams"])
+api_router.include_router(invitations_router, prefix="/invitations", tags=["invitations"])
+api_router.include_router(leads_router, prefix="/leads", tags=["leads"])
+api_router.include_router(lead_sources_router, prefix="/lead-sources", tags=["lead-sources"])
+api_router.include_router(lead_notes_router, prefix="/lead-notes", tags=["lead-notes"])
