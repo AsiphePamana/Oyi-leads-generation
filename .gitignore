@@ -1,4 +1,4 @@
-# Python
+# Python Backend
 __pycache__/
 *.py[cod]
 *$py.class
@@ -36,6 +36,19 @@ ENV/
 *.db
 *.sqlite3
 
+# Frontend Node.js
+frontend/node_modules/
+frontend/build/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+frontend/.env.development.local
+frontend/.env.test.local
+frontend/.env.production.local
+frontend/npm-debug.log*
+frontend/yarn-debug.log*
+frontend/yarn-error.log*
+
 # IDE
 .vscode/
 .idea/
@@ -61,3 +74,11 @@ celerybeat.pid
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+
+# Import session files (temporary)
+import_sessions/
