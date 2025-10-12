@@ -11,6 +11,8 @@ from .email_template import EmailTemplate, TemplateType
 from .campaign import Campaign, CampaignStatus, CampaignType
 from .email_send import EmailSend, EmailStatus
 from .email_event import EmailEvent, EventType
+from .ai_request import AIRequest, AIRequestType, AIRequestStatus, AIGeneratedContent, LeadScore
+from .scraping_job import ScrapingJob, ScrapedLead, ScrapingQuota, ScrapingSource, ScrapingStatus
 
 __all__ = [
     "User", 
@@ -26,5 +28,7 @@ __all__ = [
     "EmailTemplate", "TemplateType",
     "Campaign", "CampaignStatus", "CampaignType",
     "EmailSend", "EmailStatus",
-    "EmailEvent", "EventType"
+    "EmailEvent", "EventType",
+    "AIRequest", "AIRequestType", "AIRequestStatus", "AIGeneratedContent", "LeadScore",
+    "ScrapingJob", "ScrapedLead", "ScrapingQuota", "ScrapingSource", "ScrapingStatus"
 ]

@@ -29,5 +29,13 @@ class Organization(Base):
     email_templates = relationship("EmailTemplate", back_populates="organization")
     campaigns = relationship("Campaign", back_populates="organization")
     
+    # AI Relationships
+    ai_requests = relationship("AIRequest", back_populates="organization")
+    ai_generated_content = relationship("AIGeneratedContent", back_populates="organization")
+    
+    # Scraping Relationships
+    scraping_jobs = relationship("ScrapingJob", back_populates="organization")
+    scraping_quotas = relationship("ScrapingQuota", back_populates="organization")
+    
     def __repr__(self):
         return f"<Organization(id={self.id}, name='{self.name}')>"

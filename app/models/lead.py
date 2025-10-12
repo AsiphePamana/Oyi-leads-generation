@@ -87,6 +87,9 @@ class Lead(Base):
     # Email Campaign Relationships
     email_sends = relationship("EmailSend", back_populates="lead", cascade="all, delete-orphan")
     
+    # AI Relationships
+    scores = relationship("LeadScore", back_populates="lead", cascade="all, delete-orphan")
+    
     def __repr__(self):
         return f"<Lead(id={self.id}, name='{self.first_name} {self.last_name}', email='{self.email}', status='{self.status}')>"
     

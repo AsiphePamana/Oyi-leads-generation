@@ -42,5 +42,13 @@ class User(Base):
     email_templates = relationship("EmailTemplate", back_populates="created_by")
     campaigns = relationship("Campaign", back_populates="created_by")
     
+    # AI Relationships
+    ai_requests = relationship("AIRequest", back_populates="user")
+    ai_generated_content = relationship("AIGeneratedContent", back_populates="user")
+    
+    # Scraping Relationships
+    scraping_jobs = relationship("ScrapingJob", back_populates="user")
+    scraping_quotas = relationship("ScrapingQuota", back_populates="user")
+    
     def __repr__(self):
         return f"<User(id={self.id}, email='{self.email}', role='{self.role}')>"

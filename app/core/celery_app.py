@@ -8,7 +8,8 @@ celery_app = Celery(
     backend=settings.REDIS_URL,
     include=[
         "app.workers.email_tasks",
-        "app.workers.campaign_tasks"
+        "app.workers.campaign_tasks",
+        "app.workers.scraping_tasks"
     ]
 )
 
@@ -18,6 +19,7 @@ celery_app.conf.update(
     task_routes={
         "app.workers.email_tasks.*": {"queue": "email"},
         "app.workers.campaign_tasks.*": {"queue": "campaigns"},
+        "app.workers.scraping_tasks.*": {"queue": "scraping"},
     },
     
     # Task serialization

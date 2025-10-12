@@ -52,6 +52,30 @@ class Settings(BaseSettings):
     
     # AI Configuration
     OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "")
+    OPENAI_MODEL: str = os.getenv("OPENAI_MODEL", "gpt-4")
+    OPENAI_MAX_TOKENS: int = int(os.getenv("OPENAI_MAX_TOKENS", "2000"))
+    OPENAI_TEMPERATURE: float = float(os.getenv("OPENAI_TEMPERATURE", "0.7"))
+    
+    # AI Features
+    AI_EMAIL_GENERATION_ENABLED: bool = os.getenv("AI_EMAIL_GENERATION_ENABLED", "true").lower() == "true"
+    AI_RESPONSE_ANALYSIS_ENABLED: bool = os.getenv("AI_RESPONSE_ANALYSIS_ENABLED", "true").lower() == "true"
+    AI_LEAD_SCORING_ENABLED: bool = os.getenv("AI_LEAD_SCORING_ENABLED", "true").lower() == "true"
+    
+    # AI Rate Limiting
+    AI_REQUESTS_PER_MINUTE: int = int(os.getenv("AI_REQUESTS_PER_MINUTE", "60"))
+    AI_REQUESTS_PER_HOUR: int = int(os.getenv("AI_REQUESTS_PER_HOUR", "1000"))
+    AI_REQUESTS_PER_DAY: int = int(os.getenv("AI_REQUESTS_PER_DAY", "10000"))
+    
+    # Lead Scraping Configuration
+    SCRAPING_ENABLED: bool = os.getenv("SCRAPING_ENABLED", "true").lower() == "true"
+    GOOGLE_MAPS_API_KEY: str = os.getenv("GOOGLE_MAPS_API_KEY", "")
+    LINKEDIN_API_KEY: str = os.getenv("LINKEDIN_API_KEY", "")
+    FACEBOOK_API_KEY: str = os.getenv("FACEBOOK_API_KEY", "")
+    
+    # Scraping Rate Limits
+    SCRAPING_REQUESTS_PER_MINUTE: int = int(os.getenv("SCRAPING_REQUESTS_PER_MINUTE", "30"))
+    SCRAPING_REQUESTS_PER_HOUR: int = int(os.getenv("SCRAPING_REQUESTS_PER_HOUR", "500"))
+    SCRAPING_REQUESTS_PER_DAY: int = int(os.getenv("SCRAPING_REQUESTS_PER_DAY", "2000"))
     
     class Config:
         env_file = ".env"
