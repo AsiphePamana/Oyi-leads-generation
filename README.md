@@ -18,7 +18,15 @@ A powerful AI-driven lead generation and email campaign management system with c
 - **Progress Tracking**: Real-time import progress with statistics
 - **Duplicate Detection**: Skip existing leads based on email
 - **Background Processing**: Non-blocking imports for large datasets
-- **Error Recovery**: Detailed validation and import error logs
+- **Data Export & Reporting:**
+  - **JSON Export** for API consumption and integration
+  - **CSV Export** for basic spreadsheet analysis
+  - **Excel Export (.xlsx)** for advanced spreadsheet analysis with multiple sheets, formatting, and charts
+  - **PDF Export** for professional reports and presentations with executive summaries
+  - **Comprehensive Data** including all analytics components
+  - **Flexible Time Periods** (7, 30, 90, 365 days)
+  - **Organization Filtering** for multi-tenant analytics
+  - **Structured Export Data** with formatting information for frontend processing
 
 ### 👥 Team Management
 - **Role-Based Access Control**: Super Admin, Admin, Member roles

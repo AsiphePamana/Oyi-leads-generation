@@ -38,5 +38,9 @@ class User(Base):
     lead_notes = relationship("LeadNote", back_populates="created_by")
     lead_activities = relationship("LeadActivity", back_populates="created_by")
     
+    # Email Campaign Relationships
+    email_templates = relationship("EmailTemplate", back_populates="created_by")
+    campaigns = relationship("Campaign", back_populates="created_by")
+    
     def __repr__(self):
         return f"<User(id={self.id}, email='{self.email}', role='{self.role}')>"

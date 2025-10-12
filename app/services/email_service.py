@@ -1,0 +1,290 @@
+import asyncio
+import smtplib
+import ssl
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from email.mime.base import MIMEBase
+from email import encoders
+from typing import List, Optional, Dict, Any
+from datetime import datetime, timezone
+import uuid
+import re
+from jinja2 import Template
+import aiosmtplib
+
+from app.core.config import settings
+from app.core.database import get_db
+from app.models.email_send import EmailSend, EmailStatus
+from app.models.email_event import EmailEvent, EventType
+from app.models.email_template import EmailTemplate
+from app.models.lead import Lead
+from app.models.user import User
+from app.models.organization import Organization
+
+
+class EmailService:
+    """Service for sending and tracking emails"""
+    
+    def __init__(self):
+        self.smtp_host = settings.SMTP_HOST
+        self.smtp_port = settings.SMTP_PORT
+        self.smtp_username = settings.SMTP_USERNAME
+        self.smtp_password = settings.SMTP_PASSWORD
+        self.smtp_use_tls = settings.SMTP_USE_TLS
+        self.smtp_use_ssl = settings.SMTP_USE_SSL
+        self.from_name = settings.EMAIL_FROM_NAME
+        self.from_address = settings.EMAIL_FROM_ADDRESS or settings.SMTP_USERNAME
+        self.reply_to = settings.EMAIL_REPLY_TO or self.from_address
+        self.tracking_domain = settings.EMAIL_TRACKING_DOMAIN
+        self.tracking_enabled = settings.EMAIL_TRACKING_ENABLED
+    
+    def validate_email_config(self) -> bool:
+        """Validate email configuration"""
+        required_fields = [
+            self.smtp_host,
+            self.smtp_username,
+            self.smtp_password,
+            self.from_address
+        ]
+        return all(field for field in required_fields)
+    
+    def render_template_content(
+        self, 
+        template_content: str, 
+        variables: Dict[str, Any]
+    ) -> str:
+        """Render template content with variables using Jinja2"""
+        try:
+            template = Template(template_content)
+            return template.render(**variables)
+        except Exception as e:
+            # If template rendering fails, return original content
+            return template_content
+    
+    def prepare_email_variables(
+        self, 
+        lead: Lead, 
+        user: User, 
+        organization: Organization,
+        email_send: EmailSend
+    ) -> Dict[str, Any]:
+        """Prepare variables for email template rendering"""
+        variables = {
+            # Lead variables
+            "first_name": lead.first_name,
+            "last_name": lead.last_name,
+            "full_name": lead.full_name,
+            "email": lead.email,
+            "phone": lead.phone or "",
+            "company": lead.company or "",
+            "job_title": lead.job_title or "",
+            "estimated_value": str(lead.estimated_value) if lead.estimated_value else "",
+            
+            # Organization variables
+            "organization_name": organization.name,
+            "organization_website": organization.website or "",
+            
+            # Sender variables
+            "sender_first_name": user.first_name or "",
+            "sender_last_name": user.last_name or "",
+            "sender_full_name": f"{user.first_name or ''} {user.last_name or ''}".strip(),
+            "sender_email": user.email,
+            
+            # System variables
+            "current_date": datetime.now().strftime("%B %d, %Y"),
+            "current_time": datetime.now().strftime("%I:%M %p"),
+            "tracking_pixel": self.get_tracking_pixel_url(email_send.tracking_id) if self.tracking_enabled else "",
+            "unsubscribe_link": self.get_unsubscribe_url(email_send.tracking_id),
+        }
+        
+        return variables
+    
+    def get_tracking_pixel_url(self, tracking_id: str) -> str:
+        """Generate tracking pixel URL for email opens"""
+        return f"http://{self.tracking_domain}/api/v1/email/track/open/{tracking_id}"
+    
+    def get_unsubscribe_url(self, tracking_id: str) -> str:
+        """Generate unsubscribe URL"""
+        return f"http://{self.tracking_domain}/api/v1/email/unsubscribe/{tracking_id}"
+    
+    def add_tracking_to_html(self, html_content: str, tracking_id: str) -> str:
+        """Add tracking pixel and click tracking to HTML content"""
+        if not self.tracking_enabled:
+            return html_content
+        
+        # Add tracking pixel (1x1 transparent image)
+        tracking_pixel = f'<img src="{self.get_tracking_pixel_url(tracking_id)}" width="1" height="1" style="display:none;" />'
+        
+        # Add tracking pixel before closing body tag
+        if "</body>" in html_content:
+            html_content = html_content.replace("</body>", f"{tracking_pixel}</body>")
+        else:
+            html_content += tracking_pixel
+        
+        # Add click tracking to links
+        html_content = self.add_click_tracking_to_links(html_content, tracking_id)
+        
+        return html_content
+    
+    def add_click_tracking_to_links(self, html_content: str, tracking_id: str) -> str:
+        """Add click tracking to all links in HTML content"""
+        def replace_link(match):
+            original_url = match.group(1)
+            if original_url.startswith("mailto:") or original_url.startswith("#"):
+                return match.group(0)  # Don't track mailto or anchor links
+            
+            tracked_url = f"http://{self.tracking_domain}/api/v1/email/track/click/{tracking_id}?url={original_url}"
+            return f'href="{tracked_url}"'
+        
+        # Replace href attributes with tracking URLs
+        pattern = r'href="([^"]+)"'
+        return re.sub(pattern, replace_link, html_content)
+    
+    async def send_email_async(
+        self,
+        to_email: str,
+        to_name: str,
+        subject: str,
+        html_content: Optional[str] = None,
+        text_content: Optional[str] = None,
+        tracking_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Send email asynchronously using aiosmtplib"""
+        try:
+            # Create message
+            message = MIMEMultipart("alternative")
+            message["Subject"] = subject
+            message["From"] = f"{self.from_name} <{self.from_address}>"
+            message["To"] = f"{to_name} <{to_email}>" if to_name else to_email
+            message["Reply-To"] = self.reply_to
+            
+            # Add tracking ID to headers for debugging
+            if tracking_id:
+                message["X-Tracking-ID"] = tracking_id
+            
+            # Add text content
+            if text_content:
+                text_part = MIMEText(text_content, "plain")
+                message.attach(text_part)
+            
+            # Add HTML content with tracking
+            if html_content:
+                if tracking_id:
+                    html_content = self.add_tracking_to_html(html_content, tracking_id)
+                html_part = MIMEText(html_content, "html")
+                message.attach(html_part)
+            
+            # Send email
+            await aiosmtplib.send(
+                message,
+                hostname=self.smtp_host,
+                port=self.smtp_port,
+                username=self.smtp_username,
+                password=self.smtp_password,
+                use_tls=self.smtp_use_tls,
+                start_tls=self.smtp_use_tls and not self.smtp_use_ssl
+            )
+            
+            return {
+                "success": True,
+                "message_id": message.get("Message-ID"),
+                "timestamp": datetime.now(timezone.utc)
+            }
+            
+        except Exception as e:
+            return {
+                "success": False,
+                "error": str(e),
+                "timestamp": datetime.now(timezone.utc)
+            }
+    
+    def send_email_sync(
+        self,
+        to_email: str,
+        to_name: str,
+        subject: str,
+        html_content: Optional[str] = None,
+        text_content: Optional[str] = None,
+        tracking_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Send email synchronously using smtplib"""
+        try:
+            # Create message
+            message = MIMEMultipart("alternative")
+            message["Subject"] = subject
+            message["From"] = f"{self.from_name} <{self.from_address}>"
+            message["To"] = f"{to_name} <{to_email}>" if to_name else to_email
+            message["Reply-To"] = self.reply_to
+            
+            # Add tracking ID to headers
+            if tracking_id:
+                message["X-Tracking-ID"] = tracking_id
+            
+            # Add text content
+            if text_content:
+                text_part = MIMEText(text_content, "plain")
+                message.attach(text_part)
+            
+            # Add HTML content with tracking
+            if html_content:
+                if tracking_id:
+                    html_content = self.add_tracking_to_html(html_content, tracking_id)
+                html_part = MIMEText(html_content, "html")
+                message.attach(html_part)
+            
+            # Create SMTP connection
+            if self.smtp_use_ssl:
+                context = ssl.create_default_context()
+                server = smtplib.SMTP_SSL(self.smtp_host, self.smtp_port, context=context)
+            else:
+                server = smtplib.SMTP(self.smtp_host, self.smtp_port)
+                if self.smtp_use_tls:
+                    server.starttls()
+            
+            # Login and send
+            server.login(self.smtp_username, self.smtp_password)
+            text = message.as_string()
+            server.sendmail(self.from_address, to_email, text)
+            server.quit()
+            
+            return {
+                "success": True,
+                "message_id": message.get("Message-ID"),
+                "timestamp": datetime.now(timezone.utc)
+            }
+            
+        except Exception as e:
+            return {
+                "success": False,
+                "error": str(e),
+                "timestamp": datetime.now(timezone.utc)
+            }
+    
+    def test_email_connection(self) -> Dict[str, Any]:
+        """Test email server connection"""
+        try:
+            if self.smtp_use_ssl:
+                context = ssl.create_default_context()
+                server = smtplib.SMTP_SSL(self.smtp_host, self.smtp_port, context=context)
+            else:
+                server = smtplib.SMTP(self.smtp_host, self.smtp_port)
+                if self.smtp_use_tls:
+                    server.starttls()
+            
+            server.login(self.smtp_username, self.smtp_password)
+            server.quit()
+            
+            return {
+                "success": True,
+                "message": "Email connection successful"
+            }
+            
+        except Exception as e:
+            return {
+                "success": False,
+                "error": str(e)
+            }
+
+
+# Global email service instance
+email_service = EmailService()

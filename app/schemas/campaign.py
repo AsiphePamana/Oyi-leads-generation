@@ -1,0 +1,146 @@
+from pydantic import BaseModel, Field, validator
+from typing import Optional, List, Dict, Any
+from datetime import datetime
+from app.models.campaign import CampaignStatus, CampaignType
+
+
+class CampaignBase(BaseModel):
+    """Base campaign schema"""
+    name: str = Field(..., min_length=1, max_length=255)
+    description: Optional[str] = None
+    campaign_type: CampaignType = CampaignType.ONE_TIME
+    email_template_id: int
+    scheduled_at: Optional[datetime] = None
+    target_lead_ids: Optional[str] = None  # JSON array of lead IDs
+    lead_filters: Optional[str] = None     # JSON object with filter criteria
+    send_immediately: bool = False
+    batch_size: int = Field(50, ge=1, le=1000)
+    batch_delay_minutes: int = Field(5, ge=1, le=60)
+
+
+class CampaignCreate(CampaignBase):
+    """Schema for creating campaigns"""
+    organization_id: int
+    
+    @validator('name')
+    def validate_name(cls, v):
+        if not v or not v.strip():
+            raise ValueError('Campaign name cannot be empty')
+        return v.strip()
+    
+    @validator('scheduled_at')
+    def validate_scheduled_at(cls, v, values):
+        if not values.get('send_immediately') and v is None:
+            raise ValueError('Scheduled time is required when not sending immediately')
+        if values.get('send_immediately') and v is not None:
+            raise ValueError('Cannot set scheduled time when sending immediately')
+        if v and v <= datetime.now():
+            raise ValueError('Scheduled time must be in the future')
+        return v
+
+
+class CampaignUpdate(BaseModel):
+    """Schema for updating campaigns"""
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    description: Optional[str] = None
+    campaign_type: Optional[CampaignType] = None
+    email_template_id: Optional[int] = None
+    scheduled_at: Optional[datetime] = None
+    target_lead_ids: Optional[str] = None
+    lead_filters: Optional[str] = None
+    send_immediately: Optional[bool] = None
+    batch_size: Optional[int] = Field(None, ge=1, le=1000)
+    batch_delay_minutes: Optional[int] = Field(None, ge=1, le=60)
+    status: Optional[CampaignStatus] = None
+    
+    @validator('name')
+    def validate_name(cls, v):
+        if v is not None and (not v or not v.strip()):
+            raise ValueError('Campaign name cannot be empty')
+        return v.strip() if v else v
+
+
+class CampaignResponse(CampaignBase):
+    """Schema for campaign responses"""
+    id: int
+    status: CampaignStatus
+    created_by_id: int
+    organization_id: int
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    
+    # Statistics
+    total_recipients: int = 0
+    emails_sent: int = 0
+    emails_delivered: int = 0
+    emails_opened: int = 0
+    emails_clicked: int = 0
+    emails_bounced: int = 0
+    emails_unsubscribed: int = 0
+    
+    # Calculated rates
+    delivery_rate: float = 0.0
+    open_rate: float = 0.0
+    click_rate: float = 0.0
+    bounce_rate: float = 0.0
+    unsubscribe_rate: float = 0.0
+    
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+    
+    class Config:
+        from_attributes = True
+
+
+class CampaignList(BaseModel):
+    """Schema for campaign list responses"""
+    campaigns: List[CampaignResponse]
+    total: int
+    page: int
+    per_page: int
+    pages: int
+
+
+class CampaignStats(BaseModel):
+    """Schema for campaign statistics"""
+    campaign_id: int
+    campaign_name: str
+    status: CampaignStatus
+    
+    # Email metrics
+    total_recipients: int
+    emails_sent: int
+    emails_delivered: int
+    emails_opened: int
+    emails_clicked: int
+    emails_bounced: int
+    emails_unsubscribed: int
+    
+    # Performance rates
+    delivery_rate: float
+    open_rate: float
+    click_rate: float
+    bounce_rate: float
+    unsubscribe_rate: float
+    
+    # Timeline
+    created_at: datetime
+    started_at: Optional[datetime]
+    completed_at: Optional[datetime]
+
+
+class CampaignPreview(BaseModel):
+    """Schema for campaign preview"""
+    campaign_id: int
+    email_template_id: int
+    subject: str
+    html_content: Optional[str]
+    text_content: Optional[str]
+    estimated_recipients: int
+    target_leads: List[Dict[str, Any]]  # Sample of target leads
+
+
+class CampaignAction(BaseModel):
+    """Schema for campaign actions (start, pause, resume, cancel)"""
+    action: str = Field(..., pattern="^(start|pause|resume|cancel)$")
+    reason: Optional[str] = None

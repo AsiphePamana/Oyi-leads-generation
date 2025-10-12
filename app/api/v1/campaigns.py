@@ -1,0 +1,474 @@
+from fastapi import APIRouter, Depends, HTTPException, Query, status, BackgroundTasks
+from sqlalchemy.orm import Session
+from typing import List, Optional
+import json
+from datetime import datetime, timezone
+
+from app.core.database import get_db
+from app.core.security import get_current_user
+from app.models.user import User
+from app.models.campaign import Campaign, CampaignStatus, CampaignType
+from app.models.email_template import EmailTemplate
+from app.models.lead import Lead
+from app.models.organization import Organization
+from app.schemas.campaign import (
+    CampaignCreate, CampaignUpdate, CampaignResponse,
+    CampaignList, CampaignStats, CampaignPreview, CampaignAction
+)
+from app.services.rate_limit_service import rate_limit_service
+from app.workers.campaign_tasks import start_campaign, pause_campaign, resume_campaign, cancel_campaign
+
+router = APIRouter()
+
+
+@router.post("/", response_model=CampaignResponse, status_code=status.HTTP_201_CREATED)
+async def create_campaign(
+    campaign_data: CampaignCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Create a new email campaign"""
+    
+    # Verify organization access
+    organization = db.query(Organization).filter(Organization.id == campaign_data.organization_id).first()
+    if not organization:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    
+    # Verify email template exists and belongs to organization
+    template = db.query(EmailTemplate).filter(
+        EmailTemplate.id == campaign_data.email_template_id,
+        EmailTemplate.organization_id == campaign_data.organization_id
+    ).first()
+    
+    if not template:
+        raise HTTPException(status_code=404, detail="Email template not found or doesn't belong to organization")
+    
+    # Check if campaign name already exists in organization
+    existing_campaign = db.query(Campaign).filter(
+        Campaign.name == campaign_data.name,
+        Campaign.organization_id == campaign_data.organization_id
+    ).first()
+    
+    if existing_campaign:
+        raise HTTPException(
+            status_code=400,
+            detail="Campaign with this name already exists in the organization"
+        )
+    
+    # Validate target leads or filters
+    target_leads_count = 0
+    if campaign_data.target_lead_ids:
+        try:
+            lead_ids = json.loads(campaign_data.target_lead_ids)
+            target_leads_count = db.query(Lead).filter(
+                Lead.id.in_(lead_ids),
+                Lead.organization_id == campaign_data.organization_id,
+                Lead.is_active == True
+            ).count()
+        except json.JSONDecodeError:
+            raise HTTPException(status_code=400, detail="Invalid JSON in target_lead_ids")
+    
+    if target_leads_count == 0 and not campaign_data.lead_filters:
+        raise HTTPException(status_code=400, detail="Campaign must have target leads or lead filters")
+    
+    # Check rate limits for the organization
+    rate_check = rate_limit_service.check_rate_limit(f"org_{campaign_data.organization_id}")
+    if not rate_check["allowed"]:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Rate limit exceeded: {rate_check['reason']}"
+        )
+    
+    # Create campaign
+    campaign = Campaign(
+        name=campaign_data.name,
+        description=campaign_data.description,
+        campaign_type=campaign_data.campaign_type,
+        email_template_id=campaign_data.email_template_id,
+        scheduled_at=campaign_data.scheduled_at,
+        target_lead_ids=campaign_data.target_lead_ids,
+        lead_filters=campaign_data.lead_filters,
+        send_immediately=campaign_data.send_immediately,
+        batch_size=campaign_data.batch_size,
+        batch_delay_minutes=campaign_data.batch_delay_minutes,
+        created_by_id=current_user.id,
+        organization_id=campaign_data.organization_id,
+        status=CampaignStatus.DRAFT
+    )
+    
+    db.add(campaign)
+    db.commit()
+    db.refresh(campaign)
+    
+    return campaign
+
+
+@router.get("/", response_model=CampaignList)
+async def get_campaigns(
+    organization_id: int = Query(..., description="Organization ID"),
+    status: Optional[CampaignStatus] = Query(None, description="Filter by campaign status"),
+    campaign_type: Optional[CampaignType] = Query(None, description="Filter by campaign type"),
+    search: Optional[str] = Query(None, description="Search in name and description"),
+    page: int = Query(1, ge=1, description="Page number"),
+    per_page: int = Query(50, ge=1, le=100, description="Items per page"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get campaigns with filtering and pagination"""
+    
+    # Base query
+    query = db.query(Campaign).filter(
+        Campaign.organization_id == organization_id
+    )
+    
+    # Apply filters
+    if status:
+        query = query.filter(Campaign.status == status)
+    
+    if campaign_type:
+        query = query.filter(Campaign.campaign_type == campaign_type)
+    
+    if search:
+        search_term = f"%{search}%"
+        query = query.filter(
+            (Campaign.name.ilike(search_term)) |
+            (Campaign.description.ilike(search_term))
+        )
+    
+    # Order by creation date (newest first)
+    query = query.order_by(Campaign.created_at.desc())
+    
+    # Get total count
+    total = query.count()
+    
+    # Apply pagination
+    offset = (page - 1) * per_page
+    campaigns = query.offset(offset).limit(per_page).all()
+    
+    # Calculate pagination info
+    pages = (total + per_page - 1) // per_page
+    
+    return CampaignList(
+        campaigns=campaigns,
+        total=total,
+        page=page,
+        per_page=per_page,
+        pages=pages
+    )
+
+
+@router.get("/{campaign_id}", response_model=CampaignResponse)
+async def get_campaign(
+    campaign_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get a specific campaign"""
+    
+    campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    
+    # TODO: Add organization membership check
+    
+    return campaign
+
+
+@router.put("/{campaign_id}", response_model=CampaignResponse)
+async def update_campaign(
+    campaign_id: int,
+    campaign_data: CampaignUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Update a campaign"""
+    
+    campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    
+    # TODO: Add organization membership check
+    
+    # Check if campaign can be updated (not running or completed)
+    if campaign.status in [CampaignStatus.RUNNING, CampaignStatus.COMPLETED]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot update campaign with status: {campaign.status}"
+        )
+    
+    # Validate email template if being updated
+    if campaign_data.email_template_id:
+        template = db.query(EmailTemplate).filter(
+            EmailTemplate.id == campaign_data.email_template_id,
+            EmailTemplate.organization_id == campaign.organization_id
+        ).first()
+        
+        if not template:
+            raise HTTPException(
+                status_code=404,
+                detail="Email template not found or doesn't belong to organization"
+            )
+    
+    # Check for name conflicts if name is being updated
+    if campaign_data.name and campaign_data.name != campaign.name:
+        existing_campaign = db.query(Campaign).filter(
+            Campaign.name == campaign_data.name,
+            Campaign.organization_id == campaign.organization_id,
+            Campaign.id != campaign_id
+        ).first()
+        
+        if existing_campaign:
+            raise HTTPException(
+                status_code=400,
+                detail="Campaign with this name already exists in the organization"
+            )
+    
+    # Update fields
+    update_data = campaign_data.dict(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(campaign, field, value)
+    
+    db.commit()
+    db.refresh(campaign)
+    
+    return campaign
+
+
+@router.delete("/{campaign_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_campaign(
+    campaign_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Delete a campaign"""
+    
+    campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    
+    # TODO: Add organization membership check
+    
+    # Check if campaign can be deleted (not running)
+    if campaign.status == CampaignStatus.RUNNING:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot delete a running campaign. Pause or cancel it first."
+        )
+    
+    # Delete associated email sends
+    from app.models.email_send import EmailSend
+    db.query(EmailSend).filter(EmailSend.campaign_id == campaign_id).delete()
+    
+    db.delete(campaign)
+    db.commit()
+
+
+@router.post("/{campaign_id}/actions", response_model=dict)
+async def campaign_action(
+    campaign_id: int,
+    action_data: CampaignAction,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Perform actions on a campaign (start, pause, resume, cancel)"""
+    
+    campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    
+    # TODO: Add organization membership check
+    
+    action = action_data.action.lower()
+    
+    if action == "start":
+        if campaign.status != CampaignStatus.DRAFT and campaign.status != CampaignStatus.SCHEDULED:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot start campaign with status: {campaign.status}"
+            )
+        
+        # Update status to scheduled
+        campaign.status = CampaignStatus.SCHEDULED
+        if campaign.send_immediately:
+            campaign.scheduled_at = datetime.now(timezone.utc)
+        
+        db.commit()
+        
+        # Queue campaign start task
+        background_tasks.add_task(start_campaign.delay, campaign_id)
+        
+        return {"message": "Campaign start queued", "status": "scheduled"}
+    
+    elif action == "pause":
+        if campaign.status != CampaignStatus.RUNNING:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot pause campaign with status: {campaign.status}"
+            )
+        
+        # Queue pause task
+        background_tasks.add_task(pause_campaign.delay, campaign_id)
+        
+        return {"message": "Campaign pause queued", "status": "pausing"}
+    
+    elif action == "resume":
+        if campaign.status != CampaignStatus.PAUSED:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot resume campaign with status: {campaign.status}"
+            )
+        
+        # Queue resume task
+        background_tasks.add_task(resume_campaign.delay, campaign_id)
+        
+        return {"message": "Campaign resume queued", "status": "resuming"}
+    
+    elif action == "cancel":
+        if campaign.status in [CampaignStatus.COMPLETED, CampaignStatus.CANCELLED]:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot cancel campaign with status: {campaign.status}"
+            )
+        
+        # Queue cancel task
+        background_tasks.add_task(cancel_campaign.delay, campaign_id)
+        
+        return {"message": "Campaign cancellation queued", "status": "cancelling"}
+    
+    else:
+        raise HTTPException(status_code=400, detail="Invalid action")
+
+
+@router.get("/{campaign_id}/preview", response_model=CampaignPreview)
+async def preview_campaign(
+    campaign_id: int,
+    limit: int = Query(5, ge=1, le=20, description="Number of sample leads to include"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Preview a campaign with sample target leads"""
+    
+    campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    
+    # Get email template
+    template = db.query(EmailTemplate).filter(EmailTemplate.id == campaign.email_template_id).first()
+    if not template:
+        raise HTTPException(status_code=404, detail="Email template not found")
+    
+    # Get target leads using the same logic as campaign execution
+    from app.workers.campaign_tasks import get_campaign_target_leads
+    target_leads = get_campaign_target_leads(db, campaign)
+    
+    # Prepare sample leads data
+    sample_leads = []
+    for lead in target_leads[:limit]:
+        sample_leads.append({
+            "id": lead.id,
+            "name": lead.full_name,
+            "email": lead.email,
+            "company": lead.company,
+            "job_title": lead.job_title,
+            "status": lead.status,
+            "priority": lead.priority
+        })
+    
+    return CampaignPreview(
+        campaign_id=campaign.id,
+        email_template_id=template.id,
+        subject=template.subject,
+        html_content=template.html_content,
+        text_content=template.text_content,
+        estimated_recipients=len(target_leads),
+        target_leads=sample_leads
+    )
+
+
+@router.get("/{campaign_id}/stats", response_model=CampaignStats)
+async def get_campaign_stats(
+    campaign_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get detailed campaign statistics"""
+    
+    campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    
+    # TODO: Add organization membership check
+    
+    # Recalculate rates to ensure they're up to date
+    campaign.calculate_rates()
+    db.commit()
+    
+    return CampaignStats(
+        campaign_id=campaign.id,
+        campaign_name=campaign.name,
+        status=campaign.status,
+        total_recipients=campaign.total_recipients,
+        emails_sent=campaign.emails_sent,
+        emails_delivered=campaign.emails_delivered,
+        emails_opened=campaign.emails_opened,
+        emails_clicked=campaign.emails_clicked,
+        emails_bounced=campaign.emails_bounced,
+        emails_unsubscribed=campaign.emails_unsubscribed,
+        delivery_rate=campaign.delivery_rate,
+        open_rate=campaign.open_rate,
+        click_rate=campaign.click_rate,
+        bounce_rate=campaign.bounce_rate,
+        unsubscribe_rate=campaign.unsubscribe_rate,
+        created_at=campaign.created_at,
+        started_at=campaign.started_at,
+        completed_at=campaign.completed_at
+    )
+
+
+@router.post("/{campaign_id}/duplicate", response_model=CampaignResponse)
+async def duplicate_campaign(
+    campaign_id: int,
+    new_name: str = Query(..., description="Name for the duplicated campaign"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Duplicate a campaign"""
+    
+    original_campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+    if not original_campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    
+    # Check if new name already exists
+    existing_campaign = db.query(Campaign).filter(
+        Campaign.name == new_name,
+        Campaign.organization_id == original_campaign.organization_id
+    ).first()
+    
+    if existing_campaign:
+        raise HTTPException(
+            status_code=400,
+            detail="Campaign with this name already exists in the organization"
+        )
+    
+    # Create duplicate
+    duplicate_campaign = Campaign(
+        name=new_name,
+        description=f"Copy of {original_campaign.name}",
+        campaign_type=original_campaign.campaign_type,
+        email_template_id=original_campaign.email_template_id,
+        target_lead_ids=original_campaign.target_lead_ids,
+        lead_filters=original_campaign.lead_filters,
+        send_immediately=False,  # Duplicates should not send immediately
+        batch_size=original_campaign.batch_size,
+        batch_delay_minutes=original_campaign.batch_delay_minutes,
+        created_by_id=current_user.id,
+        organization_id=original_campaign.organization_id,
+        status=CampaignStatus.DRAFT
+    )
+    
+    db.add(duplicate_campaign)
+    db.commit()
+    db.refresh(duplicate_campaign)
+    
+    return duplicate_campaign

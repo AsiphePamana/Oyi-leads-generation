@@ -7,6 +7,10 @@ from .verification import VerificationToken
 from .lead import Lead
 from .lead_source import LeadSource
 from .lead_note import LeadNote, LeadActivity
+from .email_template import EmailTemplate, TemplateType
+from .campaign import Campaign, CampaignStatus, CampaignType
+from .email_send import EmailSend, EmailStatus
+from .email_event import EmailEvent, EventType
 
 __all__ = [
     "User", 
@@ -18,5 +22,9 @@ __all__ = [
     "VerificationToken", "VerificationType",
     "Lead", "LeadStatus", "LeadPriority",
     "LeadSource", "SourceType",
-    "LeadNote", "LeadActivity", "NoteType", "ActivityType"
+    "LeadNote", "LeadActivity", "NoteType", "ActivityType",
+    "EmailTemplate", "TemplateType",
+    "Campaign", "CampaignStatus", "CampaignType",
+    "EmailSend", "EmailStatus",
+    "EmailEvent", "EventType"
 ]

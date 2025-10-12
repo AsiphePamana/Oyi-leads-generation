@@ -1,5 +1,8 @@
 from fastapi import APIRouter
-from app.api.v1 import auth, organizations, teams, users, invitations, leads, lead_sources, lead_notes, import_leads
+from app.api.v1 import (
+    auth, organizations, teams, users, invitations, leads, lead_sources, 
+    lead_notes, import_leads, analytics, email_templates, campaigns, email_tracking, email_config
+)
 
 api_router = APIRouter()
 
@@ -12,3 +15,10 @@ api_router.include_router(leads.router, prefix="/leads", tags=["leads"])
 api_router.include_router(lead_sources.router, prefix="/lead-sources", tags=["lead-sources"])
 api_router.include_router(lead_notes.router, prefix="/lead-notes", tags=["lead-notes"])
 api_router.include_router(import_leads.router, prefix="/import", tags=["import"])
+api_router.include_router(analytics.router, prefix="/analytics", tags=["analytics"])
+
+# Email Campaign System
+api_router.include_router(email_templates.router, prefix="/email-templates", tags=["email-templates"])
+api_router.include_router(campaigns.router, prefix="/campaigns", tags=["campaigns"])
+api_router.include_router(email_tracking.router, prefix="/email", tags=["email-tracking"])
+api_router.include_router(email_config.router, prefix="/email-config", tags=["email-config"])

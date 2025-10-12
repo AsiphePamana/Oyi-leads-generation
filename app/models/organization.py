@@ -25,5 +25,9 @@ class Organization(Base):
     leads = relationship("Lead", back_populates="organization")
     lead_sources = relationship("LeadSource", back_populates="organization")
     
+    # Email Campaign Relationships
+    email_templates = relationship("EmailTemplate", back_populates="organization")
+    campaigns = relationship("Campaign", back_populates="organization")
+    
     def __repr__(self):
         return f"<Organization(id={self.id}, name='{self.name}')>"
