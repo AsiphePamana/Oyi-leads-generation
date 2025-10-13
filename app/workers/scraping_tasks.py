@@ -3,6 +3,7 @@ from celery.schedules import crontab
 from sqlalchemy.orm import Session
 from typing import Dict, Any
 import logging
+import asyncio
 
 from app.core.celery_app import celery_app
 from app.core.database import get_db
@@ -40,7 +41,7 @@ def start_scraping_job_task(self, job_id: int) -> Dict[str, Any]:
             db.commit()
         
         # Start the scraping process
-        result = await lead_scraping_service.start_scraping_job(job_id, db)
+        result = asyncio.run(lead_scraping_service.start_scraping_job(job_id, db))
         
         if result["success"]:
             logger.info(f"Scraping job {job_id} completed successfully")
@@ -113,9 +114,9 @@ def process_scraped_leads_task(job_id: int) -> Dict[str, Any]:
             return {"success": True, "message": "No leads to process"}
         
         # Process leads
-        leads_created = await lead_scraping_service.process_scraped_leads(
+        leads_created = asyncio.run(lead_scraping_service.process_scraped_leads(
             scraped_leads, job, db
-        )
+        ))
         
         # Update job statistics
         job.total_processed = len(scraped_leads)
@@ -165,7 +166,7 @@ def enhance_scraped_leads_with_ai_task(job_id: int) -> Dict[str, Any]:
         
         for scraped_lead in scraped_leads:
             try:
-                await lead_scraping_service.enhance_lead_with_ai(scraped_lead, job.user_id)
+                asyncio.run(lead_scraping_service.enhance_lead_with_ai(scraped_lead, job.user_id))
                 enhanced_count += 1
                 
                 # Commit every 10 records

@@ -28,6 +28,9 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
     db_user = User(
         email=user.email,
         password_hash=hashed_password,
+        first_name=user.first_name,
+        last_name=user.last_name,
+        company_name=user.company_name,
         role=user.role
     )
     

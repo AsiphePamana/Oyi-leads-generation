@@ -7,6 +7,7 @@ class UserBase(BaseModel):
     email: EmailStr
     first_name: Optional[str] = None
     last_name: Optional[str] = None
+    company_name: Optional[str] = None
 
 class UserCreate(UserBase):
     password: str
@@ -15,6 +16,7 @@ class UserCreate(UserBase):
 class UserUpdate(BaseModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None
+    company_name: Optional[str] = None
     email: Optional[EmailStr] = None
 
 class UserLogin(BaseModel):
@@ -41,6 +43,7 @@ class UserSearch(BaseModel):
     email: str
     first_name: Optional[str] = None
     last_name: Optional[str] = None
+    company_name: Optional[str] = None
     is_email_verified: bool
 
     model_config = ConfigDict(from_attributes=True)
