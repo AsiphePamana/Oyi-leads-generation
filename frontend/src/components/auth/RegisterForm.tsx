@@ -242,7 +242,7 @@ export const RegisterForm: React.FC = () => {
 
         {/* Footer */}
         <p className="text-center text-gray-500 text-sm">
-          Powered by Oyi Lead Generator
+          Powered by SICS Digital Agency
         </p>
       </div>
 

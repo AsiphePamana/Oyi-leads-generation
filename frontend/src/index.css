@@ -1,4 +1,9 @@
-/* Simple CSS for Oyi Lead Generator - No Tailwind Dependencies */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Oyi Lead Generator - Modern Dark Theme Version */
+/* Last updated: 2025-10-14 07:39 - Reverted to v3 syntax */
 * {
   margin: 0;
   padding: 0;
@@ -11,8 +16,6 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #f5f5f5;
-  color: #333;
   line-height: 1.6;
 }
 
