@@ -8,6 +8,8 @@ from app.core.security import (
     get_current_user
 )
 from app.models.user import User
+from app.models.organization import Organization
+from app.models.associations import UserOrganization, OrganizationRole
 from app.schemas.user import UserCreate, UserLogin, UserResponse, Token
 
 router = APIRouter()
@@ -37,6 +39,26 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
     db.add(db_user)
     db.commit()
     db.refresh(db_user)
+    
+    # Auto-create organization for new user
+    if user.company_name:
+        org_name = user.company_name
+    else:
+        org_name = f"{user.first_name}'s Organization"
+    
+    new_org = Organization(name=org_name)
+    db.add(new_org)
+    db.commit()
+    db.refresh(new_org)
+    
+    # Link user to organization as owner
+    user_org = UserOrganization(
+        user_id=db_user.id,
+        organization_id=new_org.id,
+        role=OrganizationRole.OWNER
+    )
+    db.add(user_org)
+    db.commit()
     
     return db_user
 

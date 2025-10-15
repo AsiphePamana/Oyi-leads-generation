@@ -30,6 +30,14 @@ export const Dashboard: React.FC = () => {
 
   useEffect(() => {
     const fetchDashboardData = async () => {
+      // Check if user is authenticated
+      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      if (!token) {
+        console.log('No token found, skipping dashboard data fetch');
+        setLoading(false);
+        return;
+      }
+
       try {
         const [profileResponse, orgsResponse, leadStatsResponse, recentLeadsResponse] = await Promise.all([
           usersAPI.getProfile(),

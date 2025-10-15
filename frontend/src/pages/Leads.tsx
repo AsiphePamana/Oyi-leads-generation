@@ -34,6 +34,13 @@ export const Leads: React.FC = () => {
   // Fetch organization ID
   useEffect(() => {
     const fetchOrganization = async () => {
+      // Check if user is authenticated
+      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      if (!token) {
+        console.log('No token found, skipping organization fetch');
+        return;
+      }
+
       try {
         const response = await organizationsAPI.list();
         const orgs = response.data;

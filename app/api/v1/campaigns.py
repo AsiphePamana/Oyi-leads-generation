@@ -34,14 +34,16 @@ async def create_campaign(
     if not organization:
         raise HTTPException(status_code=404, detail="Organization not found")
     
-    # Verify email template exists and belongs to organization
-    template = db.query(EmailTemplate).filter(
-        EmailTemplate.id == campaign_data.email_template_id,
-        EmailTemplate.organization_id == campaign_data.organization_id
-    ).first()
-    
-    if not template:
-        raise HTTPException(status_code=404, detail="Email template not found or doesn't belong to organization")
+    # Verify email template exists and belongs to organization (if provided)
+    template = None
+    if campaign_data.email_template_id:
+        template = db.query(EmailTemplate).filter(
+            EmailTemplate.id == campaign_data.email_template_id,
+            EmailTemplate.organization_id == campaign_data.organization_id
+        ).first()
+        
+        if not template:
+            raise HTTPException(status_code=404, detail="Email template not found or doesn't belong to organization")
     
     # Check if campaign name already exists in organization
     existing_campaign = db.query(Campaign).filter(

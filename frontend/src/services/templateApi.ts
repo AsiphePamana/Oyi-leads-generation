@@ -1,46 +1,85 @@
 import api from '../lib/api';
 
+export type TemplateType = 
+  | 'cold_outreach'
+  | 'follow_up'
+  | 'meeting_request'
+  | 'thank_you'
+  | 'nurture'
+  | 'promotional'
+  | 'custom';
+
 export interface EmailTemplate {
   id: number;
   name: string;
-  category: string;
+  description?: string;
+  template_type: TemplateType;
   subject: string;
-  body: string;
-  variables: string[];
+  html_content?: string;
+  text_content?: string;
+  variables?: string;  // JSON string
+  is_active: boolean;
+  is_default: boolean;
+  created_by_id: number;
+  organization_id: number;
   created_at: string;
-  updated_at: string;
-  user_id: number;
+  updated_at?: string;
 }
 
 export interface TemplateCreate {
   name: string;
-  category: string;
+  description?: string;
+  template_type: TemplateType;
   subject: string;
-  body: string;
-  variables?: string[];
+  html_content?: string;
+  text_content?: string;
+  variables?: string;
+  is_active?: boolean;
+  is_default?: boolean;
+  organization_id: number;
 }
 
 export interface TemplateUpdate {
   name?: string;
-  category?: string;
+  description?: string;
+  template_type?: TemplateType;
   subject?: string;
-  body?: string;
-  variables?: string[];
+  html_content?: string;
+  text_content?: string;
+  variables?: string;
+  is_active?: boolean;
+  is_default?: boolean;
 }
 
 export interface TemplateListResponse {
   templates: EmailTemplate[];
   total: number;
   page: number;
+  per_page: number;
   pages: number;
 }
 
 export interface TemplateFilters {
-  organization_id?: number;
-  skip?: number;
-  limit?: number;
-  category?: string;
+  organization_id: number;
+  template_type?: TemplateType;
+  is_active?: boolean;
   search?: string;
+  page?: number;
+  per_page?: number;
+}
+
+export interface TemplateVariables {
+  lead_variables: string[];
+  organization_variables: string[];
+  user_variables: string[];
+  custom_variables: string[];
+}
+
+export interface TemplatePreview {
+  subject: string;
+  html_content?: string;
+  text_content?: string;
+  variables_used: Record<string, string>;
 }
 
 export const templateApi = {
@@ -49,15 +88,13 @@ export const templateApi = {
     api.post<EmailTemplate>('/email-templates/', data),
 
   // Get templates with filters and pagination
-  getTemplates: (filters?: TemplateFilters) => {
+  getTemplates: (filters: TemplateFilters) => {
     const params = new URLSearchParams();
-    if (filters) {
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) {
-          params.append(key, value.toString());
-        }
-      });
-    }
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== undefined && value !== null) {
+        params.append(key, value.toString());
+      }
+    });
     return api.get<TemplateListResponse>(`/email-templates/?${params.toString()}`);
   },
 
@@ -74,8 +111,18 @@ export const templateApi = {
     api.delete(`/email-templates/${id}`),
 
   // Duplicate template
-  duplicateTemplate: (id: number) =>
-    api.post<EmailTemplate>(`/email-templates/${id}/duplicate`, {}),
+  duplicateTemplate: (id: number, newName: string) =>
+    api.post<EmailTemplate>(`/email-templates/${id}/duplicate?new_name=${encodeURIComponent(newName)}`),
+
+  // Get available template variables
+  getAvailableVariables: () =>
+    api.get<TemplateVariables>('/email-templates/variables/available'),
+
+  // Preview template with sample data
+  previewTemplate: (id: number, leadId?: number) => {
+    const params = leadId ? `?lead_id=${leadId}` : '';
+    return api.post<TemplatePreview>(`/email-templates/${id}/preview${params}`);
+  },
 };
 
 export default templateApi;

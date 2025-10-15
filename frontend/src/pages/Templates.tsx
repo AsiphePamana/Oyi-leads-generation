@@ -2,8 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-import { TemplateModal } from '../components/TemplateModal';
-import { templateApi, EmailTemplate } from '../services/templateApi';
+import { EmailTemplateEditor } from '../components/EmailTemplateEditor';
+import { templateApi, EmailTemplate, TemplateType } from '../services/templateApi';
 import { organizationsAPI, Organization } from '../lib/api';
 import { Mail, Plus, Edit, Trash2, Copy, Eye, Search, Filter, AlertCircle } from 'lucide-react';
 
@@ -14,17 +14,26 @@ export const Templates: React.FC = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplate | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState<TemplateType | 'all'>('all');
   const [organizationId, setOrganizationId] = useState<number | null>(null);
+  const [creatingOrg, setCreatingOrg] = useState(false);
 
   // Fetch organization ID first
   useEffect(() => {
     const fetchOrganization = async () => {
+      // Check if user is authenticated
+      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      if (!token) {
+        console.log('No token found, skipping organization fetch');
+        return;
+      }
+
       try {
         const response = await organizationsAPI.list();
         const orgs = response.data;
         if (orgs && orgs.length > 0) {
           setOrganizationId(orgs[0].id);
+          setError(null);
         } else {
           setError('No organization found. Please create an organization first.');
         }
@@ -36,6 +45,36 @@ export const Templates: React.FC = () => {
     fetchOrganization();
   }, []);
 
+  const handleCreateOrganization = async () => {
+    console.log('handleCreateOrganization called');
+    const orgName = prompt('Enter your organization name:', 'My Organization');
+    if (!orgName) {
+      console.log('No organization name entered');
+      return;
+    }
+
+    console.log('Creating organization:', orgName);
+    setCreatingOrg(true);
+    try {
+      console.log('Calling organizationsAPI.create...');
+      const response = await organizationsAPI.create({
+        name: orgName
+      } as any);
+      console.log('Organization created:', response.data);
+      setOrganizationId(response.data.id);
+      setError(null);
+      alert(`Organization "${orgName}" created successfully!`);
+      // Refresh the page to load templates
+      window.location.reload();
+    } catch (err: any) {
+      console.error('Error creating organization:', err);
+      console.error('Error response:', err.response);
+      alert(err.response?.data?.detail || err.message || 'Failed to create organization');
+    } finally {
+      setCreatingOrg(false);
+    }
+  };
+
   // Fetch templates from API
   const fetchTemplates = async () => {
     if (!organizationId) return;
@@ -45,7 +84,7 @@ export const Templates: React.FC = () => {
       setError(null);
       const response = await templateApi.getTemplates({
         organization_id: organizationId,
-        category: categoryFilter !== 'all' ? categoryFilter : undefined,
+        template_type: typeFilter !== 'all' ? typeFilter : undefined,
         search: searchQuery || undefined
       });
       // Backend returns { templates: [], total, page, pages }
@@ -66,19 +105,22 @@ export const Templates: React.FC = () => {
     }
   }, [organizationId]);
 
-  const categories = [
+  const templateTypes = [
     { value: 'all', label: 'All Templates' },
     { value: 'cold_outreach', label: 'Cold Outreach' },
     { value: 'follow_up', label: 'Follow-up' },
-    { value: 'meeting', label: 'Meeting Request' },
-    { value: 'nurture', label: 'Nurture' }
+    { value: 'meeting_request', label: 'Meeting Request' },
+    { value: 'thank_you', label: 'Thank You' },
+    { value: 'nurture', label: 'Nurture' },
+    { value: 'promotional', label: 'Promotional' },
+    { value: 'custom', label: 'Custom' }
   ];
 
   const filteredTemplates = templates.filter(template => {
     const matchesSearch = template.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                          template.subject.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = categoryFilter === 'all' || template.category === categoryFilter;
-    return matchesSearch && matchesCategory;
+    const matchesType = typeFilter === 'all' || template.template_type === typeFilter;
+    return matchesSearch && matchesType;
   });
 
   const handleCreateTemplate = () => {
@@ -104,8 +146,11 @@ export const Templates: React.FC = () => {
   };
 
   const handleDuplicateTemplate = async (template: EmailTemplate) => {
+    const newName = prompt('Enter name for duplicated template:', `${template.name} (Copy)`);
+    if (!newName) return;
+    
     try {
-      const response = await templateApi.duplicateTemplate(template.id);
+      const response = await templateApi.duplicateTemplate(template.id, newName);
       setTemplates([response.data, ...templates]);
     } catch (err: any) {
       console.error('Error duplicating template:', err);
@@ -114,22 +159,16 @@ export const Templates: React.FC = () => {
   };
 
   const handleSaveTemplate = async (templateData: any) => {
-    try {
-      if (selectedTemplate) {
-        // Update existing template
-        const response = await templateApi.updateTemplate(selectedTemplate.id, templateData);
-        setTemplates(templates.map(t => 
-          t.id === selectedTemplate.id ? response.data : t
-        ));
-      } else {
-        // Create new template
-        const response = await templateApi.createTemplate(templateData);
-        setTemplates([response.data, ...templates]);
-      }
-    } catch (err: any) {
-      console.error('Error saving template:', err);
-      alert(err.response?.data?.detail || 'Failed to save template');
-      throw err; // Re-throw to prevent modal from closing
+    if (selectedTemplate) {
+      // Update existing template
+      const response = await templateApi.updateTemplate(selectedTemplate.id, templateData);
+      setTemplates(templates.map(t => 
+        t.id === selectedTemplate.id ? response.data : t
+      ));
+    } else {
+      // Create new template
+      const response = await templateApi.createTemplate(templateData);
+      setTemplates([response.data, ...templates]);
     }
   };
 
@@ -170,7 +209,7 @@ export const Templates: React.FC = () => {
                 <div>
                   <p className="text-sm text-gray-600">Cold Outreach</p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {templates.filter(t => t.category === 'cold_outreach').length}
+                    {templates.filter(t => t.template_type === 'cold_outreach').length}
                   </p>
                 </div>
                 <Mail className="h-8 w-8 text-green-600" />
@@ -184,7 +223,7 @@ export const Templates: React.FC = () => {
                 <div>
                   <p className="text-sm text-gray-600">Follow-ups</p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {templates.filter(t => t.category === 'follow_up').length}
+                    {templates.filter(t => t.template_type === 'follow_up').length}
                   </p>
                 </div>
                 <Mail className="h-8 w-8 text-purple-600" />
@@ -198,7 +237,7 @@ export const Templates: React.FC = () => {
                 <div>
                   <p className="text-sm text-gray-600">Meeting Requests</p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {templates.filter(t => t.category === 'meeting').length}
+                    {templates.filter(t => t.template_type === 'meeting_request').length}
                   </p>
                 </div>
                 <Mail className="h-8 w-8 text-orange-600" />
@@ -223,16 +262,16 @@ export const Templates: React.FC = () => {
                 />
               </div>
 
-              {/* Category Filter */}
+              {/* Type Filter */}
               <div className="relative">
                 <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
                 <select
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value as any)}
                   className="pl-10 pr-8 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent appearance-none bg-white"
                 >
-                  {categories.map(cat => (
-                    <option key={cat.value} value={cat.value}>{cat.label}</option>
+                  {templateTypes.map(type => (
+                    <option key={type.value} value={type.value}>{type.label}</option>
                   ))}
                 </select>
               </div>
@@ -250,9 +289,20 @@ export const Templates: React.FC = () => {
                   <p className="text-sm font-medium text-red-900">Error loading templates</p>
                   <p className="text-sm text-red-700">{error}</p>
                 </div>
-                <Button variant="outline" size="sm" onClick={fetchTemplates}>
-                  Retry
-                </Button>
+                <div className="flex gap-2">
+                  {error.includes('No organization found') && (
+                    <Button 
+                      size="sm" 
+                      onClick={handleCreateOrganization}
+                      disabled={creatingOrg}
+                    >
+                      {creatingOrg ? 'Creating...' : 'Create Organization'}
+                    </Button>
+                  )}
+                  <Button variant="outline" size="sm" onClick={fetchTemplates}>
+                    Retry
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -270,11 +320,11 @@ export const Templates: React.FC = () => {
               <Mail className="h-12 w-12 text-gray-400 mx-auto mb-4" />
               <h3 className="text-lg font-semibold text-gray-900 mb-2">No templates found</h3>
               <p className="text-gray-600 mb-4">
-                {searchQuery || categoryFilter !== 'all' 
+                {searchQuery || typeFilter !== 'all' 
                   ? 'Try adjusting your filters' 
                   : 'Get started by creating your first email template'}
               </p>
-              {!searchQuery && categoryFilter === 'all' && (
+              {!searchQuery && typeFilter === 'all' && (
                 <Button onClick={handleCreateTemplate}>
                   <Plus className="h-4 w-4 mr-2" />
                   Create Your First Template
@@ -292,7 +342,7 @@ export const Templates: React.FC = () => {
                       <CardTitle className="text-lg">{template.name}</CardTitle>
                       <CardDescription className="mt-1">
                         <span className="inline-block px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">
-                          {template.category.replace('_', ' ')}
+                          {template.template_type.replace('_', ' ')}
                         </span>
                       </CardDescription>
                     </div>
@@ -312,26 +362,23 @@ export const Templates: React.FC = () => {
                     <div>
                       <p className="text-xs text-gray-500 mb-1">Preview:</p>
                       <p className="text-sm text-gray-700 line-clamp-3">
-                        {template.body}
+                        {template.text_content || template.html_content?.replace(/<[^>]*>/g, '') || 'No content'}
                       </p>
                     </div>
 
-                    {/* Variables */}
-                    {template.variables.length > 0 && (
-                      <div>
-                        <p className="text-xs text-gray-500 mb-1">Variables:</p>
-                        <div className="flex flex-wrap gap-1">
-                          {template.variables.map(variable => (
-                            <span
-                              key={variable}
-                              className="inline-block px-2 py-0.5 text-xs rounded bg-gray-100 text-gray-700"
-                            >
-                              {`{${variable}}`}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                    {/* Status */}
+                    <div className="flex items-center gap-2">
+                      {template.is_active && (
+                        <span className="inline-block px-2 py-0.5 text-xs rounded bg-green-100 text-green-700">
+                          Active
+                        </span>
+                      )}
+                      {template.is_default && (
+                        <span className="inline-block px-2 py-0.5 text-xs rounded bg-purple-100 text-purple-700">
+                          Default
+                        </span>
+                      )}
+                    </div>
 
                     {/* Actions */}
                     <div className="flex items-center gap-2 pt-3 border-t">
@@ -368,15 +415,18 @@ export const Templates: React.FC = () => {
         )}
 
         {/* Template Creation/Edit Modal */}
-        <TemplateModal
-          isOpen={showCreateModal}
-          onClose={() => {
-            setShowCreateModal(false);
-            setSelectedTemplate(null);
-          }}
-          onSave={handleSaveTemplate}
-          template={selectedTemplate}
-        />
+        {organizationId && (
+          <EmailTemplateEditor
+            isOpen={showCreateModal}
+            onClose={() => {
+              setShowCreateModal(false);
+              setSelectedTemplate(null);
+            }}
+            onSave={handleSaveTemplate}
+            template={selectedTemplate}
+            organizationId={organizationId}
+          />
+        )}
       </div>
     </DashboardLayout>
   );

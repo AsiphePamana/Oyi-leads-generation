@@ -9,7 +9,7 @@ class CampaignBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     description: Optional[str] = None
     campaign_type: CampaignType = CampaignType.ONE_TIME
-    email_template_id: int
+    email_template_id: Optional[int] = None
     scheduled_at: Optional[datetime] = None
     target_lead_ids: Optional[str] = None  # JSON array of lead IDs
     lead_filters: Optional[str] = None     # JSON object with filter criteria
@@ -132,7 +132,7 @@ class CampaignStats(BaseModel):
 class CampaignPreview(BaseModel):
     """Schema for campaign preview"""
     campaign_id: int
-    email_template_id: int
+    email_template_id: Optional[int] = None
     subject: str
     html_content: Optional[str]
     text_content: Optional[str]

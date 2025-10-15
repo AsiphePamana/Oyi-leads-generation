@@ -28,15 +28,24 @@ export const Campaigns: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [showCreateWizard, setShowCreateWizard] = useState(false);
   const [organizationId, setOrganizationId] = useState<number | null>(null);
+  const [creatingOrg, setCreatingOrg] = useState(false);
 
   // Fetch organization ID first
   useEffect(() => {
     const fetchOrganization = async () => {
+      // Check if user is authenticated
+      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      if (!token) {
+        console.log('No token found, skipping organization fetch');
+        return;
+      }
+
       try {
         const response = await organizationsAPI.list();
         const orgs = response.data;
         if (orgs && orgs.length > 0) {
           setOrganizationId(orgs[0].id);
+          setError(null);
         } else {
           setError('No organization found. Please create an organization first.');
         }
@@ -47,6 +56,36 @@ export const Campaigns: React.FC = () => {
     };
     fetchOrganization();
   }, []);
+
+  const handleCreateOrganization = async () => {
+    console.log('handleCreateOrganization called');
+    const orgName = prompt('Enter your organization name:', 'My Organization');
+    if (!orgName) {
+      console.log('No organization name entered');
+      return;
+    }
+
+    console.log('Creating organization:', orgName);
+    setCreatingOrg(true);
+    try {
+      console.log('Calling organizationsAPI.create...');
+      const response = await organizationsAPI.create({
+        name: orgName
+      } as any);
+      console.log('Organization created:', response.data);
+      setOrganizationId(response.data.id);
+      setError(null);
+      alert(`Organization "${orgName}" created successfully!`);
+      // Refresh the page to load campaigns
+      window.location.reload();
+    } catch (err: any) {
+      console.error('Error creating organization:', err);
+      console.error('Error response:', err.response);
+      alert(err.response?.data?.detail || err.message || 'Failed to create organization');
+    } finally {
+      setCreatingOrg(false);
+    }
+  };
 
   // Fetch campaigns from API
   const fetchCampaigns = async () => {
@@ -127,6 +166,7 @@ export const Campaigns: React.FC = () => {
   const handleSaveCampaign = async (campaignData: any) => {
     try {
       const response = await campaignApi.createCampaign({
+        organization_id: organizationId,
         name: campaignData.name,
         subject: campaignData.subject,
         body: campaignData.body,
@@ -264,9 +304,20 @@ export const Campaigns: React.FC = () => {
                   <p className="text-sm font-medium text-red-900">Error loading campaigns</p>
                   <p className="text-sm text-red-700">{error}</p>
                 </div>
-                <Button variant="outline" size="sm" onClick={fetchCampaigns}>
-                  Retry
-                </Button>
+                <div className="flex gap-2">
+                  {error.includes('No organization found') && (
+                    <Button 
+                      size="sm" 
+                      onClick={handleCreateOrganization}
+                      disabled={creatingOrg}
+                    >
+                      {creatingOrg ? 'Creating...' : 'Create Organization'}
+                    </Button>
+                  )}
+                  <Button variant="outline" size="sm" onClick={fetchCampaigns}>
+                    Retry
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>

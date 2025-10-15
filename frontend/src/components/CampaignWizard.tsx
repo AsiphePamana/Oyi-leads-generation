@@ -121,6 +121,7 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
   };
 
   const handleNext = () => {
+    console.log('handleNext called', { currentStep, canProceedStep1, canProceedStep2, campaignData });
     if (currentStep < 3) {
       setCurrentStep(currentStep + 1);
     }
@@ -146,8 +147,8 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
     setCurrentStep(1);
   };
 
-  const canProceedStep1 = campaignData.name && campaignData.selectedLeads.length > 0;
-  const canProceedStep2 = campaignData.subject && campaignData.body;
+  const canProceedStep1 = campaignData.name.trim().length > 0 && campaignData.selectedLeads.length > 0;
+  const canProceedStep2 = campaignData.subject.trim().length > 0 && campaignData.body.trim().length > 0;
 
   if (!isOpen) return null;
 
@@ -436,25 +437,41 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
               Cancel
             </Button>
 
-            {currentStep < 3 ? (
-              <Button
-                type="button"
-                onClick={handleNext}
-                disabled={currentStep === 1 ? !canProceedStep1 : !canProceedStep2}
-              >
-                Next
-                <ChevronRight className="h-4 w-4 ml-1" />
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                onClick={handleSubmit}
-                className="flex items-center gap-2"
-              >
-                <Send className="h-4 w-4" />
-                {campaignData.sendImmediately ? 'Send Campaign' : 'Schedule Campaign'}
-              </Button>
-            )}
+            <div className="flex flex-col items-end gap-2">
+              {currentStep < 3 ? (
+                <>
+                  <Button
+                    type="button"
+                    onClick={handleNext}
+                    disabled={currentStep === 1 ? !canProceedStep1 : !canProceedStep2}
+                  >
+                    Next
+                    <ChevronRight className="h-4 w-4 ml-1" />
+                  </Button>
+                  {currentStep === 1 && !canProceedStep1 && (
+                    <p className="text-xs text-gray-500">
+                      {!campaignData.name.trim() && 'Enter campaign name. '}
+                      {campaignData.selectedLeads.length === 0 && 'Select at least one recipient.'}
+                    </p>
+                  )}
+                  {currentStep === 2 && !canProceedStep2 && (
+                    <p className="text-xs text-gray-500">
+                      {!campaignData.subject.trim() && 'Enter subject line. '}
+                      {!campaignData.body.trim() && 'Enter email content.'}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={handleSubmit}
+                  className="flex items-center gap-2"
+                >
+                  <Send className="h-4 w-4" />
+                  {campaignData.sendImmediately ? 'Send Campaign' : 'Schedule Campaign'}
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </div>
