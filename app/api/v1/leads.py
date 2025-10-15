@@ -1,6 +1,10 @@
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
+import io
+import pandas as pd
+from datetime import datetime
 
 from app.core.database import get_db
 from app.core.security import get_current_user
@@ -201,3 +205,146 @@ def bulk_update_leads(
         "updated_count": updated_count,
         "requested_count": len(bulk_data.lead_ids)
     }
+
+@router.get("/export/csv")
+def export_leads_csv(
+    organization_id: int = Query(..., description="Organization ID"),
+    status: Optional[List[str]] = Query(None, description="Filter by status"),
+    priority: Optional[List[str]] = Query(None, description="Filter by priority"),
+    source_id: Optional[int] = Query(None, description="Filter by source"),
+    assigned_to_user_id: Optional[int] = Query(None, description="Filter by assigned user"),
+    search: Optional[str] = Query(None, description="Search query"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Export leads to CSV format
+    
+    Returns a CSV file with all leads matching the filters.
+    """
+    # Get leads using the same filters as the list endpoint
+    filters = LeadFilters(
+        organization_id=organization_id,
+        status=status,
+        priority=priority,
+        source_id=source_id,
+        assigned_to_user_id=assigned_to_user_id,
+        search=search
+    )
+    
+    leads, total = LeadService.get_leads(db, current_user, filters, skip=0, limit=10000)
+    
+    # Convert to DataFrame
+    data = []
+    for lead in leads:
+        # Handle both dict and object
+        lead_data = lead if isinstance(lead, dict) else lead.__dict__
+        data.append({
+            'ID': lead_data.get('id', ''),
+            'First Name': lead_data.get('first_name', ''),
+            'Last Name': lead_data.get('last_name', ''),
+            'Email': lead_data.get('email', ''),
+            'Phone': lead_data.get('phone', '') or '',
+            'Company': lead_data.get('company', '') or '',
+            'Job Title': lead_data.get('job_title', '') or '',
+            'Status': lead_data.get('status', ''),
+            'Priority': lead_data.get('priority', ''),
+            'Lead Score': lead_data.get('lead_score', '') or '',
+            'Estimated Value': lead_data.get('estimated_value', '') or '',
+            'Website': lead_data.get('website', '') or '',
+            'LinkedIn': lead_data.get('linkedin_profile', '') or '',
+            'Tags': ', '.join(lead_data.get('tags', [])) if lead_data.get('tags') else '',
+            'Notes': lead_data.get('notes', '') or '',
+            'Created At': lead_data.get('created_at', ''),
+            'Updated At': lead_data.get('updated_at', '')
+        })
+    
+    df = pd.DataFrame(data)
+    
+    # Create CSV in memory
+    output = io.StringIO()
+    df.to_csv(output, index=False)
+    output.seek(0)
+    
+    # Generate filename with timestamp
+    filename = f"leads_export_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+    
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+@router.get("/export/excel")
+def export_leads_excel(
+    organization_id: int = Query(..., description="Organization ID"),
+    status: Optional[List[str]] = Query(None, description="Filter by status"),
+    priority: Optional[List[str]] = Query(None, description="Filter by priority"),
+    source_id: Optional[int] = Query(None, description="Filter by source"),
+    assigned_to_user_id: Optional[int] = Query(None, description="Filter by assigned user"),
+    search: Optional[str] = Query(None, description="Search query"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Export leads to Excel format
+    
+    Returns an Excel file (.xlsx) with all leads matching the filters.
+    """
+    # Get leads using the same filters as the list endpoint
+    filters = LeadFilters(
+        organization_id=organization_id,
+        status=status,
+        priority=priority,
+        source_id=source_id,
+        assigned_to_user_id=assigned_to_user_id,
+        search=search
+    )
+    
+    try:
+        leads, total = LeadService.get_leads(db, current_user, filters, skip=0, limit=10000)
+        
+        # Convert to DataFrame
+        data = []
+        for lead in leads:
+            # Handle both dict and object
+            lead_data = lead if isinstance(lead, dict) else lead.__dict__
+            data.append({
+                'ID': str(lead_data.get('id', '')),
+                'First Name': str(lead_data.get('first_name', '')),
+                'Last Name': str(lead_data.get('last_name', '')),
+                'Email': str(lead_data.get('email', '')),
+                'Phone': str(lead_data.get('phone', '') or ''),
+                'Company': str(lead_data.get('company', '') or ''),
+                'Job Title': str(lead_data.get('job_title', '') or ''),
+                'Status': str(lead_data.get('status', '')),
+                'Priority': str(lead_data.get('priority', '')),
+                'Lead Score': str(lead_data.get('lead_score', '') or ''),
+                'Estimated Value': str(lead_data.get('estimated_value', '') or ''),
+                'Website': str(lead_data.get('website', '') or ''),
+                'LinkedIn': str(lead_data.get('linkedin_profile', '') or ''),
+                'Tags': ', '.join(lead_data.get('tags', [])) if lead_data.get('tags') else '',
+                'Notes': str(lead_data.get('notes', '') or ''),
+                'Created At': str(lead_data.get('created_at', '')),
+                'Updated At': str(lead_data.get('updated_at', ''))
+            })
+        
+        df = pd.DataFrame(data)
+        
+        # Create Excel in memory
+        output = io.BytesIO()
+        with pd.ExcelWriter(output, engine='openpyxl') as writer:
+            df.to_excel(writer, index=False, sheet_name='Leads')
+        
+        output.seek(0)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Export failed: {str(e)}")
+    
+    # Generate filename with timestamp
+    filename = f"leads_export_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )

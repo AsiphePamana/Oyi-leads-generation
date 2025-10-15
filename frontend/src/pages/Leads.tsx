@@ -5,6 +5,9 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { leadApi, Lead, LeadFilters } from '../services/leadApi';
+import { LeadImportModal } from '../components/LeadImportModal';
+import { organizationsAPI } from '../lib/api';
+import { Download, Upload, FileSpreadsheet } from 'lucide-react';
 
 export const Leads: React.FC = () => {
   const navigate = useNavigate();
@@ -20,8 +23,29 @@ export const Leads: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [priorityFilter, setPriorityFilter] = useState<string>('');
   const [selectedLeads, setSelectedLeads] = useState<number[]>([]);
+  
+  // Import/Export
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [organizationId, setOrganizationId] = useState<number | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const limit = 20;
+
+  // Fetch organization ID
+  useEffect(() => {
+    const fetchOrganization = async () => {
+      try {
+        const response = await organizationsAPI.list();
+        const orgs = response.data;
+        if (orgs && orgs.length > 0) {
+          setOrganizationId(orgs[0].id);
+        }
+      } catch (err: any) {
+        console.error('Error fetching organization:', err);
+      }
+    };
+    fetchOrganization();
+  }, []);
 
   const fetchLeads = async () => {
     setLoading(true);
@@ -79,6 +103,50 @@ export const Leads: React.FC = () => {
     }
   };
 
+  const handleExport = async (format: 'csv' | 'excel') => {
+    if (!organizationId) {
+      alert('Organization not loaded');
+      return;
+    }
+
+    try {
+      setExporting(true);
+      const params = new URLSearchParams({
+        organization_id: organizationId.toString()
+      });
+
+      if (search) params.append('search', search);
+      if (statusFilter) params.append('status', statusFilter);
+      if (priorityFilter) params.append('priority', priorityFilter);
+
+      const endpoint = format === 'csv' ? '/leads/export/csv' : '/leads/export/excel';
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'}${endpoint}?${params.toString()}`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error('Export failed');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `leads_export_${new Date().toISOString().split('T')[0]}.${format === 'csv' ? 'csv' : 'xlsx'}`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (err: any) {
+      console.error('Export error:', err);
+      alert('Failed to export leads');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
       new: 'bg-blue-100 text-blue-800',
@@ -116,12 +184,43 @@ export const Leads: React.FC = () => {
             </p>
           </div>
           <div className="flex space-x-3">
-            <Button
-              variant="outline"
-              onClick={() => navigate('/import-leads')}
-            >
-              Import Leads
-            </Button>
+            <div className="relative">
+              <Button
+                variant="outline"
+                onClick={() => setShowImportModal(true)}
+                disabled={!organizationId}
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                Import
+              </Button>
+            </div>
+            <div className="relative group">
+              <Button
+                variant="outline"
+                disabled={exporting || !organizationId}
+              >
+                <Download className="h-4 w-4 mr-2" />
+                Export
+              </Button>
+              <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg hidden group-hover:block z-10 border border-gray-200">
+                <button
+                  onClick={() => handleExport('csv')}
+                  disabled={exporting}
+                  className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <FileSpreadsheet className="h-4 w-4 inline mr-2" />
+                  Export as CSV
+                </button>
+                <button
+                  onClick={() => handleExport('excel')}
+                  disabled={exporting}
+                  className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <FileSpreadsheet className="h-4 w-4 inline mr-2" />
+                  Export as Excel
+                </button>
+              </div>
+            </div>
             <Button onClick={() => navigate('/leads/new')}>
               Add New Lead
             </Button>
@@ -395,6 +494,19 @@ export const Leads: React.FC = () => {
           )}
         </Card>
       </div>
+
+      {/* Import Modal */}
+      {organizationId && (
+        <LeadImportModal
+          isOpen={showImportModal}
+          onClose={() => setShowImportModal(false)}
+          organizationId={organizationId}
+          onImportComplete={() => {
+            setShowImportModal(false);
+            fetchLeads();
+          }}
+        />
+      )}
     </DashboardLayout>
   );
 };

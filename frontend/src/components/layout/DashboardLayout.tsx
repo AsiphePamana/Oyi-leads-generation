@@ -8,7 +8,10 @@ import {
   UserPlus, 
   Settings, 
   LogOut,
-  Home
+  Home,
+  Mail,
+  FileText,
+  Send
 } from 'lucide-react';
 
 interface DashboardLayoutProps {
@@ -22,9 +25,10 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
 
   const navigation = [
     { name: 'Dashboard', href: '/dashboard', icon: Home },
+    { name: 'Leads', href: '/leads', icon: Users },
+    { name: 'Templates', href: '/templates', icon: FileText },
+    { name: 'Campaigns', href: '/campaigns', icon: Send },
     { name: 'Organizations', href: '/organizations', icon: Building2 },
-    { name: 'Teams', href: '/teams', icon: Users },
-    { name: 'Invitations', href: '/invitations', icon: UserPlus },
     { name: 'Profile', href: '/profile', icon: Settings },
   ];
 

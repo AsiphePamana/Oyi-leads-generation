@@ -8,6 +8,8 @@ import { ResetPasswordForm } from './components/auth/ResetPasswordForm';
 import { Dashboard } from './pages/Dashboard';
 import { Leads } from './pages/Leads';
 import { ManualLeadEntry } from './pages/ManualLeadEntry';
+import { Templates } from './pages/Templates';
+import { Campaigns } from './pages/Campaigns';
 
 // Private Route component
 const PrivateRoute: React.FC<{ children: React.ReactElement }> = ({ children }) => {
@@ -48,6 +50,24 @@ function App() {
             element={
               <PrivateRoute>
                 <ManualLeadEntry />
+              </PrivateRoute>
+            }
+          />
+          
+          <Route
+            path="/templates"
+            element={
+              <PrivateRoute>
+                <Templates />
+              </PrivateRoute>
+            }
+          />
+          
+          <Route
+            path="/campaigns"
+            element={
+              <PrivateRoute>
+                <Campaigns />
               </PrivateRoute>
             }
           />
