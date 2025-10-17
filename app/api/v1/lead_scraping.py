@@ -433,21 +433,21 @@ async def get_scraping_sources():
         "sources": [
             {
                 "value": "google_maps",
-                "label": "Google Maps",
+                "label": "Google Maps Scraping",
                 "description": "Scrape business listings from Google Maps",
                 "requires_api_key": True,
                 "supported_fields": ["name", "address", "phone", "website", "rating", "category"]
             },
             {
                 "value": "linkedin",
-                "label": "LinkedIn",
+                "label": "LinkedIn Scraping",
                 "description": "Scrape professional profiles and company pages",
                 "requires_api_key": True,
                 "supported_fields": ["name", "company", "title", "location", "industry", "profile_url"]
             },
             {
                 "value": "facebook",
-                "label": "Facebook",
+                "label": "Facebook Scraping",
                 "description": "Scrape business pages and profiles",
                 "requires_api_key": True,
                 "supported_fields": ["name", "company", "location", "website", "page_url"]

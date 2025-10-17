@@ -3,8 +3,8 @@ import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { CampaignWizard } from '../components/CampaignWizard';
+import { CampaignAnalytics } from '../components/CampaignAnalytics';
 import { campaignApi, Campaign } from '../services/campaignApi';
-import { organizationsAPI } from '../lib/api';
 import { 
   Send, 
   Plus, 
@@ -18,6 +18,7 @@ import {
   TrendingUp,
   Clock,
   CheckCircle,
+  BarChart3,
   XCircle,
   AlertCircle
 } from 'lucide-react';
@@ -29,6 +30,8 @@ export const Campaigns: React.FC = () => {
   const [showCreateWizard, setShowCreateWizard] = useState(false);
   const [organizationId, setOrganizationId] = useState<number | null>(null);
   const [creatingOrg, setCreatingOrg] = useState(false);
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
+  const [selectedCampaignId, setSelectedCampaignId] = useState<number | null>(null);
 
   // Fetch organization ID first
   useEffect(() => {
@@ -37,21 +40,32 @@ export const Campaigns: React.FC = () => {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
       if (!token) {
         console.log('No token found, skipping organization fetch');
+        setLoading(false);
+        setError('Please log in to view campaigns');
         return;
       }
 
       try {
-        const response = await organizationsAPI.list();
-        const orgs = response.data;
+        const response = await fetch('http://localhost:8000/api/v1/organizations/', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+        
+        const orgs = await response.json();
         if (orgs && orgs.length > 0) {
           setOrganizationId(orgs[0].id);
           setError(null);
         } else {
           setError('No organization found. Please create an organization first.');
+          setLoading(false);
         }
       } catch (err: any) {
         console.error('Error fetching organization:', err);
         setError('Failed to load organization');
+        setLoading(false);
       }
     };
     fetchOrganization();
@@ -68,20 +82,32 @@ export const Campaigns: React.FC = () => {
     console.log('Creating organization:', orgName);
     setCreatingOrg(true);
     try {
-      console.log('Calling organizationsAPI.create...');
-      const response = await organizationsAPI.create({
-        name: orgName
-      } as any);
-      console.log('Organization created:', response.data);
-      setOrganizationId(response.data.id);
+      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      console.log('Calling organizations API...');
+      const response = await fetch('http://localhost:8000/api/v1/organizations/', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ name: orgName })
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.detail || 'Failed to create organization');
+      }
+      
+      const data = await response.json();
+      console.log('Organization created:', data);
+      setOrganizationId(data.id);
       setError(null);
       alert(`Organization "${orgName}" created successfully!`);
       // Refresh the page to load campaigns
       window.location.reload();
     } catch (err: any) {
       console.error('Error creating organization:', err);
-      console.error('Error response:', err.response);
-      alert(err.response?.data?.detail || err.message || 'Failed to create organization');
+      alert(err.message || 'Failed to create organization');
     } finally {
       setCreatingOrg(false);
     }
@@ -134,6 +160,7 @@ export const Campaigns: React.FC = () => {
       scheduled: Clock,
       sending: Send,
       completed: CheckCircle,
+  BarChart3,
       paused: Pause
     };
     const Icon = icons[status];
@@ -166,7 +193,6 @@ export const Campaigns: React.FC = () => {
   const handleSaveCampaign = async (campaignData: any) => {
     try {
       const response = await campaignApi.createCampaign({
-        organization_id: organizationId,
         name: campaignData.name,
         subject: campaignData.subject,
         body: campaignData.body,
@@ -404,6 +430,17 @@ export const Campaigns: React.FC = () => {
                       >
                         <Eye className="h-4 w-4" />
                       </Button>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        title="View analytics"
+                        onClick={() => {
+                          setSelectedCampaignId(campaign.id);
+                          setAnalyticsOpen(true);
+                        }}
+                      >
+                        <BarChart3 className="h-4 w-4" />
+                      </Button>
                       {campaign.status === 'draft' && (
                         <>
                           <Button 
@@ -463,6 +500,37 @@ export const Campaigns: React.FC = () => {
           onClose={() => setShowCreateWizard(false)}
           onSave={handleSaveCampaign}
         />
+
+        {/* Campaign Analytics Modal */}
+        {analyticsOpen && selectedCampaignId && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg max-w-7xl w-full max-h-[90vh] overflow-y-auto">
+              {/* Header */}
+              <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+                <h2 className="text-2xl font-bold text-gray-900">Campaign Analytics</h2>
+                <button
+                  onClick={() => {
+                    setAnalyticsOpen(false);
+                    setSelectedCampaignId(null);
+                  }}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              {/* Content */}
+              <div className="p-6">
+                <CampaignAnalytics
+                  campaignId={selectedCampaignId}
+                  organizationId={organizationId!}
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </DashboardLayout>
   );

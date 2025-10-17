@@ -14,6 +14,7 @@ from app.schemas.lead import (
     LeadCreate, LeadUpdate, LeadResponse, LeadListItem, 
     LeadFilters, BulkLeadUpdate, LeadStats
 )
+from app.core.errors import raise_not_found, raise_forbidden, raise_bad_request
 
 class LeadService:
     @staticmethod
@@ -28,10 +29,7 @@ class LeadService:
         ).first()
         
         if not user_org:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You don't have access to this organization"
-            )
+            raise_forbidden()
         
         # Check for duplicate email in the same organization
         existing_lead = db.query(Lead).filter(
@@ -82,10 +80,7 @@ class LeadService:
         ).filter(Lead.id == lead_id).first()
         
         if not lead:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Lead not found"
-            )
+            raise_not_found()
         
         # Check user has access to this lead's organization
         from app.models.associations import UserOrganization
@@ -95,10 +90,7 @@ class LeadService:
         ).first()
         
         if not user_org:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You don't have access to this lead"
-            )
+            raise_not_found()  # Don't reveal that lead exists
         
         return lead
     

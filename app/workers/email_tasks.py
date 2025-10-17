@@ -288,3 +288,346 @@ def test_email_configuration() -> Dict[str, Any]:
     except Exception as e:
         logger.error(f"Error testing email configuration: {str(e)}")
         return {"success": False, "error": str(e)}
+
+
+@celery_app.task
+def process_scheduled_campaigns() -> Dict[str, Any]:
+    """
+    Process campaigns that are scheduled to be sent
+    Runs every 5 minutes via Celery Beat
+    """
+    db = next(get_db())
+    
+    try:
+        # Find campaigns that are scheduled and ready to send
+        now = datetime.now(timezone.utc)
+        scheduled_campaigns = db.query(Campaign).filter(
+            Campaign.status == CampaignStatus.SCHEDULED,
+            Campaign.scheduled_at <= now
+        ).all()
+        
+        results = {
+            "campaigns_processed": 0,
+            "emails_queued": 0,
+            "errors": []
+        }
+        
+        for campaign in scheduled_campaigns:
+            try:
+                # Update campaign status to sending
+                campaign.status = CampaignStatus.SENDING
+                db.commit()
+                
+                # Get all pending email sends for this campaign
+                pending_emails = db.query(EmailSend).filter(
+                    EmailSend.campaign_id == campaign.id,
+                    EmailSend.status == EmailStatus.PENDING
+                ).all()
+                
+                # Queue emails in batches of 50
+                batch_size = 50
+                email_ids = [email.id for email in pending_emails]
+                
+                for i in range(0, len(email_ids), batch_size):
+                    batch = email_ids[i:i + batch_size]
+                    send_campaign_batch.delay(campaign.id, batch)
+                    results["emails_queued"] += len(batch)
+                
+                results["campaigns_processed"] += 1
+                logger.info(f"Queued {len(email_ids)} emails for campaign {campaign.id}")
+                
+            except Exception as e:
+                results["errors"].append({
+                    "campaign_id": campaign.id,
+                    "error": str(e)
+                })
+                logger.error(f"Error processing campaign {campaign.id}: {str(e)}")
+        
+        logger.info(f"Processed {results['campaigns_processed']} scheduled campaigns")
+        return results
+        
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Error in process_scheduled_campaigns task: {str(e)}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task
+def update_campaign_statistics() -> Dict[str, Any]:
+    """
+    Update statistics for all active campaigns
+    Runs every hour via Celery Beat
+    """
+    db = next(get_db())
+    
+    try:
+        # Get all active campaigns
+        active_campaigns = db.query(Campaign).filter(
+            Campaign.status.in_([CampaignStatus.SENDING, CampaignStatus.SENT])
+        ).all()
+        
+        updated_count = 0
+        
+        for campaign in active_campaigns:
+            try:
+                # Count email sends by status
+                email_sends = db.query(EmailSend).filter(
+                    EmailSend.campaign_id == campaign.id
+                ).all()
+                
+                # Update counts
+                campaign.emails_sent = sum(1 for e in email_sends if e.status in [EmailStatus.SENT, EmailStatus.DELIVERED])
+                campaign.emails_delivered = sum(1 for e in email_sends if e.status == EmailStatus.DELIVERED)
+                campaign.emails_bounced = sum(1 for e in email_sends if e.status == EmailStatus.BOUNCED)
+                
+                # Count events
+                from sqlalchemy import func
+                opens = db.query(func.count(EmailEvent.id)).join(EmailSend).filter(
+                    EmailSend.campaign_id == campaign.id,
+                    EmailEvent.event_type == EventType.OPENED
+                ).scalar() or 0
+                
+                clicks = db.query(func.count(EmailEvent.id)).join(EmailSend).filter(
+                    EmailSend.campaign_id == campaign.id,
+                    EmailEvent.event_type == EventType.CLICKED
+                ).scalar() or 0
+                
+                replies = db.query(func.count(EmailEvent.id)).join(EmailSend).filter(
+                    EmailSend.campaign_id == campaign.id,
+                    EmailEvent.event_type == EventType.REPLIED
+                ).scalar() or 0
+                
+                campaign.emails_opened = opens
+                campaign.emails_clicked = clicks
+                campaign.emails_replied = replies
+                
+                # Calculate rates
+                campaign.calculate_rates()
+                
+                # Update campaign status if all emails are processed
+                pending_count = sum(1 for e in email_sends if e.status == EmailStatus.PENDING)
+                if pending_count == 0 and campaign.status == CampaignStatus.SENDING:
+                    campaign.status = CampaignStatus.SENT
+                
+                updated_count += 1
+                
+            except Exception as e:
+                logger.error(f"Error updating campaign {campaign.id} statistics: {str(e)}")
+        
+        db.commit()
+        logger.info(f"Updated statistics for {updated_count} campaigns")
+        
+        return {
+            "success": True,
+            "campaigns_updated": updated_count
+        }
+        
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Error in update_campaign_statistics task: {str(e)}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task
+def cleanup_old_tracking_data() -> Dict[str, Any]:
+    """
+    Clean up old tracking data to prevent database bloat
+    Runs daily at 2 AM via Celery Beat
+    """
+    db = next(get_db())
+    
+    try:
+        from datetime import timedelta
+        
+        # Delete email events older than 90 days
+        cutoff_date = datetime.now(timezone.utc) - timedelta(days=90)
+        
+        deleted_events = db.query(EmailEvent).filter(
+            EmailEvent.created_at < cutoff_date
+        ).delete()
+        
+        # Delete old email sends from completed campaigns (older than 180 days)
+        old_cutoff = datetime.now(timezone.utc) - timedelta(days=180)
+        deleted_sends = db.query(EmailSend).join(Campaign).filter(
+            Campaign.status == CampaignStatus.COMPLETED,
+            EmailSend.created_at < old_cutoff
+        ).delete(synchronize_session=False)
+        
+        db.commit()
+        
+        logger.info(f"Cleaned up {deleted_events} old events and {deleted_sends} old email sends")
+        
+        return {
+            "success": True,
+            "deleted_events": deleted_events,
+            "deleted_sends": deleted_sends
+        }
+        
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Error in cleanup_old_tracking_data task: {str(e)}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task
+def poll_email_responses() -> Dict[str, Any]:
+    """
+    Poll IMAP server for email responses
+    Matches responses to sent emails and creates reply events
+    """
+    db = next(get_db())
+    
+    try:
+        import imaplib
+        import email
+        from email.header import decode_header
+        
+        # Get IMAP configuration from settings or user
+        # For now, this is a placeholder - would need user-specific IMAP settings
+        
+        results = {
+            "responses_found": 0,
+            "responses_matched": 0,
+            "errors": []
+        }
+        
+        # Get all active campaigns with sent emails
+        active_campaigns = db.query(Campaign).filter(
+            Campaign.status.in_([CampaignStatus.SENDING, CampaignStatus.SENT])
+        ).all()
+        
+        for campaign in active_campaigns:
+            try:
+                # Get user's IMAP settings
+                user = db.query(User).filter(User.id == campaign.created_by_id).first()
+                if not user or not user.smtp_username or not user.smtp_password:
+                    continue
+                
+                # Connect to IMAP server (assuming Gmail for now)
+                imap_server = "imap.gmail.com"
+                imap_port = 993
+                
+                # This is a simplified version - in production, you'd want:
+                # 1. User-specific IMAP settings
+                # 2. OAuth2 authentication for Gmail
+                # 3. Better error handling
+                # 4. Connection pooling
+                
+                # For now, just log that we would check for responses
+                logger.info(f"Would check IMAP for campaign {campaign.id}")
+                
+            except Exception as e:
+                results["errors"].append({
+                    "campaign_id": campaign.id,
+                    "error": str(e)
+                })
+                logger.error(f"Error checking IMAP for campaign {campaign.id}: {str(e)}")
+        
+        return results
+        
+    except Exception as e:
+        logger.error(f"Error in poll_email_responses task: {str(e)}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task
+def process_email_webhooks(webhook_data: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Process email provider webhooks (SendGrid, AWS SES, etc.)
+    Handles opens, clicks, bounces, complaints, etc.
+    """
+    db = next(get_db())
+    
+    try:
+        event_type = webhook_data.get("event")
+        tracking_id = webhook_data.get("tracking_id")
+        
+        if not tracking_id:
+            return {"success": False, "error": "No tracking ID provided"}
+        
+        # Find the email send by tracking ID
+        email_send = db.query(EmailSend).filter(
+            EmailSend.tracking_id == tracking_id
+        ).first()
+        
+        if not email_send:
+            return {"success": False, "error": "Email send not found"}
+        
+        # Map webhook event to our event type
+        event_mapping = {
+            "delivered": EventType.DELIVERED,
+            "open": EventType.OPENED,
+            "click": EventType.CLICKED,
+            "bounce": EventType.BOUNCED,
+            "complaint": EventType.COMPLAINED,
+            "unsubscribe": EventType.UNSUBSCRIBED
+        }
+        
+        mapped_event = event_mapping.get(event_type)
+        if not mapped_event:
+            return {"success": False, "error": f"Unknown event type: {event_type}"}
+        
+        # Create email event
+        email_event = EmailEvent(
+            email_send_id=email_send.id,
+            event_type=mapped_event,
+            event_data=str(webhook_data),
+            user_agent=webhook_data.get("user_agent"),
+            ip_address=webhook_data.get("ip"),
+            clicked_url=webhook_data.get("url") if event_type == "click" else None,
+            provider_event_id=webhook_data.get("sg_event_id") or webhook_data.get("event_id"),
+            provider_timestamp=datetime.fromisoformat(webhook_data.get("timestamp")) if webhook_data.get("timestamp") else None
+        )
+        db.add(email_event)
+        
+        # Update email send status
+        if mapped_event == EventType.DELIVERED:
+            email_send.status = EmailStatus.DELIVERED
+        elif mapped_event == EventType.BOUNCED:
+            email_send.status = EmailStatus.BOUNCED
+        
+        # Update campaign statistics
+        campaign = db.query(Campaign).filter(Campaign.id == email_send.campaign_id).first()
+        if campaign:
+            if mapped_event == EventType.DELIVERED:
+                campaign.emails_delivered += 1
+            elif mapped_event == EventType.OPENED:
+                campaign.emails_opened += 1
+            elif mapped_event == EventType.CLICKED:
+                campaign.emails_clicked += 1
+            elif mapped_event == EventType.BOUNCED:
+                campaign.emails_bounced += 1
+            elif mapped_event == EventType.REPLIED:
+                campaign.emails_replied += 1
+            
+            campaign.calculate_rates()
+        
+        db.commit()
+        
+        logger.info(f"Processed webhook event: {event_type} for email {email_send.id}")
+        
+        return {
+            "success": True,
+            "event_type": event_type,
+            "email_send_id": email_send.id
+        }
+        
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Error in process_email_webhooks task: {str(e)}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()

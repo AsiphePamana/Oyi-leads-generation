@@ -91,5 +91,27 @@ class EmailService:
         
         return True
 
+    @staticmethod
+    def send_email(
+        to_email: str,
+        subject: str,
+        body: str,
+        from_email: Optional[str] = None
+    ) -> bool:
+        """Send a generic email"""
+        # Mock email sending
+        logger.info(f"📧 MOCK EMAIL - Generic Email")
+        logger.info(f"   To: {to_email}")
+        logger.info(f"   From: {from_email or 'noreply@oyileads.com'}")
+        logger.info(f"   Subject: {subject}")
+        logger.info(f"   Body: {body[:100]}...")
+        
+        return True
+
 # Create a global instance
 email_service = EmailService()
+
+# Convenience function for backward compatibility
+def send_email(to_email: str, subject: str, body: str, from_email: Optional[str] = None) -> bool:
+    """Send email using the email service"""
+    return email_service.send_email(to_email, subject, body, from_email)

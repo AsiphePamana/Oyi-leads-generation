@@ -1,4 +1,4 @@
-import openai
+from openai import OpenAI
 import json
 import logging
 from typing import Dict, List, Optional, Any
@@ -24,8 +24,7 @@ class AIService:
         self.temperature = settings.OPENAI_TEMPERATURE
         
         if self.api_key:
-            openai.api_key = self.api_key
-            self.client = openai
+            self.client = OpenAI(api_key=self.api_key)
         else:
             logger.warning("OpenAI API key not configured. AI features will be disabled.")
     
@@ -40,12 +39,12 @@ class AIService:
         
         return rate_limit_service.check_rate_limit(
             f"ai_user_{user_id}",
-            per_minute=settings.AI_REQUESTS_PER_MINUTE,
-            per_hour=settings.AI_REQUESTS_PER_HOUR,
-            per_day=settings.AI_REQUESTS_PER_DAY
+            limit_per_minute=settings.AI_REQUESTS_PER_MINUTE,
+            limit_per_hour=settings.AI_REQUESTS_PER_HOUR,
+            limit_per_day=settings.AI_REQUESTS_PER_DAY
         )
     
-    async def generate_email_content(
+    def generate_email_content(
         self,
         lead_info: Dict[str, Any],
         campaign_type: str = "cold_outreach",
@@ -75,7 +74,7 @@ class AIService:
             prompt = self._build_email_prompt(lead_info, campaign_type, tone, additional_context)
             
             # Generate content using OpenAI
-            response = await self.client.ChatCompletion.acreate(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {
@@ -115,7 +114,7 @@ class AIService:
                 "error": f"Failed to generate email content: {str(e)}"
             }
     
-    async def analyze_email_response(
+    def analyze_email_response(
         self,
         email_content: str,
         response_content: str,
@@ -155,7 +154,7 @@ class AIService:
             6. confidence_score: 0-100 confidence in analysis
             """
             
-            response = await self.client.ChatCompletion.acreate(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {
@@ -191,7 +190,7 @@ class AIService:
                 "error": f"Failed to analyze response: {str(e)}"
             }
     
-    async def calculate_lead_score(
+    def calculate_lead_score(
         self,
         lead_data: Dict[str, Any],
         interaction_history: List[Dict[str, Any]] = None,
@@ -236,7 +235,7 @@ class AIService:
             - confidence: confidence in score
             """
             
-            response = await self.client.ChatCompletion.acreate(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {
@@ -272,7 +271,7 @@ class AIService:
                 "error": f"Failed to calculate lead score: {str(e)}"
             }
     
-    async def optimize_campaign(
+    def optimize_campaign(
         self,
         campaign_data: Dict[str, Any],
         performance_metrics: Dict[str, Any],
@@ -317,7 +316,7 @@ class AIService:
             - expected_improvement: estimated improvement percentage
             """
             
-            response = await self.client.ChatCompletion.acreate(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {
@@ -465,7 +464,7 @@ class AIService:
             logger.error(f"Failed to parse JSON response: {content}")
             return {}
     
-    async def enhance_lead_data(
+    def enhance_lead_data(
         self,
         lead_data: Dict[str, Any],
         user_id: Optional[int] = None
@@ -510,7 +509,7 @@ class AIService:
             - confidence: confidence in enhancements
             """
             
-            response = await self.client.ChatCompletion.acreate(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {
@@ -546,7 +545,7 @@ class AIService:
                 "error": f"Failed to enhance lead data: {str(e)}"
             }
     
-    async def classify_business_type(
+    def classify_business_type(
         self,
         business_data: Dict[str, Any],
         user_id: Optional[int] = None
@@ -576,7 +575,7 @@ class AIService:
             - confidence: confidence in classification
             """
             
-            response = await self.client.ChatCompletion.acreate(
+            response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {
@@ -623,7 +622,7 @@ class AIService:
         
         try:
             # Test with a simple request
-            response = self.client.ChatCompletion.create(
+            response = self.client.chat.completions.create(
                 model="gpt-3.5-turbo",  # Use cheaper model for testing
                 messages=[
                     {
@@ -645,6 +644,452 @@ class AIService:
             return {
                 "success": False,
                 "error": f"AI service connection failed: {str(e)}"
+            }
+
+
+    def generate_meeting_response(
+        self,
+        lead_name: str,
+        scheduling_url: str,
+        context: str = "",
+        tone: str = "professional"
+    ) -> Dict[str, Any]:
+        """
+        Generate a response email with meeting scheduling link
+        
+        Args:
+            lead_name: Name of the lead
+            scheduling_url: Calendly scheduling URL
+            context: Additional context about the conversation
+            tone: Email tone (professional, friendly, casual)
+        
+        Returns:
+            Dict with generated email response
+        """
+        
+        if not self.is_available():
+            # Return a simple template if AI not available
+            return {
+                "success": True,
+                "subject": "Let's Schedule a Meeting",
+                "body": f"""Hi {lead_name},
+
+Thank you for your interest! I'd love to discuss this further with you.
+
+Please use the link below to schedule a convenient time for us to meet:
+
+{scheduling_url}
+
+Looking forward to speaking with you!
+
+Best regards"""
+            }
+        
+        try:
+            prompt = f"""
+            Generate a professional email response to schedule a meeting.
+            
+            Lead name: {lead_name}
+            Scheduling link: {scheduling_url}
+            Context: {context}
+            Tone: {tone}
+            
+            Requirements:
+            1. Thank them for their interest
+            2. Express enthusiasm about meeting
+            3. Include the scheduling link naturally
+            4. Keep it concise (3-4 sentences)
+            5. Professional but warm tone
+            
+            Return ONLY the email body text, no subject line.
+            """
+            
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are an expert at writing professional, engaging email responses."
+                    },
+                    {
+                        "role": "user",
+                        "content": prompt
+                    }
+                ],
+                max_tokens=300,
+                temperature=0.7
+            )
+            
+            body = response.choices[0].message.content.strip()
+            
+            return {
+                "success": True,
+                "subject": "Let's Schedule a Meeting",
+                "body": body
+            }
+            
+        except Exception as e:
+            logger.error(f"Error generating meeting response: {str(e)}")
+            # Fallback to template
+            return {
+                "success": True,
+                "subject": "Let's Schedule a Meeting",
+                "body": f"""Hi {lead_name},
+
+Thank you for your interest! I'd love to discuss this further with you.
+
+Please use the link below to schedule a convenient time:
+
+{scheduling_url}
+
+Looking forward to our conversation!
+
+Best regards"""
+            }
+
+
+    def generate_follow_up_email(
+        self,
+        original_email: str,
+        days_since_sent: int,
+        lead_info: Dict[str, Any],
+        follow_up_number: int = 1,
+        user_id: Optional[int] = None
+    ) -> Dict[str, Any]:
+        """
+        Generate AI-powered follow-up email
+        
+        Args:
+            original_email: The original email content
+            days_since_sent: Days since original email was sent
+            lead_info: Lead information
+            follow_up_number: Which follow-up this is (1, 2, etc.)
+            user_id: User ID for rate limiting
+        
+        Returns:
+            Dict with generated follow-up email
+        """
+        
+        if not self.is_available():
+            return {
+                "success": False,
+                "error": "AI service not available"
+            }
+        
+        # Check rate limits
+        if user_id:
+            rate_check = self.check_rate_limit(user_id)
+            if not rate_check["allowed"]:
+                return {
+                    "success": False,
+                    "error": f"Rate limit exceeded: {rate_check['reason']}"
+                }
+        
+        try:
+            prompt = f"""
+            Generate a follow-up email for this situation:
+            
+            Original Email: {original_email[:500]}...
+            
+            Days Since Sent: {days_since_sent}
+            Follow-up Number: {follow_up_number}
+            
+            Lead Information:
+            - Name: {lead_info.get('name', 'N/A')}
+            - Company: {lead_info.get('company', 'N/A')}
+            - Job Title: {lead_info.get('job_title', 'N/A')}
+            
+            Requirements:
+            1. Reference the original email naturally
+            2. Add value (don't just say "following up")
+            3. Include a different angle or benefit
+            4. Keep it brief and respectful
+            5. Include a clear call-to-action
+            6. Acknowledge they might be busy
+            
+            Format the response as:
+            SUBJECT: [subject line]
+            
+            HTML_CONTENT:
+            [html version]
+            
+            TEXT_CONTENT:
+            [plain text version]
+            """
+            
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are an expert at writing effective follow-up emails that add value and don't feel pushy."
+                    },
+                    {
+                        "role": "user",
+                        "content": prompt
+                    }
+                ],
+                max_tokens=self.max_tokens,
+                temperature=0.7
+            )
+            
+            # Parse the response
+            content = response.choices[0].message.content.strip()
+            parsed_content = self._parse_email_content(content)
+            
+            # Update rate limit
+            if user_id:
+                rate_limit_service.increment_usage(f"ai_user_{user_id}")
+            
+            return {
+                "success": True,
+                "subject": parsed_content.get("subject", ""),
+                "html_content": parsed_content.get("html_content", ""),
+                "text_content": parsed_content.get("text_content", "")
+            }
+            
+        except Exception as e:
+            logger.error(f"Error generating follow-up email: {str(e)}")
+            return {
+                "success": False,
+                "error": f"Failed to generate follow-up: {str(e)}"
+            }
+    
+    def extract_meeting_time(
+        self,
+        email_content: str,
+        user_id: Optional[int] = None
+    ) -> Dict[str, Any]:
+        """
+        Extract meeting time from email response using NLP
+        
+        Args:
+            email_content: Email content to analyze
+            user_id: User ID for rate limiting
+        
+        Returns:
+            Dict with extracted meeting details
+        """
+        
+        if not self.is_available():
+            return {
+                "success": False,
+                "error": "AI service not available"
+            }
+        
+        try:
+            prompt = f"""
+            Extract meeting time information from this email:
+            
+            Email: {email_content}
+            
+            Extract and return JSON with:
+            - has_meeting_request: true/false
+            - proposed_dates: list of proposed dates/times
+            - timezone: timezone if mentioned
+            - meeting_type: in-person, video, phone, or unspecified
+            - urgency: high, medium, low
+            - confidence: 0-100 confidence in extraction
+            
+            If no meeting time is mentioned, return has_meeting_request: false
+            """
+            
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are an expert at extracting meeting information from emails using natural language processing."
+                    },
+                    {
+                        "role": "user",
+                        "content": prompt
+                    }
+                ],
+                max_tokens=500,
+                temperature=0.2
+            )
+            
+            # Parse the response
+            content = response.choices[0].message.content.strip()
+            meeting_info = self._parse_json_response(content)
+            
+            # Update rate limit
+            if user_id:
+                rate_limit_service.increment_usage(f"ai_user_{user_id}")
+            
+            return {
+                "success": True,
+                **meeting_info
+            }
+            
+        except Exception as e:
+            logger.error(f"Error extracting meeting time: {str(e)}")
+            return {
+                "success": False,
+                "error": f"Failed to extract meeting time: {str(e)}"
+            }
+    
+    def generate_subject_line_variations(
+        self,
+        original_subject: str,
+        count: int = 5,
+        user_id: Optional[int] = None
+    ) -> Dict[str, Any]:
+        """
+        Generate variations of a subject line for A/B testing
+        
+        Args:
+            original_subject: Original subject line
+            count: Number of variations to generate
+            user_id: User ID for rate limiting
+        
+        Returns:
+            Dict with subject line variations
+        """
+        
+        if not self.is_available():
+            return {
+                "success": False,
+                "error": "AI service not available"
+            }
+        
+        try:
+            prompt = f"""
+            Generate {count} variations of this email subject line:
+            
+            Original: {original_subject}
+            
+            Create variations that:
+            1. Test different approaches (question, statement, benefit, curiosity)
+            2. Vary length (short, medium, longer)
+            3. Use different emotional triggers
+            4. Maintain professionalism
+            5. Are optimized for open rates
+            
+            Return JSON with:
+            - variations: list of {count} subject lines
+            - strategies: list of strategies used for each
+            - predicted_performance: estimated open rate for each (0-100)
+            """
+            
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are an expert email copywriter specializing in high-performing subject lines."
+                    },
+                    {
+                        "role": "user",
+                        "content": prompt
+                    }
+                ],
+                max_tokens=1000,
+                temperature=0.8
+            )
+            
+            # Parse the response
+            content = response.choices[0].message.content.strip()
+            variations = self._parse_json_response(content)
+            
+            # Update rate limit
+            if user_id:
+                rate_limit_service.increment_usage(f"ai_user_{user_id}")
+            
+            return {
+                "success": True,
+                **variations
+            }
+            
+        except Exception as e:
+            logger.error(f"Error generating subject line variations: {str(e)}")
+            return {
+                "success": False,
+                "error": f"Failed to generate variations: {str(e)}"
+            }
+    
+    def detect_spam_risk(
+        self,
+        email_content: str,
+        subject_line: str,
+        user_id: Optional[int] = None
+    ) -> Dict[str, Any]:
+        """
+        Analyze email for spam risk factors
+        
+        Args:
+            email_content: Email body content
+            subject_line: Email subject line
+            user_id: User ID for rate limiting
+        
+        Returns:
+            Dict with spam risk analysis
+        """
+        
+        if not self.is_available():
+            return {
+                "success": False,
+                "error": "AI service not available"
+            }
+        
+        try:
+            prompt = f"""
+            Analyze this email for spam risk factors:
+            
+            Subject: {subject_line}
+            
+            Content: {email_content[:1000]}...
+            
+            Check for:
+            - Spam trigger words
+            - Excessive capitalization or punctuation
+            - Suspicious links or formatting
+            - Misleading content
+            - Compliance issues (CAN-SPAM, GDPR)
+            
+            Return JSON with:
+            - spam_score: 0-100 (0=safe, 100=high risk)
+            - risk_factors: list of identified issues
+            - recommendations: how to improve
+            - compliance_issues: any legal/compliance problems
+            - deliverability_score: estimated deliverability 0-100
+            """
+            
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are an expert at email deliverability and spam detection."
+                    },
+                    {
+                        "role": "user",
+                        "content": prompt
+                    }
+                ],
+                max_tokens=1000,
+                temperature=0.3
+            )
+            
+            # Parse the response
+            content = response.choices[0].message.content.strip()
+            spam_analysis = self._parse_json_response(content)
+            
+            # Update rate limit
+            if user_id:
+                rate_limit_service.increment_usage(f"ai_user_{user_id}")
+            
+            return {
+                "success": True,
+                **spam_analysis
+            }
+            
+        except Exception as e:
+            logger.error(f"Error detecting spam risk: {str(e)}")
+            return {
+                "success": False,
+                "error": f"Failed to analyze spam risk: {str(e)}"
             }
 
 

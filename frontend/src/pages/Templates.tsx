@@ -189,9 +189,12 @@ export const Templates: React.FC = () => {
           </Button>
         </div>
 
-        {/* Stats Cards */}
+        {/* Stats Cards - Clickable to filter */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Card>
+          <Card 
+            className="cursor-pointer hover:shadow-lg transition-shadow"
+            onClick={() => setTypeFilter('all')}
+          >
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -200,10 +203,16 @@ export const Templates: React.FC = () => {
                 </div>
                 <Mail className="h-8 w-8 text-blue-600" />
               </div>
+              {typeFilter === 'all' && (
+                <div className="mt-2 text-xs text-blue-600 font-medium">✓ Active Filter</div>
+              )}
             </CardContent>
           </Card>
 
-          <Card>
+          <Card 
+            className="cursor-pointer hover:shadow-lg transition-shadow"
+            onClick={() => setTypeFilter('cold_outreach')}
+          >
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -214,10 +223,16 @@ export const Templates: React.FC = () => {
                 </div>
                 <Mail className="h-8 w-8 text-green-600" />
               </div>
+              {typeFilter === 'cold_outreach' && (
+                <div className="mt-2 text-xs text-green-600 font-medium">✓ Active Filter</div>
+              )}
             </CardContent>
           </Card>
 
-          <Card>
+          <Card 
+            className="cursor-pointer hover:shadow-lg transition-shadow"
+            onClick={() => setTypeFilter('follow_up')}
+          >
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -228,10 +243,16 @@ export const Templates: React.FC = () => {
                 </div>
                 <Mail className="h-8 w-8 text-purple-600" />
               </div>
+              {typeFilter === 'follow_up' && (
+                <div className="mt-2 text-xs text-purple-600 font-medium">✓ Active Filter</div>
+              )}
             </CardContent>
           </Card>
 
-          <Card>
+          <Card 
+            className="cursor-pointer hover:shadow-lg transition-shadow"
+            onClick={() => setTypeFilter('meeting_request')}
+          >
             <CardContent className="pt-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -242,6 +263,9 @@ export const Templates: React.FC = () => {
                 </div>
                 <Mail className="h-8 w-8 text-orange-600" />
               </div>
+              {typeFilter === 'meeting_request' && (
+                <div className="mt-2 text-xs text-orange-600 font-medium">✓ Active Filter</div>
+              )}
             </CardContent>
           </Card>
         </div>

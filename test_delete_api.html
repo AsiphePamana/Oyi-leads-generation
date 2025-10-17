@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Delete User API</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            background: #f5f5f5;
+        }
+        .error {
+            background: #fee;
+            color: #c00;
+        }
+        .success {
+            background: #efe;
+            color: #060;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        input {
+            padding: 8px;
+            width: 300px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 Test Delete User API</h1>
+    
+    <div>
+        <label>User ID to delete:</label><br>
+        <input type="number" id="userId" value="999" placeholder="Enter user ID">
+    </div>
+    
+    <div>
+        <label>Access Token:</label><br>
+        <input type="text" id="token" placeholder="Paste your access token here">
+    </div>
+    
+    <button onclick="testDelete()">Test Delete User</button>
+    
+    <div id="result" class="result" style="display:none;"></div>
+    
+    <script>
+        async function testDelete() {
+            const userId = document.getElementById('userId').value;
+            const token = document.getElementById('token').value;
+            const resultDiv = document.getElementById('result');
+            
+            if (!token) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = '❌ Please enter an access token';
+                resultDiv.style.display = 'block';
+                return;
+            }
+            
+            resultDiv.innerHTML = '⏳ Testing...';
+            resultDiv.className = 'result';
+            resultDiv.style.display = 'block';
+            
+            try {
+                console.log('Sending DELETE request to:', `http://localhost:8000/api/v1/super-admin/users/${userId}`);
+                console.log('With token:', token.substring(0, 20) + '...');
+                
+                const response = await fetch(`http://localhost:8000/api/v1/super-admin/users/${userId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                console.log('Response status:', response.status);
+                console.log('Response headers:', response.headers);
+                
+                const data = await response.json();
+                console.log('Response data:', data);
+                
+                if (response.ok) {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `
+                        <strong>✅ Success!</strong><br>
+                        Status: ${response.status}<br>
+                        Message: ${data.message || 'User deleted'}<br>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                } else {
+                    resultDiv.className = 'result error';
+                    resultDiv.innerHTML = `
+                        <strong>❌ Error</strong><br>
+                        Status: ${response.status}<br>
+                        Error: ${data.detail || 'Unknown error'}<br>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `
+                    <strong>❌ Request Failed</strong><br>
+                    Error: ${error.message}<br>
+                    <br>
+                    <strong>Possible causes:</strong><br>
+                    - Backend not running<br>
+                    - CORS issue<br>
+                    - Network error<br>
+                    <br>
+                    Check browser console for details.
+                `;
+            }
+        }
+        
+        // Auto-fill token from localStorage if available
+        window.onload = function() {
+            const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+            if (token) {
+                document.getElementById('token').value = token;
+            }
+        };
+    </script>
+    
+    <hr>
+    <h3>📝 Instructions:</h3>
+    <ol>
+        <li>Open your app and login as super admin</li>
+        <li>Open browser console (F12)</li>
+        <li>Type: <code>localStorage.getItem('access_token')</code></li>
+        <li>Copy the token and paste it above</li>
+        <li>Enter a user ID to test (or use 999 for non-existent user)</li>
+        <li>Click "Test Delete User"</li>
+        <li>Check the result and browser console</li>
+    </ol>
+</body>
+</html>

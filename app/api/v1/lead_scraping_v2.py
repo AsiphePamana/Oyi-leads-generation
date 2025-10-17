@@ -1,0 +1,434 @@
+"""
+Lead Scraping API v2
+Enhanced lead scraping with Google Places and enrichment
+"""
+
+from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+from sqlalchemy.orm import Session
+from typing import Optional
+from pydantic import BaseModel
+
+from app.core.database import get_db
+from app.core.permissions import get_current_user
+from app.models.user import User
+from app.models.organization import Organization
+from app.workers.scraping_tasks import (
+    scrape_google_places_task, 
+    enrich_existing_leads_task,
+    scrape_linkedin_profiles_task,
+    scrape_facebook_pages_task
+)
+from celery.result import AsyncResult
+
+router = APIRouter()
+
+
+class GooglePlacesScrapingRequest(BaseModel):
+    """Google Places scraping request"""
+    business_type: str  # e.g., "restaurant", "hotel", "dentist"
+    location: str  # e.g., "New York, NY", "Los Angeles, CA"
+    max_results: int = 20
+    use_apify: bool = False  # Use Apify for more reliable results
+
+
+class LinkedInScrapingRequest(BaseModel):
+    """LinkedIn scraping request"""
+    job_title: str  # e.g., "Marketing Manager", "CEO"
+    location: str  # e.g., "San Francisco, CA"
+    industry: Optional[str] = None  # e.g., "Technology", "Healthcare"
+    company_size: Optional[str] = None  # e.g., "1-10", "11-50", "51-200"
+    max_results: int = 20
+
+
+class FacebookScrapingRequest(BaseModel):
+    """Facebook scraping request"""
+    query: str  # e.g., "restaurants", "hotels", "coffee shops"
+    location: str  # e.g., "Miami, FL"
+    max_results: int = 20
+
+
+class ScrapingStatusResponse(BaseModel):
+    """Scraping task status"""
+    task_id: str
+    status: str
+    current: Optional[int] = None
+    total: Optional[int] = None
+    message: Optional[str] = None
+    result: Optional[dict] = None
+
+
+@router.post("/scraping/google-places")
+async def start_google_places_scraping(
+    request: GooglePlacesScrapingRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Start Google Places scraping task
+    
+    Args:
+        request: Scraping parameters
+        
+    Returns:
+        Task ID for tracking progress
+    """
+    
+    # Get user's organization via user_organizations relationship
+    if not current_user.user_organizations or len(current_user.user_organizations) == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="User must belong to an organization to scrape leads"
+        )
+    
+    user_org = current_user.user_organizations[0]
+    organization = user_org.organization
+    
+    if not organization:
+        raise HTTPException(
+            status_code=400,
+            detail="Organization not found"
+        )
+    
+    # Check quota
+    if organization.lead_generation_used >= organization.lead_generation_limit:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Lead generation quota exceeded. Used: {organization.lead_generation_used}/{organization.lead_generation_limit}"
+        )
+    
+    # Calculate available quota
+    available_quota = organization.lead_generation_limit - organization.lead_generation_used
+    max_results = min(request.max_results, available_quota)
+    
+    if max_results <= 0:
+        raise HTTPException(
+            status_code=403,
+            detail="No quota available for lead generation"
+        )
+    
+    # Start scraping task
+    task = scrape_google_places_task.delay(
+        user_id=current_user.id,
+        organization_id=organization.id,
+        query=request.business_type,
+        location=request.location,
+        max_results=max_results,
+        use_apify=request.use_apify
+    )
+    
+    return {
+        "success": True,
+        "message": "Scraping task started",
+        "task_id": task.id,
+        "max_results": max_results,
+        "available_quota": available_quota,
+        "status_url": f"/api/v1/scraping/status/{task.id}"
+    }
+
+
+@router.get("/scraping/status/{task_id}")
+async def get_scraping_status(
+    task_id: str,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Get scraping task status
+    
+    Args:
+        task_id: Celery task ID
+        
+    Returns:
+        Task status and progress
+    """
+    
+    task = AsyncResult(task_id)
+    
+    if task.state == 'PENDING':
+        response = {
+            "task_id": task_id,
+            "status": "pending",
+            "message": "Task is waiting to start..."
+        }
+    elif task.state == 'PROGRESS':
+        response = {
+            "task_id": task_id,
+            "status": "in_progress",
+            "current": task.info.get('current', 0),
+            "total": task.info.get('total', 0),
+            "message": task.info.get('status', 'Processing...')
+        }
+    elif task.state == 'SUCCESS':
+        response = {
+            "task_id": task_id,
+            "status": "completed",
+            "message": "Scraping completed successfully",
+            "result": task.result
+        }
+    elif task.state == 'FAILURE':
+        response = {
+            "task_id": task_id,
+            "status": "failed",
+            "message": str(task.info)
+        }
+    else:
+        response = {
+            "task_id": task_id,
+            "status": task.state.lower(),
+            "message": f"Task state: {task.state}"
+        }
+    
+    return response
+
+
+@router.post("/scraping/enrich-existing")
+async def enrich_existing_leads(
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Enrich existing leads that don't have emails
+    
+    Args:
+        limit: Maximum number of leads to enrich
+        
+    Returns:
+        Task ID for tracking progress
+    """
+    
+    # Get user's organization via user_organizations relationship
+    if not current_user.user_organizations or len(current_user.user_organizations) == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="User must belong to an organization"
+        )
+    
+    user_org = current_user.user_organizations[0]
+    organization = user_org.organization
+    
+    if not organization:
+        raise HTTPException(
+            status_code=400,
+            detail="Organization not found"
+        )
+    
+    # Start enrichment task
+    task = enrich_existing_leads_task.delay(
+        organization_id=organization.id,
+        limit=limit
+    )
+    
+    return {
+        "success": True,
+        "message": "Enrichment task started",
+        "task_id": task.id,
+        "status_url": f"/api/v1/scraping/status/{task.id}"
+    }
+
+
+@router.get("/scraping/quota")
+async def get_scraping_quota(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Get user's lead generation quota
+    
+    Returns:
+        Quota information
+    """
+    
+    # Get user's organization via user_organizations relationship
+    if not current_user.user_organizations or len(current_user.user_organizations) == 0:
+        return {
+            "quota_limit": 0,
+            "quota_used": 0,
+            "quota_remaining": 0,
+            "message": "No organization found"
+        }
+    
+    user_org = current_user.user_organizations[0]
+    organization = user_org.organization
+    
+    if not organization:
+        return {
+            "quota_limit": 0,
+            "quota_used": 0,
+            "quota_remaining": 0,
+            "message": "Organization not found"
+        }
+    
+    return {
+        "quota_limit": organization.lead_generation_limit,
+        "quota_used": organization.lead_generation_used,
+        "quota_remaining": organization.lead_generation_limit - organization.lead_generation_used,
+        "package": organization.package.display_name if organization.package else "Free Trial"
+    }
+
+
+@router.delete("/scraping/cancel/{task_id}")
+async def cancel_scraping_task(
+    task_id: str,
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Cancel a running scraping task
+    
+    Args:
+        task_id: Celery task ID
+        
+    Returns:
+        Cancellation status
+    """
+    
+    task = AsyncResult(task_id)
+    
+    if task.state in ['PENDING', 'PROGRESS']:
+        task.revoke(terminate=True)
+        return {
+            "success": True,
+            "message": "Task cancelled successfully"
+        }
+    else:
+        return {
+            "success": False,
+            "message": f"Cannot cancel task with status: {task.state}"
+        }
+
+
+@router.post("/scraping/linkedin-profiles")
+async def start_linkedin_scraping(
+    request: LinkedInScrapingRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Start LinkedIn profiles scraping task
+    
+    Args:
+        request: LinkedIn scraping parameters
+        
+    Returns:
+        Task ID for tracking progress
+    """
+    
+    # Get user's organization via user_organizations relationship
+    if not current_user.user_organizations or len(current_user.user_organizations) == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="User must belong to an organization to scrape leads"
+        )
+    
+    user_org = current_user.user_organizations[0]
+    organization = user_org.organization
+    
+    if not organization:
+        raise HTTPException(
+            status_code=400,
+            detail="Organization not found"
+        )
+    
+    # Check quota
+    if organization.lead_generation_used >= organization.lead_generation_limit:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Lead generation quota exceeded. Used: {organization.lead_generation_used}/{organization.lead_generation_limit}"
+        )
+    
+    # Calculate available quota
+    available_quota = organization.lead_generation_limit - organization.lead_generation_used
+    max_results = min(request.max_results, available_quota)
+    
+    if max_results <= 0:
+        raise HTTPException(
+            status_code=403,
+            detail="No quota available for lead generation"
+        )
+    
+    # Start scraping task
+    task = scrape_linkedin_profiles_task.delay(
+        user_id=current_user.id,
+        organization_id=organization.id,
+        job_title=request.job_title,
+        location=request.location,
+        industry=request.industry,
+        company_size=request.company_size,
+        max_results=max_results
+    )
+    
+    return {
+        "success": True,
+        "message": "LinkedIn scraping task started",
+        "task_id": task.id,
+        "max_results": max_results,
+        "available_quota": available_quota,
+        "status_url": f"/api/v1/scraping/status/{task.id}"
+    }
+
+
+@router.post("/scraping/facebook-pages")
+async def start_facebook_scraping(
+    request: FacebookScrapingRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Start Facebook pages scraping task
+    
+    Args:
+        request: Facebook scraping parameters
+        
+    Returns:
+        Task ID for tracking progress
+    """
+    
+    # Get user's organization via user_organizations relationship
+    if not current_user.user_organizations or len(current_user.user_organizations) == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="User must belong to an organization to scrape leads"
+        )
+    
+    user_org = current_user.user_organizations[0]
+    organization = user_org.organization
+    
+    if not organization:
+        raise HTTPException(
+            status_code=400,
+            detail="Organization not found"
+        )
+    
+    # Check quota
+    if organization.lead_generation_used >= organization.lead_generation_limit:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Lead generation quota exceeded. Used: {organization.lead_generation_used}/{organization.lead_generation_limit}"
+        )
+    
+    # Calculate available quota
+    available_quota = organization.lead_generation_limit - organization.lead_generation_used
+    max_results = min(request.max_results, available_quota)
+    
+    if max_results <= 0:
+        raise HTTPException(
+            status_code=403,
+            detail="No quota available for lead generation"
+        )
+    
+    # Start scraping task
+    task = scrape_facebook_pages_task.delay(
+        user_id=current_user.id,
+        organization_id=organization.id,
+        query=request.query,
+        location=request.location,
+        max_results=max_results
+    )
+    
+    return {
+        "success": True,
+        "message": "Facebook scraping task started",
+        "task_id": task.id,
+        "max_results": max_results,
+        "available_quota": available_quota,
+        "status_url": f"/api/v1/scraping/status/{task.id}"
+    }

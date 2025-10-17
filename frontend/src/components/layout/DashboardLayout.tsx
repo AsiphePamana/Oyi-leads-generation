@@ -11,7 +11,16 @@ import {
   Home,
   Mail,
   FileText,
-  Send
+  Send,
+  Shield,
+  Package,
+  Activity,
+  Clock,
+  BarChart3,
+  Zap,
+  CheckSquare,
+  Calendar,
+  RefreshCw
 } from 'lucide-react';
 
 interface DashboardLayoutProps {
@@ -23,14 +32,31 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
   const location = useLocation();
   const navigate = useNavigate();
 
-  const navigation = [
+  // Different navigation for Super Admin
+  const superAdminNavigation = [
+    { name: 'Dashboard', href: '/super-admin/dashboard', icon: Home },
+    { name: 'Package Management', href: '/super-admin/packages', icon: Package },
+    { name: 'Package Requests', href: '/super-admin/package-requests', icon: CheckSquare },
+    { name: 'API Usage', href: '/super-admin/api-usage', icon: Activity },
+    { name: 'Trial Management', href: '/super-admin/trials', icon: Clock },
+    { name: 'Super Admin Invites', href: '/super-admin/invites', icon: Shield },
+    { name: 'System Stats', href: '/super-admin/stats', icon: BarChart3 },
+    { name: 'All Users', href: '/super-admin/users', icon: Users },
+  ];
+
+  const regularNavigation = [
     { name: 'Dashboard', href: '/dashboard', icon: Home },
     { name: 'Leads', href: '/leads', icon: Users },
+    { name: 'Lead Generation', href: '/leads/generate', icon: Zap },
     { name: 'Templates', href: '/templates', icon: FileText },
     { name: 'Campaigns', href: '/campaigns', icon: Send },
+    { name: 'Follow-ups', href: '/followups', icon: RefreshCw },
+    { name: 'Meetings', href: '/meetings', icon: Calendar },
     { name: 'Organizations', href: '/organizations', icon: Building2 },
-    { name: 'Profile', href: '/profile', icon: Settings },
+    { name: 'Profile', href: '/settings', icon: Settings },
   ];
+
+  const navigation = user?.role === 'super_admin' ? superAdminNavigation : regularNavigation;
 
   const handleLogout = () => {
     logout();

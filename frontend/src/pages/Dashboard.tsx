@@ -27,6 +27,14 @@ export const Dashboard: React.FC = () => {
     recentLeads: []
   });
   const [loading, setLoading] = useState(true);
+  const [activeOrganization, setActiveOrganization] = useState<Organization | null>(null);
+
+  // Redirect Super Admins to Super Admin Dashboard
+  useEffect(() => {
+    if (user && user.role === 'super_admin') {
+      navigate('/super-admin/dashboard', { replace: true });
+    }
+  }, [user, navigate]);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
@@ -58,6 +66,11 @@ export const Dashboard: React.FC = () => {
           leadStats,
           recentLeads
         });
+        
+        // Set active organization to first one
+        if (organizations && organizations.length > 0) {
+          setActiveOrganization(organizations[0]);
+        }
       } catch (error) {
         console.error('Failed to fetch dashboard data:', error);
       } finally {
@@ -84,22 +97,88 @@ export const Dashboard: React.FC = () => {
   return (
     <DashboardLayout>
       <div className="space-y-8">
-        {/* Welcome Section */}
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">
-            Welcome back, {user?.first_name || 'User'}!
-          </h1>
-          <p className="mt-2 text-gray-600">
-            Here's what's happening with your lead generation activities.
-          </p>
+        {/* Welcome Section with Upgrade Button */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">
+              Welcome back, {user?.first_name || 'User'}!
+            </h1>
+            <p className="mt-2 text-gray-600">
+              Here's what's happening with your lead generation activities.
+            </p>
+          </div>
+          <div className="flex gap-3">
+            <Button 
+              variant="outline"
+              onClick={() => window.location.href = 'mailto:sales@sics.co.za'}
+              className="flex items-center gap-2"
+            >
+              <Mail className="h-4 w-4" />
+              Contact Sales
+            </Button>
+            <Button 
+              onClick={() => navigate('/packages')}
+              className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white flex items-center gap-2"
+            >
+              <TrendingUp className="h-4 w-4" />
+              Upgrade Plan
+            </Button>
+          </div>
         </div>
+
+        {/* Active Organization Banner */}
+        {activeOrganization && (
+          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Building2 className="h-6 w-6 text-blue-600" />
+                <div>
+                  <p className="text-sm text-gray-600">Active Organization</p>
+                  <p className="text-lg font-semibold text-gray-900">{activeOrganization.name}</p>
+                </div>
+              </div>
+              {stats.organizations.length > 1 && (
+                <div className="flex items-center gap-2">
+                  <select 
+                    value={activeOrganization.id} 
+                    onChange={(e) => {
+                      const org = stats.organizations.find(o => o.id === Number(e.target.value));
+                      if (org) setActiveOrganization(org);
+                    }}
+                    className="px-4 py-2 border border-gray-300 rounded-lg bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {stats.organizations.map(org => (
+                      <option key={org.id} value={org.id}>{org.name}</option>
+                    ))}
+                  </select>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    onClick={() => navigate('/organizations')}
+                  >
+                    Manage
+                  </Button>
+                </div>
+              )}
+              {stats.organizations.length === 1 && (
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => navigate('/organizations')}
+                >
+                  Manage Organization
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Lead Stats Cards */}
         {stats.leadStats && (
           <div>
             <h2 className="text-2xl font-bold text-gray-900 mb-4">Lead Statistics</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-              <Card>
+              <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate('/leads')}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Total Leads</CardTitle>
                   <Target className="h-4 w-4 text-muted-foreground" />
@@ -112,7 +191,7 @@ export const Dashboard: React.FC = () => {
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate('/leads?status=new')}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">New Leads</CardTitle>
                   <TrendingUp className="h-4 w-4 text-blue-600" />
@@ -125,7 +204,7 @@ export const Dashboard: React.FC = () => {
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate('/leads?priority=high')}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Hot Leads</CardTitle>
                   <Star className="h-4 w-4 text-orange-600" />
@@ -138,7 +217,7 @@ export const Dashboard: React.FC = () => {
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate('/leads?status=qualified')}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Conversion Rate</CardTitle>
                   <DollarSign className="h-4 w-4 text-green-600" />
@@ -160,7 +239,7 @@ export const Dashboard: React.FC = () => {
         <div>
           <h2 className="text-2xl font-bold text-gray-900 mb-4">Account Overview</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <Card>
+          <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate('/organizations')}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Organizations</CardTitle>
               <Building2 className="h-4 w-4 text-muted-foreground" />
@@ -173,7 +252,7 @@ export const Dashboard: React.FC = () => {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate('/team')}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Teams</CardTitle>
               <Users className="h-4 w-4 text-muted-foreground" />
@@ -186,7 +265,7 @@ export const Dashboard: React.FC = () => {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate('/settings')}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Email Status</CardTitle>
               <Mail className="h-4 w-4 text-muted-foreground" />
@@ -201,7 +280,7 @@ export const Dashboard: React.FC = () => {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate('/settings')}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Role</CardTitle>
               <UserPlus className="h-4 w-4 text-muted-foreground" />
@@ -278,7 +357,7 @@ export const Dashboard: React.FC = () => {
         <div>
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-2xl font-bold text-gray-900">Your Organizations</h2>
-            <Button>Create Organization</Button>
+            <Button onClick={() => navigate('/organizations/create')}>Create Organization</Button>
           </div>
 
           {stats.organizations.length === 0 ? (
@@ -289,7 +368,7 @@ export const Dashboard: React.FC = () => {
                 <p className="text-gray-600 text-center mb-4">
                   Create your first organization to start managing leads and teams.
                 </p>
-                <Button>Create Your First Organization</Button>
+                <Button onClick={() => navigate('/organizations/create')}>Create Your First Organization</Button>
               </CardContent>
             </Card>
           ) : (
@@ -311,10 +390,10 @@ export const Dashboard: React.FC = () => {
                       <span>{org.team_count || 0} teams</span>
                     </div>
                     <div className="mt-4 flex space-x-2">
-                      <Button variant="outline" size="sm" className="flex-1">
+                      <Button variant="outline" size="sm" className="flex-1" onClick={(e) => { e.stopPropagation(); navigate(`/organizations/${org.id}`); }}>
                         View Details
                       </Button>
-                      <Button variant="outline" size="sm">
+                      <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); navigate(`/organizations/${org.id}/invite`); }}>
                         Invite
                       </Button>
                     </div>
@@ -324,6 +403,68 @@ export const Dashboard: React.FC = () => {
             </div>
           )}
         </div>
+
+        {/* Admin-Only Team Management Section */}
+        {user?.role === 'admin' && (
+          <div>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-bold text-gray-900">Team Management</h2>
+              <Button onClick={() => navigate('/team/invite')}>
+                <UserPlus className="h-4 w-4 mr-2" />
+                Invite Team Member
+              </Button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+                <CardHeader>
+                  <CardTitle className="flex items-center text-blue-900">
+                    <Users className="h-5 w-5 mr-2" />
+                    Team Members
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-3xl font-bold text-blue-900">{stats.teamCount}</div>
+                  <p className="text-sm text-blue-700 mt-2">Active team members</p>
+                  <Button variant="outline" size="sm" className="mt-4 w-full" onClick={() => navigate('/team')}>
+                    Manage Team
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+                <CardHeader>
+                  <CardTitle className="flex items-center text-green-900">
+                    <Building2 className="h-5 w-5 mr-2" />
+                    Organizations
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-3xl font-bold text-green-900">{stats.organizationCount}</div>
+                  <p className="text-sm text-green-700 mt-2">Organizations managed</p>
+                  <Button variant="outline" size="sm" className="mt-4 w-full" onClick={() => navigate('/organizations')}>
+                    View Organizations
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+                <CardHeader>
+                  <CardTitle className="flex items-center text-purple-900">
+                    <UserPlus className="h-5 w-5 mr-2" />
+                    Package Info
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-lg font-bold text-purple-900">Check Limits</div>
+                  <p className="text-sm text-purple-700 mt-2">View team member limits</p>
+                  <Button variant="outline" size="sm" className="mt-4 w-full" onClick={() => navigate('/team/stats')}>
+                    View Package
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        )}
 
         {/* Quick Actions */}
         <div>
@@ -337,14 +478,21 @@ export const Dashboard: React.FC = () => {
               <TrendingUp className="h-6 w-6 mb-2" />
               Import Leads
             </Button>
-            <Button variant="outline" className="h-20 flex flex-col">
+            <Button variant="outline" className="h-20 flex flex-col" onClick={() => navigate('/campaigns/new')}>
               <Mail className="h-6 w-6 mb-2" />
               Send Campaign
             </Button>
-            <Button variant="outline" className="h-20 flex flex-col">
-              <Building2 className="h-6 w-6 mb-2" />
-              Create Organization
-            </Button>
+            {user?.role === 'admin' ? (
+              <Button variant="outline" className="h-20 flex flex-col" onClick={() => navigate('/team/invite')}>
+                <UserPlus className="h-6 w-6 mb-2" />
+                Invite Team Member
+              </Button>
+            ) : (
+              <Button variant="outline" className="h-20 flex flex-col" onClick={() => navigate('/organizations/create')}>
+                <Building2 className="h-6 w-6 mb-2" />
+                Create Organization
+              </Button>
+            )}
           </div>
         </div>
       </div>

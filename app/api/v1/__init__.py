@@ -7,6 +7,8 @@ from .invitations import router as invitations_router
 from .leads import router as leads_router
 from .lead_sources import router as lead_sources_router
 from .lead_notes import router as lead_notes_router
+from .campaigns import router as campaigns_router
+from .email_templates import router as email_templates_router
 
 api_router = APIRouter()
 
@@ -18,3 +20,5 @@ api_router.include_router(invitations_router, prefix="/invitations", tags=["invi
 api_router.include_router(leads_router, prefix="/leads", tags=["leads"])
 api_router.include_router(lead_sources_router, prefix="/lead-sources", tags=["lead-sources"])
 api_router.include_router(lead_notes_router, prefix="/lead-notes", tags=["lead-notes"])
+api_router.include_router(campaigns_router, prefix="/campaigns", tags=["campaigns"])
+api_router.include_router(email_templates_router, prefix="/templates", tags=["templates"])

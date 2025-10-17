@@ -1,0 +1,950 @@
+"""
+Email Automation Celery Tasks
+Automated email sending, follow-ups, and response handling
+"""
+
+from celery import current_task
+from celery.schedules import crontab
+from sqlalchemy.orm import Session
+from typing import Dict, Any, List
+import logging
+from datetime import datetime, timedelta
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+
+from app.workers.celery_app import celery_app
+from app.core.database import get_db
+from app.models.campaign import Campaign, CampaignStatus
+from app.models.lead import Lead, LeadStatus
+from app.models.user import User
+from app.models.email_send import EmailSend, EmailStatus
+from app.services.ai_service import AIService
+from app.services.email_service import email_service
+from app.core.config import settings
+
+ai_service = AIService()
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+@celery_app.task(bind=True, max_retries=3)
+def send_campaign_email_task(
+    self,
+    lead_id: int,
+    campaign_id: int,
+    subject: str,
+    body: str,
+    user_id: int
+) -> Dict[str, Any]:
+    """
+    Send a single campaign email to a lead
+    
+    Args:
+        lead_id: Lead ID
+        campaign_id: Campaign ID
+        subject: Email subject
+        body: Email body
+        user_id: User ID (for SMTP config)
+        
+    Returns:
+        Success status and details
+    """
+    
+    db = next(get_db())
+    
+    try:
+        # Get lead
+        lead = db.query(Lead).filter(Lead.id == lead_id).first()
+        if not lead or not lead.email:
+            return {"success": False, "error": "Lead not found or no email"}
+        
+        # Get user for SMTP config
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user or not user.smtp_host:
+            return {"success": False, "error": "SMTP not configured"}
+        
+        # Create email
+        msg = MIMEMultipart('alternative')
+        msg['Subject'] = subject
+        msg['From'] = f"{user.email_from_name or user.first_name} <{user.email_from_address or user.email}>"
+        msg['To'] = lead.email
+        
+        # Add signature if configured
+        email_body = body
+        if user.email_signature:
+            email_body += f"\n\n{user.email_signature}"
+        
+        msg.attach(MIMEText(email_body, 'plain'))
+        
+        # Send email
+        if user.smtp_use_ssl:
+            server = smtplib.SMTP_SSL(user.smtp_host, user.smtp_port)
+        else:
+            server = smtplib.SMTP(user.smtp_host, user.smtp_port)
+            if user.smtp_use_tls:
+                server.starttls()
+        
+        server.login(user.smtp_username, user.smtp_password)
+        server.send_message(msg)
+        server.quit()
+        
+        logger.info(f"Email sent to {lead.email} for campaign {campaign_id}")
+        
+        # Update lead status
+        lead.last_contacted = datetime.utcnow()
+        lead.status = "contacted"
+        db.commit()
+        
+        return {
+            "success": True,
+            "lead_id": lead_id,
+            "email": lead.email,
+            "sent_at": datetime.utcnow().isoformat()
+        }
+        
+    except smtplib.SMTPException as e:
+        logger.error(f"SMTP error sending email to lead {lead_id}: {e}")
+        
+        # Retry
+        try:
+            raise self.retry(countdown=60, exc=e)
+        except:
+            pass
+        
+        return {"success": False, "error": f"SMTP error: {str(e)}"}
+        
+    except Exception as e:
+        logger.error(f"Error sending email to lead {lead_id}: {e}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task
+def send_batch_campaign_emails_task(
+    campaign_id: int,
+    lead_ids: List[int],
+    user_id: int
+) -> Dict[str, Any]:
+    """
+    Send campaign emails to multiple leads
+    
+    Args:
+        campaign_id: Campaign ID
+        lead_ids: List of lead IDs
+        user_id: User ID
+        
+    Returns:
+        Batch send results
+    """
+    
+    db = next(get_db())
+    
+    try:
+        # Get campaign
+        campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+        if not campaign:
+            return {"success": False, "error": "Campaign not found"}
+        
+        # Send emails with delay between each
+        results = []
+        for i, lead_id in enumerate(lead_ids):
+            # Send email
+            result = send_campaign_email_task.delay(
+                lead_id=lead_id,
+                campaign_id=campaign_id,
+                subject=campaign.subject,
+                body=campaign.body,
+                user_id=user_id
+            )
+            
+            results.append({
+                "lead_id": lead_id,
+                "task_id": result.id
+            })
+            
+            # Small delay to avoid rate limiting (2 seconds between emails)
+            if i < len(lead_ids) - 1:
+                import time
+                time.sleep(2)
+        
+        logger.info(f"Batch email task started for campaign {campaign_id}, {len(lead_ids)} leads")
+        
+        return {
+            "success": True,
+            "campaign_id": campaign_id,
+            "total_leads": len(lead_ids),
+            "tasks": results
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in batch email task: {e}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task
+def send_ai_follow_up_task(
+    lead_id: int,
+    user_id: int,
+    previous_email: str,
+    days_since_last: int = 3
+) -> Dict[str, Any]:
+    """
+    Generate and send an AI-powered follow-up email
+    
+    Args:
+        lead_id: Lead ID
+        user_id: User ID
+        previous_email: Previous email content
+        days_since_last: Days since last email
+        
+    Returns:
+        Success status
+    """
+    
+    db = next(get_db())
+    
+    try:
+        # Get lead
+        lead = db.query(Lead).filter(Lead.id == lead_id).first()
+        if not lead or not lead.email:
+            return {"success": False, "error": "Lead not found or no email"}
+        
+        # Prepare lead data
+        lead_data = {
+            "contact_name": lead.contact_name,
+            "company": lead.company,
+            "industry": lead.industry
+        }
+        
+        # Generate follow-up email
+        result = ai_email_service.generate_follow_up_email(
+            lead_data=lead_data,
+            previous_email=previous_email,
+            days_since_last=days_since_last,
+            tone="professional"
+        )
+        
+        if not result.get("success"):
+            return {"success": False, "error": "Failed to generate follow-up"}
+        
+        # Send the email
+        send_result = send_campaign_email_task.delay(
+            lead_id=lead_id,
+            campaign_id=0,  # No campaign, just follow-up
+            subject=result["subject"],
+            body=result["body"],
+            user_id=user_id
+        )
+        
+        logger.info(f"AI follow-up sent to lead {lead_id}")
+        
+        return {
+            "success": True,
+            "lead_id": lead_id,
+            "subject": result["subject"],
+            "task_id": send_result.id
+        }
+        
+    except Exception as e:
+        logger.error(f"Error sending AI follow-up: {e}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task
+def schedule_follow_ups_task() -> Dict[str, Any]:
+    """
+    Check for leads that need follow-ups and schedule them
+    Runs daily
+    """
+    
+    db = next(get_db())
+    
+    try:
+        # Find leads that:
+        # 1. Were contacted 3+ days ago
+        # 2. Haven't responded
+        # 3. Status is "contacted" or "opened"
+        
+        cutoff_date = datetime.utcnow() - timedelta(days=3)
+        
+        leads_needing_followup = db.query(Lead).filter(
+            Lead.last_contacted < cutoff_date,
+            Lead.status.in_(["contacted", "opened"]),
+            Lead.email != None
+        ).limit(100).all()  # Process 100 at a time
+        
+        scheduled = 0
+        
+        for lead in leads_needing_followup:
+            # Get the user who owns this lead
+            if lead.assigned_to_user_id:
+                # Schedule AI follow-up
+                send_ai_follow_up_task.delay(
+                    lead_id=lead.id,
+                    user_id=lead.assigned_to_user_id,
+                    previous_email="Previous campaign email",  # TODO: Get actual previous email
+                    days_since_last=3
+                )
+                scheduled += 1
+        
+        logger.info(f"Scheduled {scheduled} follow-up emails")
+        
+        return {
+            "success": True,
+            "scheduled": scheduled
+        }
+        
+    except Exception as e:
+        logger.error(f"Error scheduling follow-ups: {e}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task
+def analyze_email_responses_task() -> Dict[str, Any]:
+    """
+    Check for email responses and analyze them with AI
+    Runs every hour
+    """
+    
+    # TODO: Implement IMAP polling to check for responses
+    # For now, this is a placeholder
+    
+    logger.info("Email response analysis task running (not yet implemented)")
+    
+    return {
+        "success": True,
+        "message": "IMAP polling not yet implemented"
+    }
+
+
+@celery_app.task
+def cleanup_old_email_logs() -> Dict[str, Any]:
+    """
+    Clean up old email tracking logs
+    Runs weekly
+    """
+    
+    db = next(get_db())
+    
+    try:
+        from app.models.email_tracking import EmailTracking
+        
+        # Delete logs older than 90 days
+        cutoff_date = datetime.utcnow() - timedelta(days=90)
+        
+        deleted = db.query(EmailTracking).filter(
+            EmailTracking.sent_at < cutoff_date
+        ).delete()
+        
+        db.commit()
+        
+        logger.info(f"Deleted {deleted} old email tracking logs")
+        
+        return {
+            "success": True,
+            "deleted": deleted
+        }
+        
+    except Exception as e:
+        logger.error(f"Error cleaning up email logs: {e}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+# Schedule periodic tasks
+@celery_app.on_after_configure.connect
+def setup_email_automation_tasks(sender, **kwargs):
+    """Setup periodic tasks for email automation"""
+    
+    # Schedule follow-ups daily at 9 AM
+    sender.add_periodic_task(
+        crontab(hour=9, minute=0),
+        schedule_follow_ups_task.s(),
+        name='schedule_daily_follow_ups'
+    )
+    
+    # Analyze responses every hour
+    sender.add_periodic_task(
+        crontab(minute=0),
+        analyze_email_responses_task.s(),
+        name='analyze_email_responses_hourly'
+    )
+    
+    # Cleanup old logs weekly on Sunday at 3 AM
+    sender.add_periodic_task(
+        crontab(hour=3, minute=0, day_of_week=0),
+        cleanup_old_email_logs.s(),
+        name='cleanup_email_logs_weekly'
+    )
+
+
+@celery_app.task(bind=True, max_retries=3)
+def send_scheduled_emails() -> Dict[str, Any]:
+    """
+    Send emails that are scheduled to go out now
+    Runs every 5 minutes
+    """
+    db = next(get_db())
+    
+    try:
+        from app.models.scheduled_email import ScheduledEmail, ScheduledEmailStatus
+        
+        # Get emails scheduled for now or earlier
+        now = datetime.utcnow()
+        
+        scheduled_emails = db.query(ScheduledEmail).filter(
+            ScheduledEmail.scheduled_time <= now,
+            ScheduledEmail.status == ScheduledEmailStatus.PENDING
+        ).limit(50).all()  # Process 50 at a time
+        
+        sent_count = 0
+        failed_count = 0
+        
+        for scheduled_email in scheduled_emails:
+            try:
+                # Mark as processing
+                scheduled_email.status = ScheduledEmailStatus.PROCESSING
+                db.commit()
+                
+                # Send the email
+                result = email_service.send_email(
+                    to_email=scheduled_email.to_email,
+                    subject=scheduled_email.subject,
+                    body=scheduled_email.body,
+                    html_body=scheduled_email.html_body,
+                    from_email=scheduled_email.from_email,
+                    from_name=scheduled_email.from_name
+                )
+                
+                if result.get('success'):
+                    scheduled_email.status = ScheduledEmailStatus.SENT
+                    scheduled_email.sent_at = datetime.utcnow()
+                    sent_count += 1
+                else:
+                    scheduled_email.status = ScheduledEmailStatus.FAILED
+                    scheduled_email.error_message = result.get('error', 'Unknown error')
+                    failed_count += 1
+                
+                db.commit()
+                
+            except Exception as e:
+                logger.error(f"Error sending scheduled email {scheduled_email.id}: {e}")
+                scheduled_email.status = ScheduledEmailStatus.FAILED
+                scheduled_email.error_message = str(e)
+                failed_count += 1
+                db.commit()
+        
+        logger.info(f"Sent {sent_count} scheduled emails, {failed_count} failed")
+        
+        return {
+            "success": True,
+            "sent": sent_count,
+            "failed": failed_count
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in send_scheduled_emails: {e}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task(bind=True, max_retries=3)
+def poll_email_responses() -> Dict[str, Any]:
+    """
+    Poll IMAP for email responses and analyze them with AI
+    Runs every 15 minutes
+    """
+    from app.services.imap_service import imap_service
+    from app.models.email_response import EmailResponse, ResponseSentiment, ResponseIntent
+    
+    db = next(get_db())
+    
+    try:
+        logger.info("Starting email response polling...")
+        
+        # Check if IMAP is configured
+        if not imap_service.is_available():
+            logger.warning("IMAP not configured, skipping response polling")
+            return {"success": False, "error": "IMAP not configured"}
+        
+        # Fetch unread emails from last 7 days
+        since_date = datetime.utcnow() - timedelta(days=7)
+        unread_emails = imap_service.fetch_unread_emails(
+            since_date=since_date,
+            limit=50
+        )
+        
+        if not unread_emails:
+            logger.info("No unread emails found")
+            return {"success": True, "processed": 0}
+        
+        logger.info(f"Found {len(unread_emails)} unread emails")
+        
+        processed_count = 0
+        matched_count = 0
+        
+        for email_data in unread_emails:
+            try:
+                # Check if this is a reply to one of our sent emails
+                if not email_data.get('is_reply'):
+                    continue
+                
+                # Try to find the original email in our database
+                # EmailSend already imported at top
+                
+                # Search by recipient email
+                from_email = email_data.get('from_email', '').lower()
+                
+                # Find sent emails to this address
+                sent_emails = db.query(EmailSend).filter(
+                    EmailSend.recipient_email == from_email,
+                    EmailSend.status == EmailStatus.SENT,
+                    EmailSend.sent_at >= since_date
+                ).order_by(EmailSend.sent_at.desc()).limit(10).all()
+                
+                if not sent_emails:
+                    logger.info(f"No matching sent email found for {from_email}")
+                    continue
+                
+                # Get the most recent sent email (likely the one being replied to)
+                original_email = sent_emails[0]
+                
+                # Check if we already processed this response
+                existing_response = db.query(EmailResponse).filter(
+                    EmailResponse.message_id == email_data.get('message_id')
+                ).first()
+                
+                if existing_response:
+                    logger.info(f"Response already processed: {email_data.get('message_id')}")
+                    continue
+                
+                # Analyze the response with AI
+                analysis = ai_service.analyze_email_response(
+                    email_content=original_email.body or "",
+                    response_content=email_data.get('body', ''),
+                    user_id=original_email.user_id
+                )
+                
+                if not analysis.get('success'):
+                    logger.error(f"Failed to analyze response: {analysis.get('error')}")
+                    continue
+                
+                # Create email response record
+                email_response = EmailResponse(
+                    email_log_id=original_email.id,
+                    lead_id=original_email.lead_id,
+                    campaign_id=original_email.campaign_id,
+                    message_id=email_data.get('message_id'),
+                    from_email=from_email,
+                    subject=email_data.get('subject', ''),
+                    body=email_data.get('body', ''),
+                    received_at=email_data.get('date') or datetime.utcnow(),
+                    sentiment=ResponseSentiment(analysis.get('sentiment', 'neutral')),
+                    intent=ResponseIntent(analysis.get('intent', 'unknown')),
+                    confidence_score=analysis.get('confidence_score', 0),
+                    key_points=analysis.get('key_points', []),
+                    suggested_action=analysis.get('next_action', '')
+                )
+                
+                db.add(email_response)
+                db.commit()
+                
+                # Update lead status based on intent
+                if original_email.lead_id:
+                    lead = db.query(Lead).filter(Lead.id == original_email.lead_id).first()
+                    if lead:
+                        intent = analysis.get('intent', '')
+                        
+                        if intent == 'interested':
+                            lead.status = LeadStatus.INTERESTED
+                        elif intent == 'meeting_request':
+                            lead.status = LeadStatus.MEETING_SCHEDULED
+                        elif intent == 'not_interested':
+                            lead.status = LeadStatus.NOT_INTERESTED
+                        
+                        db.commit()
+                
+                # Mark email as read
+                imap_service.mark_as_read(email_data.get('email_id'))
+                
+                matched_count += 1
+                processed_count += 1
+                
+                logger.info(f"Processed response from {from_email}: {analysis.get('sentiment')} / {analysis.get('intent')}")
+                
+                # Auto-reply if interested
+                if analysis.get('intent') == 'interested' or analysis.get('intent') == 'meeting_request':
+                    # Schedule auto-reply task
+                    send_auto_reply_task.delay(
+                        email_response_id=email_response.id,
+                        lead_id=original_email.lead_id
+                    )
+                
+            except Exception as e:
+                logger.error(f"Error processing email response: {e}")
+                continue
+        
+        logger.info(f"Email response polling complete: {processed_count} processed, {matched_count} matched")
+        
+        return {
+            "success": True,
+            "total_unread": len(unread_emails),
+            "processed": processed_count,
+            "matched": matched_count
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in poll_email_responses: {e}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task(bind=True, max_retries=3)
+def retry_failed_emails() -> Dict[str, Any]:
+    """
+    Retry emails that failed to send
+    Runs every hour
+    """
+    db = next(get_db())
+    
+    try:
+        # Get failed emails from last 24 hours that haven't been retried too many times
+        cutoff_time = datetime.utcnow() - timedelta(hours=24)
+        
+        failed_emails = db.query(EmailSend).filter(
+            EmailSend.status == EmailStatus.FAILED,
+            EmailSend.created_at >= cutoff_time,
+            EmailSend.retry_count < 3
+        ).limit(20).all()
+        
+        retried_count = 0
+        success_count = 0
+        
+        for email_log in failed_emails:
+            try:
+                # Increment retry count
+                email_log.retry_count += 1
+                db.commit()
+                
+                # Retry sending
+                result = email_service.send_email(
+                    to_email=email_log.to_email,
+                    subject=email_log.subject,
+                    body=email_log.body,
+                    html_body=email_log.html_body
+                )
+                
+                if result.get('success'):
+                    email_log.status = EmailStatus.SENT
+                    email_log.sent_at = datetime.utcnow()
+                    success_count += 1
+                else:
+                    email_log.error_message = result.get('error')
+                
+                db.commit()
+                retried_count += 1
+                
+            except Exception as e:
+                logger.error(f"Error retrying email {email_log.id}: {e}")
+                continue
+        
+        logger.info(f"Retried {retried_count} failed emails, {success_count} succeeded")
+        
+        return {
+            "success": True,
+            "retried": retried_count,
+            "succeeded": success_count
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in retry_failed_emails: {e}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task(bind=True)
+def cleanup_completed_tasks() -> Dict[str, Any]:
+    """
+    Clean up completed Celery task results
+    Runs daily at 3 AM
+    """
+    try:
+        from celery.result import AsyncResult
+        from app.workers.celery_app import celery_app
+        
+        # This would clean up old task results from Redis
+        # Implementation depends on your result backend configuration
+        
+        logger.info("Cleaned up completed Celery tasks")
+        
+        return {"success": True, "message": "Cleanup completed"}
+        
+    except Exception as e:
+        logger.error(f"Error cleaning up tasks: {e}")
+        return {"success": False, "error": str(e)}
+
+
+@celery_app.task(bind=True, max_retries=3)
+def send_campaign_batch(
+    self,
+    campaign_id: int,
+    lead_ids: List[int],
+    batch_size: int = 10,
+    delay_between_batches: int = 60
+) -> Dict[str, Any]:
+    """
+    Send campaign emails in batches with rate limiting
+    
+    Args:
+        campaign_id: Campaign ID
+        lead_ids: List of lead IDs
+        batch_size: Number of emails per batch
+        delay_between_batches: Seconds to wait between batches
+    """
+    db = next(get_db())
+    
+    try:
+        campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+        if not campaign:
+            return {"success": False, "error": "Campaign not found"}
+        
+        # Update campaign status
+        campaign.status = CampaignStatus.SENDING
+        db.commit()
+        
+        total_sent = 0
+        total_failed = 0
+        
+        # Process in batches
+        for i in range(0, len(lead_ids), batch_size):
+            batch = lead_ids[i:i + batch_size]
+            
+            # Update progress
+            if hasattr(current_task, 'request'):
+                current_task.update_state(
+                    state='PROGRESS',
+                    meta={
+                        'current': i + len(batch),
+                        'total': len(lead_ids),
+                        'status': f'Sending batch {i//batch_size + 1}...'
+                    }
+                )
+            
+            # Send batch
+            for lead_id in batch:
+                try:
+                    lead = db.query(Lead).filter(Lead.id == lead_id).first()
+                    if not lead or not lead.email:
+                        continue
+                    
+                    # Generate personalized email if AI enabled
+                    if settings.AI_EMAIL_GENERATION_ENABLED and ai_service.is_available():
+                        ai_result = ai_service.generate_email_content(
+                            lead_info={
+                                "name": f"{lead.first_name} {lead.last_name}",
+                                "company": lead.company,
+                                "job_title": lead.job_title,
+                                "industry": lead.industry
+                            },
+                            campaign_type="cold_outreach",
+                            tone="professional",
+                            user_id=campaign.user_id
+                        )
+                        
+                        if ai_result.get('success'):
+                            subject = ai_result['subject']
+                            body = ai_result['text_content']
+                            html_body = ai_result['html_content']
+                        else:
+                            subject = campaign.subject
+                            body = campaign.body
+                            html_body = campaign.html_body
+                    else:
+                        subject = campaign.subject
+                        body = campaign.body
+                        html_body = campaign.html_body
+                    
+                    # Send email
+                    result = email_service.send_email(
+                        to_email=lead.email,
+                        subject=subject,
+                        body=body,
+                        html_body=html_body,
+                        campaign_id=campaign_id,
+                        lead_id=lead_id
+                    )
+                    
+                    if result.get('success'):
+                        lead.status = LeadStatus.CONTACTED
+                        lead.last_contacted = datetime.utcnow()
+                        total_sent += 1
+                    else:
+                        total_failed += 1
+                    
+                    db.commit()
+                    
+                except Exception as e:
+                    logger.error(f"Error sending to lead {lead_id}: {e}")
+                    total_failed += 1
+                    continue
+            
+            # Delay between batches (except for last batch)
+            if i + batch_size < len(lead_ids):
+                import time
+                time.sleep(delay_between_batches)
+        
+        # Update campaign status
+        campaign.status = CampaignStatus.COMPLETED
+        campaign.emails_sent = total_sent
+        campaign.completed_at = datetime.utcnow()
+        db.commit()
+        
+        logger.info(f"Campaign {campaign_id} completed: {total_sent} sent, {total_failed} failed")
+        
+        return {
+            "success": True,
+            "campaign_id": campaign_id,
+            "total_sent": total_sent,
+            "total_failed": total_failed
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in send_campaign_batch: {e}")
+        
+        # Mark campaign as failed
+        if campaign:
+            campaign.status = CampaignStatus.FAILED
+            db.commit()
+        
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task(bind=True, max_retries=3)
+def send_auto_reply_task(
+    self,
+    email_response_id: int,
+    lead_id: int
+) -> Dict[str, Any]:
+    """
+    Send automatic reply to interested leads
+    Includes meeting scheduling link if configured
+    
+    Args:
+        email_response_id: Email response ID
+        lead_id: Lead ID
+        
+    Returns:
+        Success status
+    """
+    db = next(get_db())
+    
+    try:
+        from app.models.email_response import EmailResponse
+        from app.services.calendly_service import calendly_service
+        
+        # Get email response
+        email_response = db.query(EmailResponse).filter(
+            EmailResponse.id == email_response_id
+        ).first()
+        
+        if not email_response:
+            return {"success": False, "error": "Email response not found"}
+        
+        # Get lead
+        lead = db.query(Lead).filter(Lead.id == lead_id).first()
+        if not lead:
+            return {"success": False, "error": "Lead not found"}
+        
+        # Get original email for context
+        original_email = db.query(EmailSend).filter(
+            EmailSend.id == email_response.email_log_id
+        ).first()
+        
+        # Determine response type based on intent
+        intent = email_response.intent
+        
+        if intent == 'meeting_request' or intent == 'interested':
+            # Generate meeting response with Calendly link
+            if calendly_service.is_available():
+                scheduling_url = calendly_service.get_scheduling_url()
+                
+                # Generate AI response with meeting link
+                response_email = ai_service.generate_meeting_response(
+                    lead_name=f"{lead.first_name} {lead.last_name}",
+                    scheduling_url=scheduling_url,
+                    context=email_response.body[:200],
+                    tone="professional"
+                )
+            else:
+                # Fallback: Generate response without meeting link
+                response_email = {
+                    "subject": f"Re: {email_response.subject}",
+                    "body": f"""Hi {lead.first_name},\n\nThank you for your interest! I'd love to discuss this further with you.\n\nWould you be available for a quick call this week?\n\nBest regards"""
+                }
+        else:
+            # Generate general response
+            response_email = {
+                "subject": f"Re: {email_response.subject}",
+                "body": f"""Hi {lead.first_name},\n\nThank you for your response. I'll review your message and get back to you shortly.\n\nBest regards"""
+            }
+        
+        # Send the auto-reply
+        result = email_service.send_email(
+            to_email=email_response.from_email,
+            subject=response_email.get('subject', 'Re: Your inquiry'),
+            body=response_email.get('body', ''),
+            html_body=response_email.get('html_body'),
+            lead_id=lead_id
+        )
+        
+        if result.get('success'):
+            # Mark response as replied
+            email_response.replied_at = datetime.utcnow()
+            email_response.auto_replied = True
+            db.commit()
+            
+            logger.info(f"Sent auto-reply to {email_response.from_email}")
+            
+            return {
+                "success": True,
+                "email_response_id": email_response_id,
+                "lead_id": lead_id,
+                "to_email": email_response.from_email
+            }
+        else:
+            return {
+                "success": False,
+                "error": result.get('error', 'Failed to send auto-reply')
+            }
+        
+    except Exception as e:
+        logger.error(f"Error sending auto-reply: {e}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()

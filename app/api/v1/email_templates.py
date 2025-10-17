@@ -250,6 +250,34 @@ async def duplicate_email_template(
     return duplicate_template
 
 
+@router.get("/{template_id}/variables")
+async def get_template_variables(
+    template_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Extract variables from a specific template"""
+    
+    template = db.query(EmailTemplate).filter(EmailTemplate.id == template_id).first()
+    if not template:
+        raise HTTPException(status_code=404, detail="Email template not found")
+    
+    # Extract variables from template content
+    import re
+    variables = set()
+    
+    # Find all {{variable}} patterns
+    for content in [template.subject, template.html_content, template.text_content]:
+        if content:
+            matches = re.findall(r'\{\{(\w+)\}\}', content)
+            variables.update(matches)
+    
+    return {
+        "template_id": template_id,
+        "variables": sorted(list(variables))
+    }
+
+
 @router.get("/variables/available", response_model=EmailTemplateVariables)
 async def get_available_template_variables():
     """Get available template variables for email templates"""
@@ -265,6 +293,8 @@ async def preview_email_template(
     current_user: User = Depends(get_current_user)
 ):
     """Preview an email template with variable substitution"""
+    from app.models.lead import Lead
+    from app.services.email_service import email_service
     
     template = db.query(EmailTemplate).filter(EmailTemplate.id == template_id).first()
     if not template:
@@ -279,9 +309,6 @@ async def preview_email_template(
     
     # If lead_id is provided, use real lead data for preview
     if lead_id:
-        from app.models.lead import Lead
-        from app.services.email_service import email_service
-        
         lead = db.query(Lead).filter(Lead.id == lead_id).first()
         if lead:
             # Get organization and user for variable substitution

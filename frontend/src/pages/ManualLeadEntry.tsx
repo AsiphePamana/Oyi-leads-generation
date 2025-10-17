@@ -1,16 +1,21 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { leadApi, LeadCreate } from '../services/leadApi';
+import { organizationsAPI } from '../lib/api';
+import { AlertCircle } from 'lucide-react';
 
 export const ManualLeadEntry: React.FC = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [organizationId, setOrganizationId] = useState<number | null>(null);
+  const [loadingOrg, setLoadingOrg] = useState(true);
+  const [orgError, setOrgError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState<LeadCreate>({
     first_name: '',
@@ -22,12 +27,61 @@ export const ManualLeadEntry: React.FC = () => {
     status: 'new',
     priority: 'medium',
     estimated_value: undefined,
-    organization_id: 1, // This should come from user context
+    organization_id: 0, // Will be set from fetched organization
     notes: '',
     website: '',
     linkedin_profile: '',
     lead_score: 0,
   });
+
+  // Fetch organization ID
+  useEffect(() => {
+    const fetchOrganization = async () => {
+      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      if (!token) {
+        setOrgError('Not authenticated');
+        setLoadingOrg(false);
+        return;
+      }
+
+      try {
+        const response = await organizationsAPI.list();
+        const orgs = response.data;
+        if (orgs && orgs.length > 0) {
+          setOrganizationId(orgs[0].id);
+          setFormData(prev => ({ ...prev, organization_id: orgs[0].id }));
+          setOrgError(null);
+        } else {
+          setOrgError('No organization found. Please create an organization first.');
+        }
+      } catch (err: any) {
+        console.error('Error fetching organization:', err);
+        setOrgError(err.response?.data?.detail || 'Failed to load organization');
+      } finally {
+        setLoadingOrg(false);
+      }
+    };
+    fetchOrganization();
+  }, []);
+
+  const handleCreateOrganization = async () => {
+    const orgName = prompt('Enter your organization name:', 'My Organization');
+    if (!orgName) return;
+
+    setLoadingOrg(true);
+    try {
+      const response = await organizationsAPI.create({ name: orgName } as any);
+      setOrganizationId(response.data.id);
+      setFormData(prev => ({ ...prev, organization_id: response.data.id }));
+      setOrgError(null);
+      alert(`Organization "${orgName}" created successfully!`);
+    } catch (err: any) {
+      console.error('Error creating organization:', err);
+      alert(err.response?.data?.detail || 'Failed to create organization');
+    } finally {
+      setLoadingOrg(false);
+    }
+  };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -58,7 +112,7 @@ export const ManualLeadEntry: React.FC = () => {
         status: 'new',
         priority: 'medium',
         estimated_value: undefined,
-        organization_id: 1,
+        organization_id: organizationId || 0,
         notes: '',
         website: '',
         linkedin_profile: '',
@@ -86,6 +140,25 @@ export const ManualLeadEntry: React.FC = () => {
           </p>
         </div>
 
+        {/* Organization Error */}
+        {orgError && (
+          <Card className="border-red-200 bg-red-50">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-3">
+                <AlertCircle className="h-5 w-5 text-red-600" />
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-red-900">{orgError}</p>
+                </div>
+                {orgError.includes('No organization found') && (
+                  <Button size="sm" onClick={handleCreateOrganization} disabled={loadingOrg}>
+                    {loadingOrg ? 'Creating...' : 'Create Organization'}
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <Card>
           <CardHeader>
             <CardTitle>Lead Information</CardTitle>
@@ -94,18 +167,24 @@ export const ManualLeadEntry: React.FC = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-6">
-              {error && (
-                <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-md text-sm">
-                  {error}
-                </div>
-              )}
+            {loadingOrg ? (
+              <div className="text-center py-12">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+                <p className="text-gray-600 mt-4">Loading...</p>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-6">
+                {error && (
+                  <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-md text-sm">
+                    {error}
+                  </div>
+                )}
 
-              {success && (
-                <div className="bg-green-50 border border-green-200 text-green-600 px-4 py-3 rounded-md text-sm">
-                  {success}
-                </div>
-              )}
+                {success && (
+                  <div className="bg-green-50 border border-green-200 text-green-600 px-4 py-3 rounded-md text-sm">
+                    {success}
+                  </div>
+                )}
 
               {/* Contact Information */}
               <div>
@@ -313,21 +392,22 @@ export const ManualLeadEntry: React.FC = () => {
                 />
               </div>
 
-              {/* Form Actions */}
-              <div className="flex justify-end space-x-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => navigate('/leads')}
-                  disabled={loading}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={loading}>
-                  {loading ? 'Creating...' : 'Create Lead'}
-                </Button>
-              </div>
-            </form>
+                {/* Form Actions */}
+                <div className="flex justify-end space-x-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => navigate('/leads')}
+                    disabled={loading}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" disabled={loading || !organizationId}>
+                    {loading ? 'Creating...' : 'Create Lead'}
+                  </Button>
+                </div>
+              </form>
+            )}
           </CardContent>
         </Card>
       </div>

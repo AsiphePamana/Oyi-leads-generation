@@ -429,3 +429,92 @@ def schedule_campaigns() -> Dict[str, Any]:
     
     finally:
         db.close()
+
+
+@celery_app.task
+def process_scheduled_campaigns() -> Dict[str, Any]:
+    """
+    Process campaigns that are scheduled to start
+    Runs every 5 minutes
+    """
+    return schedule_campaigns()
+
+
+@celery_app.task
+def update_campaign_statistics() -> Dict[str, Any]:
+    """
+    Update campaign statistics (open rate, click rate, etc.)
+    Runs every hour
+    """
+    db = next(get_db())
+    
+    try:
+        # Get all active campaigns
+        campaigns = db.query(Campaign).filter(
+            Campaign.status.in_([CampaignStatus.RUNNING, CampaignStatus.COMPLETED])
+        ).all()
+        
+        updated_count = 0
+        
+        for campaign in campaigns:
+            try:
+                # Get email send statistics
+                total_sent = db.query(EmailSend).filter(
+                    EmailSend.campaign_id == campaign.id,
+                    EmailSend.status == EmailStatus.SENT
+                ).count()
+                
+                total_opened = db.query(EmailSend).filter(
+                    EmailSend.campaign_id == campaign.id,
+                    EmailSend.opened_at.isnot(None)
+                ).count()
+                
+                total_clicked = db.query(EmailSend).filter(
+                    EmailSend.campaign_id == campaign.id,
+                    EmailSend.clicked_at.isnot(None)
+                ).count()
+                
+                total_bounced = db.query(EmailSend).filter(
+                    EmailSend.campaign_id == campaign.id,
+                    EmailSend.status == EmailStatus.BOUNCED
+                ).count()
+                
+                total_failed = db.query(EmailSend).filter(
+                    EmailSend.campaign_id == campaign.id,
+                    EmailSend.status == EmailStatus.FAILED
+                ).count()
+                
+                # Update campaign statistics
+                campaign.emails_sent = total_sent
+                campaign.emails_opened = total_opened
+                campaign.emails_clicked = total_clicked
+                campaign.emails_bounced = total_bounced
+                campaign.emails_failed = total_failed
+                
+                # Calculate rates
+                if total_sent > 0:
+                    campaign.open_rate = (total_opened / total_sent) * 100
+                    campaign.click_rate = (total_clicked / total_sent) * 100
+                    campaign.bounce_rate = (total_bounced / total_sent) * 100
+                
+                updated_count += 1
+                
+            except Exception as e:
+                logger.error(f"Error updating statistics for campaign {campaign.id}: {e}")
+                continue
+        
+        db.commit()
+        
+        logger.info(f"Updated statistics for {updated_count} campaigns")
+        
+        return {
+            "success": True,
+            "updated_campaigns": updated_count
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in update_campaign_statistics: {e}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()

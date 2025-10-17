@@ -1,14 +1,21 @@
 from celery import current_task
 from celery.schedules import crontab
 from sqlalchemy.orm import Session
-from typing import Dict, Any
+from typing import Dict, Any, List
 import logging
 import asyncio
 
 from app.core.celery_app import celery_app
 from app.core.database import get_db
 from app.services.lead_scraping_service import lead_scraping_service
+from app.services.scraping.google_places import get_scraper
+from app.services.scraping.linkedin_scraper import get_linkedin_scraper, get_facebook_scraper
+from app.services.enrichment_service import enrichment_service
+from app.services.google_places_service import google_places_service
+from app.services.hunter_service import hunter_service
 from app.models.scraping_job import ScrapingJob, ScrapingStatus, ScrapingQuota
+from app.models.lead import Lead, LeadStatus
+from app.models.organization import Organization
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -365,3 +372,730 @@ def setup_periodic_tasks(sender, **kwargs):
         reset_monthly_scraping_quotas.s(),
         name='reset_monthly_scraping_quotas'
     )
+
+
+# ============================================
+# NEW: Google Places Scraping Tasks
+# ============================================
+
+@celery_app.task(bind=True, max_retries=3)
+def scrape_google_places_task(
+    self,
+    user_id: int,
+    organization_id: int,
+    query: str,
+    location: str,
+    max_results: int = 20,
+    use_apify: bool = False
+) -> Dict[str, Any]:
+    """
+    Scrape leads from Google Places
+    
+    Args:
+        user_id: User ID
+        organization_id: Organization ID
+        query: Search query (business type)
+        location: Location string
+        max_results: Maximum results to scrape
+        use_apify: Whether to use Apify (recommended for production)
+    """
+    
+    db = next(get_db())
+    
+    try:
+        logger.info(f"Starting Google Places scraping: {query} in {location}")
+        
+        # Update task progress
+        self.update_state(state='PROGRESS', meta={'current': 0, 'total': max_results, 'status': 'Initializing...'})
+        
+        # Get scraper
+        scraper = get_scraper(use_apify=use_apify)
+        
+        # Scrape places
+        self.update_state(state='PROGRESS', meta={'current': 0, 'total': max_results, 'status': 'Scraping Google Places...'})
+        places = scraper.search_places(query, location, max_results=max_results)
+        
+        logger.info(f"Scraped {len(places)} places from Google")
+        
+        # Enrich leads
+        self.update_state(state='PROGRESS', meta={'current': len(places), 'total': max_results, 'status': 'Enriching lead data...'})
+        enriched_leads = enrichment_service.enrich_leads_batch(places)
+        
+        # Save leads to database
+        self.update_state(state='PROGRESS', meta={'current': len(places), 'total': max_results, 'status': 'Saving leads...'})
+        
+        leads_created = 0
+        leads_updated = 0
+        
+        for lead_data in enriched_leads:
+            try:
+                # Check if lead already exists (by business name or email)
+                existing_lead = None
+                if lead_data.get("email"):
+                    existing_lead = db.query(Lead).filter(
+                        Lead.email == lead_data["email"],
+                        Lead.organization_id == organization_id
+                    ).first()
+                
+                if not existing_lead and lead_data.get("business_name"):
+                    existing_lead = db.query(Lead).filter(
+                        Lead.company == lead_data["business_name"],
+                        Lead.organization_id == organization_id
+                    ).first()
+                
+                if existing_lead:
+                    # Update existing lead
+                    for key, value in lead_data.items():
+                        if value and hasattr(existing_lead, key):
+                            setattr(existing_lead, key, value)
+                    leads_updated += 1
+                else:
+                    # Create new lead
+                    lead = Lead(
+                        organization_id=organization_id,
+                        created_by_user_id=user_id,
+                        company=lead_data.get("business_name"),
+                        contact_name=lead_data.get("contact_name"),
+                        email=lead_data.get("email"),
+                        phone=lead_data.get("phone"),
+                        website=lead_data.get("website"),
+                        address=lead_data.get("address"),
+                        industry=lead_data.get("business_type"),
+                        source="google_maps",
+                        status="new",
+                        score=enrichment_service.calculate_lead_score(lead_data),
+                        notes=f"Scraped from Google Places. Rating: {lead_data.get('rating')}, Reviews: {lead_data.get('total_reviews')}"
+                    )
+                    db.add(lead)
+                    leads_created += 1
+                
+                # Commit every 10 leads
+                if (leads_created + leads_updated) % 10 == 0:
+                    db.commit()
+                    
+            except Exception as e:
+                logger.error(f"Error saving lead {lead_data.get('business_name')}: {e}")
+                continue
+        
+        db.commit()
+        
+        logger.info(f"Created {leads_created} new leads, updated {leads_updated} existing leads")
+        
+        return {
+            "success": True,
+            "total_scraped": len(places),
+            "leads_created": leads_created,
+            "leads_updated": leads_updated,
+            "enriched": len([l for l in enriched_leads if l.get("email")])
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in Google Places scraping: {str(e)}")
+        
+        # Retry if possible
+        try:
+            raise self.retry(countdown=60, exc=e)
+        except:
+            pass
+        
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task
+def enrich_existing_leads_task(organization_id: int, limit: int = 50) -> Dict[str, Any]:
+    """
+    Enrich existing leads that don't have emails
+    
+    Args:
+        organization_id: Organization ID
+        limit: Maximum number of leads to enrich
+    """
+    
+    db = next(get_db())
+    
+    try:
+        logger.info(f"Enriching existing leads for organization {organization_id}")
+        
+        # Get leads without emails but with websites
+        leads = db.query(Lead).filter(
+            Lead.organization_id == organization_id,
+            Lead.email == None,
+            Lead.website != None
+        ).limit(limit).all()
+        
+        enriched_count = 0
+        
+        for lead in leads:
+            try:
+                # Prepare lead data
+                lead_data = {
+                    "business_name": lead.company,
+                    "website": lead.website,
+                    "phone": lead.phone,
+                    "address": lead.address
+                }
+                
+                # Enrich
+                enriched = enrichment_service.enrich_lead(lead_data)
+                
+                # Update lead
+                if enriched.get("email"):
+                    lead.email = enriched["email"]
+                    lead.notes = (lead.notes or "") + f"\nEmail found via enrichment (confidence: {enriched.get('email_confidence', 0)})"
+                    enriched_count += 1
+                
+                if enriched.get("contact_name") and not lead.contact_name:
+                    lead.contact_name = enriched["contact_name"]
+                
+                # Commit every 10 leads
+                if enriched_count % 10 == 0:
+                    db.commit()
+                    
+            except Exception as e:
+                logger.error(f"Error enriching lead {lead.id}: {e}")
+                continue
+        
+        db.commit()
+        
+        logger.info(f"Enriched {enriched_count} leads with emails")
+        
+        return {
+            "success": True,
+            "total_processed": len(leads),
+            "enriched_count": enriched_count
+        }
+        
+    except Exception as e:
+        logger.error(f"Error enriching existing leads: {str(e)}")
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task(bind=True, max_retries=3)
+def scrape_linkedin_profiles_task(
+    self,
+    user_id: int,
+    organization_id: int,
+    job_title: str,
+    location: str,
+    industry: str = None,
+    company_size: str = None,
+    max_results: int = 20
+) -> Dict[str, Any]:
+    """
+    Scrape LinkedIn profiles using Apify
+    
+    Args:
+        user_id: User ID
+        organization_id: Organization ID
+        job_title: Job title to search for
+        location: Location filter
+        industry: Industry filter (optional)
+        company_size: Company size filter (optional)
+        max_results: Maximum number of results
+        
+    Returns:
+        Scraping results
+    """
+    
+    db = next(get_db())
+    
+    try:
+        logger.info(f"Starting LinkedIn scraping: {job_title} in {location}")
+        
+        # Update task state
+        self.update_state(
+            state='PROGRESS',
+            meta={'current': 0, 'total': max_results, 'status': 'Initializing LinkedIn scraper...'}
+        )
+        
+        # Get organization for quota check
+        organization = db.query(Organization).filter(Organization.id == organization_id).first()
+        if not organization:
+            return {"success": False, "error": "Organization not found"}
+        
+        # Check quota
+        if organization.lead_generation_used >= organization.lead_generation_limit:
+            return {"success": False, "error": "Lead generation quota exceeded"}
+        
+        # Calculate available quota
+        available_quota = organization.lead_generation_limit - organization.lead_generation_used
+        max_results = min(max_results, available_quota)
+        
+        # Update state
+        self.update_state(
+            state='PROGRESS',
+            meta={'current': 0, 'total': max_results, 'status': 'Scraping LinkedIn profiles...'}
+        )
+        
+        # Get LinkedIn scraper
+        scraper = get_linkedin_scraper()
+        
+        # Scrape profiles
+        profiles = scraper.search_profiles(
+            job_title=job_title,
+            location=location,
+            company_size=company_size,
+            industry=industry,
+            max_results=max_results
+        )
+        
+        logger.info(f"Scraped {len(profiles)} LinkedIn profiles")
+        
+        # Update state
+        self.update_state(
+            state='PROGRESS',
+            meta={'current': len(profiles), 'total': max_results, 'status': 'Enriching lead data...'}
+        )
+        
+        # Enrich leads
+        enriched_leads = []
+        for profile in profiles:
+            if profile.get("email"):
+                enriched_leads.append(profile)
+            else:
+                # Try to find email
+                enriched = enrichment_service.enrich_lead(profile)
+                enriched_leads.append(enriched)
+        
+        # Save to database
+        self.update_state(
+            state='PROGRESS',
+            meta={'current': len(profiles), 'total': max_results, 'status': 'Saving leads...'}
+        )
+        
+        leads_created = 0
+        leads_updated = 0
+        
+        for lead_data in enriched_leads:
+            try:
+                # Check for duplicates
+                existing_lead = db.query(Lead).filter(
+                    Lead.organization_id == organization_id,
+                    Lead.email == lead_data.get("email")
+                ).first() if lead_data.get("email") else None
+                
+                if existing_lead:
+                    # Update existing
+                    if lead_data.get("phone") and not existing_lead.phone:
+                        existing_lead.phone = lead_data.get("phone")
+                    if lead_data.get("linkedin_url"):
+                        existing_lead.linkedin_url = lead_data.get("linkedin_url")
+                    leads_updated += 1
+                else:
+                    # Create new lead
+                    lead = Lead(
+                        organization_id=organization_id,
+                        created_by_user_id=user_id,
+                        company=lead_data.get("company"),
+                        contact_name=lead_data.get("contact_name"),
+                        email=lead_data.get("email"),
+                        phone=lead_data.get("phone"),
+                        job_title=lead_data.get("job_title"),
+                        linkedin_url=lead_data.get("linkedin_url"),
+                        industry=lead_data.get("industry"),
+                        address=lead_data.get("location"),
+                        source="linkedin",
+                        status="new",
+                        score=enrichment_service.calculate_lead_score(lead_data),
+                        notes=f"Scraped from LinkedIn. Job Title: {lead_data.get('job_title')}"
+                    )
+                    db.add(lead)
+                    leads_created += 1
+                
+                # Update quota
+                organization.lead_generation_used += 1
+                
+                # Commit every 10 leads
+                if (leads_created + leads_updated) % 10 == 0:
+                    db.commit()
+                    
+            except Exception as e:
+                logger.error(f"Error saving LinkedIn lead {lead_data.get('contact_name')}: {e}")
+                continue
+        
+        db.commit()
+        
+        logger.info(f"Created {leads_created} new leads, updated {leads_updated} existing leads from LinkedIn")
+        
+        return {
+            "success": True,
+            "total_scraped": len(profiles),
+            "leads_created": leads_created,
+            "leads_updated": leads_updated,
+            "enriched": len([l for l in enriched_leads if l.get("email")])
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in LinkedIn scraping: {str(e)}")
+        
+        # Retry if possible
+        try:
+            raise self.retry(countdown=60, exc=e)
+        except:
+            pass
+        
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task(bind=True, max_retries=3)
+def scrape_facebook_pages_task(
+    self,
+    user_id: int,
+    organization_id: int,
+    query: str,
+    location: str,
+    max_results: int = 20
+) -> Dict[str, Any]:
+    """
+    Scrape Facebook business pages using Apify
+    
+    Args:
+        user_id: User ID
+        organization_id: Organization ID
+        query: Search query (e.g., "restaurants", "hotels")
+        location: Location filter
+        max_results: Maximum number of results
+        
+    Returns:
+        Scraping results
+    """
+    
+    db = next(get_db())
+    
+    try:
+        logger.info(f"Starting Facebook scraping: {query} in {location}")
+        
+        # Update task state
+        self.update_state(
+            state='PROGRESS',
+            meta={'current': 0, 'total': max_results, 'status': 'Initializing Facebook scraper...'}
+        )
+        
+        # Get organization for quota check
+        organization = db.query(Organization).filter(Organization.id == organization_id).first()
+        if not organization:
+            return {"success": False, "error": "Organization not found"}
+        
+        # Check quota
+        if organization.lead_generation_used >= organization.lead_generation_limit:
+            return {"success": False, "error": "Lead generation quota exceeded"}
+        
+        # Calculate available quota
+        available_quota = organization.lead_generation_limit - organization.lead_generation_used
+        max_results = min(max_results, available_quota)
+        
+        # Update state
+        self.update_state(
+            state='PROGRESS',
+            meta={'current': 0, 'total': max_results, 'status': 'Scraping Facebook pages...'}
+        )
+        
+        # Get Facebook scraper
+        scraper = get_facebook_scraper()
+        
+        # Scrape pages
+        pages = scraper.search_business_pages(
+            query=query,
+            location=location,
+            max_results=max_results
+        )
+        
+        logger.info(f"Scraped {len(pages)} Facebook pages")
+        
+        # Update state
+        self.update_state(
+            state='PROGRESS',
+            meta={'current': len(pages), 'total': max_results, 'status': 'Enriching lead data...'}
+        )
+        
+        # Enrich leads
+        enriched_leads = []
+        for page in pages:
+            if page.get("email"):
+                enriched_leads.append(page)
+            else:
+                # Try to extract email from about text
+                if page.get("about"):
+                    email = scraper.extract_email_from_about(page["about"])
+                    if email:
+                        page["email"] = email
+                
+                # Try enrichment if we have a website
+                if page.get("website"):
+                    enriched = enrichment_service.enrich_lead(page)
+                    enriched_leads.append(enriched)
+                else:
+                    enriched_leads.append(page)
+        
+        # Save to database
+        self.update_state(
+            state='PROGRESS',
+            meta={'current': len(pages), 'total': max_results, 'status': 'Saving leads...'}
+        )
+        
+        leads_created = 0
+        leads_updated = 0
+        
+        for lead_data in enriched_leads:
+            try:
+                # Check for duplicates (by company name or email)
+                existing_lead = None
+                if lead_data.get("email"):
+                    existing_lead = db.query(Lead).filter(
+                        Lead.organization_id == organization_id,
+                        Lead.email == lead_data.get("email")
+                    ).first()
+                
+                if not existing_lead and lead_data.get("company"):
+                    existing_lead = db.query(Lead).filter(
+                        Lead.organization_id == organization_id,
+                        Lead.company == lead_data.get("company")
+                    ).first()
+                
+                if existing_lead:
+                    # Update existing
+                    if lead_data.get("phone") and not existing_lead.phone:
+                        existing_lead.phone = lead_data.get("phone")
+                    if lead_data.get("facebook_url"):
+                        existing_lead.facebook_url = lead_data.get("facebook_url")
+                    if lead_data.get("email") and not existing_lead.email:
+                        existing_lead.email = lead_data.get("email")
+                    leads_updated += 1
+                else:
+                    # Create new lead
+                    lead = Lead(
+                        organization_id=organization_id,
+                        created_by_user_id=user_id,
+                        company=lead_data.get("company"),
+                        email=lead_data.get("email"),
+                        phone=lead_data.get("phone"),
+                        website=lead_data.get("website"),
+                        address=lead_data.get("address"),
+                        city=lead_data.get("city"),
+                        facebook_url=lead_data.get("facebook_url"),
+                        industry=lead_data.get("category"),
+                        source="facebook",
+                        status="new",
+                        score=enrichment_service.calculate_lead_score(lead_data),
+                        notes=f"Scraped from Facebook. Rating: {lead_data.get('rating')}, Likes: {lead_data.get('likes')}"
+                    )
+                    db.add(lead)
+                    leads_created += 1
+                
+                # Update quota
+                organization.lead_generation_used += 1
+                
+                # Commit every 10 leads
+                if (leads_created + leads_updated) % 10 == 0:
+                    db.commit()
+                    
+            except Exception as e:
+                logger.error(f"Error saving Facebook lead {lead_data.get('company')}: {e}")
+                continue
+        
+        db.commit()
+        
+        logger.info(f"Created {leads_created} new leads, updated {leads_updated} existing leads from Facebook")
+        
+        return {
+            "success": True,
+            "total_scraped": len(pages),
+            "leads_created": leads_created,
+            "leads_updated": leads_updated,
+            "enriched": len([l for l in enriched_leads if l.get("email")])
+        }
+        
+    except Exception as e:
+        logger.error(f"Error in Facebook scraping: {str(e)}")
+        
+        # Retry if possible
+        try:
+            raise self.retry(countdown=60, exc=e)
+        except:
+            pass
+        
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()
+
+
+@celery_app.task(bind=True, max_retries=3)
+def scrape_google_places_task(
+    self,
+    query: str,
+    location: str,
+    organization_id: int,
+    user_id: int,
+    max_results: int = 100
+) -> Dict[str, Any]:
+    """
+    Scrape leads from Google Places API
+    
+    Args:
+        query: Search query (e.g., "restaurants", "dentists")
+        location: Location string (e.g., "New York, NY")
+        organization_id: Organization ID
+        user_id: User ID
+        max_results: Maximum number of results
+        
+    Returns:
+        Dict with scraping results
+    """
+    db = next(get_db())
+    
+    try:
+        logger.info(f"Starting Google Places scraping: {query} in {location}")
+        
+        # Update task progress
+        if hasattr(current_task, 'request'):
+            current_task.update_state(
+                state='PROGRESS',
+                meta={'current': 0, 'total': max_results, 'status': 'Searching places...'}
+            )
+        
+        # Search for places
+        places = google_places_service.search_places(
+            query=query,
+            location=location,
+            max_results=max_results
+        )
+        
+        if not places:
+            logger.warning(f"No places found for query: {query} in {location}")
+            return {
+                "success": True,
+                "total_found": 0,
+                "leads_created": 0,
+                "message": "No places found"
+            }
+        
+        logger.info(f"Found {len(places)} places")
+        
+        leads_created = 0
+        leads_updated = 0
+        leads_enriched = 0
+        
+        for idx, place in enumerate(places):
+            try:
+                # Update progress
+                if hasattr(current_task, 'request'):
+                    current_task.update_state(
+                        state='PROGRESS',
+                        meta={
+                            'current': idx + 1,
+                            'total': len(places),
+                            'status': f'Processing {place.get("name")}...'
+                        }
+                    )
+                
+                # Get detailed place information
+                place_details = google_places_service.get_place_details(place['place_id'])
+                
+                if not place_details:
+                    logger.warning(f"Could not get details for place: {place.get('name')}")
+                    continue
+                
+                # Format lead data
+                lead_data = google_places_service.format_lead_data(
+                    place_details,
+                    organization_id
+                )
+                
+                # Check if lead already exists
+                existing_lead = db.query(Lead).filter(
+                    Lead.company == lead_data['company'],
+                    Lead.organization_id == organization_id
+                ).first()
+                
+                if existing_lead:
+                    # Update existing lead
+                    for key, value in lead_data.items():
+                        if key not in ['organization_id', 'status'] and value:
+                            setattr(existing_lead, key, value)
+                    leads_updated += 1
+                    logger.info(f"Updated existing lead: {lead_data['company']}")
+                else:
+                    # Create new lead
+                    new_lead = Lead(**lead_data)
+                    new_lead.status = LeadStatus.NEW
+                    db.add(new_lead)
+                    leads_created += 1
+                    logger.info(f"Created new lead: {lead_data['company']}")
+                
+                # Try to enrich with email if domain available
+                domain = lead_data.get('metadata', {}).get('domain')
+                if domain and hunter_service.is_available():
+                    try:
+                        # Search for emails at domain
+                        email_result = hunter_service.domain_search(domain, limit=1)
+                        
+                        if email_result.get('success') and email_result.get('emails'):
+                            email_data = email_result['emails'][0]
+                            
+                            if existing_lead:
+                                existing_lead.email = email_data.get('value')
+                                existing_lead.first_name = email_data.get('first_name')
+                                existing_lead.last_name = email_data.get('last_name')
+                                existing_lead.job_title = email_data.get('position')
+                            else:
+                                new_lead.email = email_data.get('value')
+                                new_lead.first_name = email_data.get('first_name')
+                                new_lead.last_name = email_data.get('last_name')
+                                new_lead.job_title = email_data.get('position')
+                            
+                            leads_enriched += 1
+                            logger.info(f"Enriched lead with email: {email_data.get('value')}")
+                    
+                    except Exception as e:
+                        logger.error(f"Error enriching lead with Hunter.io: {e}")
+                
+                # Commit every 10 leads
+                if (leads_created + leads_updated) % 10 == 0:
+                    db.commit()
+                    logger.info(f"Progress: {leads_created} created, {leads_updated} updated")
+            
+            except Exception as e:
+                logger.error(f"Error processing place {place.get('name')}: {e}")
+                continue
+        
+        # Final commit
+        db.commit()
+        
+        logger.info(
+            f"Google Places scraping completed: "
+            f"{leads_created} created, {leads_updated} updated, {leads_enriched} enriched"
+        )
+        
+        return {
+            "success": True,
+            "total_found": len(places),
+            "leads_created": leads_created,
+            "leads_updated": leads_updated,
+            "leads_enriched": leads_enriched,
+            "query": query,
+            "location": location
+        }
+    
+    except Exception as e:
+        logger.error(f"Error in Google Places scraping: {e}")
+        
+        # Retry if possible
+        try:
+            raise self.retry(countdown=60, exc=e)
+        except:
+            pass
+        
+        return {"success": False, "error": str(e)}
+    
+    finally:
+        db.close()

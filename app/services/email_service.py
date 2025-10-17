@@ -284,6 +284,151 @@ class EmailService:
                 "success": False,
                 "error": str(e)
             }
+    
+    def add_tracking_pixel(self, html_content: str, tracking_id: str) -> str:
+        """
+        Add tracking pixel to HTML email content
+        
+        Args:
+            html_content: HTML email content
+            tracking_id: Unique tracking ID for this email
+            
+        Returns:
+            HTML content with tracking pixel added
+        """
+        if not self.tracking_enabled or not self.tracking_domain:
+            return html_content
+        
+        # Create tracking pixel URL
+        tracking_url = f"{self.tracking_domain}/api/v1/email-tracking/pixel/{tracking_id}.gif"
+        
+        # Tracking pixel HTML (1x1 transparent GIF)
+        tracking_pixel = f'<img src="{tracking_url}" width="1" height="1" alt="" style="display:none;" />'
+        
+        # Try to add pixel before closing </body> tag
+        if '</body>' in html_content.lower():
+            html_content = re.sub(
+                r'</body>',
+                f'{tracking_pixel}</body>',
+                html_content,
+                flags=re.IGNORECASE
+            )
+        else:
+            # If no </body> tag, append to end
+            html_content += tracking_pixel
+        
+        return html_content
+    
+    def wrap_links_with_tracking(self, html_content: str, tracking_id: str) -> str:
+        """
+        Wrap all links in HTML content with tracking URLs
+        
+        Args:
+            html_content: HTML email content
+            tracking_id: Unique tracking ID for this email
+            
+        Returns:
+            HTML content with tracked links
+        """
+        if not self.tracking_enabled or not self.tracking_domain:
+            return html_content
+        
+        # Regular expression to find all <a href="..."> tags
+        link_pattern = r'<a\s+(?:[^>]*?\s+)?href="([^"]*)"'
+        
+        def replace_link(match):
+            original_url = match.group(1)
+            
+            # Skip if it's already a tracking URL or a special URL
+            if (original_url.startswith(self.tracking_domain) or 
+                original_url.startswith('mailto:') or 
+                original_url.startswith('#') or
+                original_url.startswith('tel:')):
+                return match.group(0)
+            
+            # Create tracking URL
+            import urllib.parse
+            encoded_url = urllib.parse.quote(original_url, safe='')
+            tracking_url = f"{self.tracking_domain}/api/v1/email-tracking/click/{tracking_id}?url={encoded_url}"
+            
+            # Replace the href attribute
+            return match.group(0).replace(f'href="{original_url}"', f'href="{tracking_url}"')
+        
+        # Replace all links
+        tracked_html = re.sub(link_pattern, replace_link, html_content)
+        
+        return tracked_html
+    
+    def prepare_tracked_email(
+        self, 
+        html_content: str, 
+        text_content: Optional[str],
+        tracking_id: str
+    ) -> tuple[str, Optional[str]]:
+        """
+        Prepare email content with tracking pixel and link tracking
+        
+        Args:
+            html_content: HTML email content
+            text_content: Plain text email content
+            tracking_id: Unique tracking ID
+            
+        Returns:
+            Tuple of (tracked_html, text_content)
+        """
+        if html_content and self.tracking_enabled:
+            # Add tracking pixel
+            html_content = self.add_tracking_pixel(html_content, tracking_id)
+            
+            # Wrap links with tracking
+            html_content = self.wrap_links_with_tracking(html_content, tracking_id)
+        
+        return html_content, text_content
+    
+    def generate_unsubscribe_link(self, tracking_id: str) -> str:
+        """
+        Generate unsubscribe link for email
+        
+        Args:
+            tracking_id: Unique tracking ID
+            
+        Returns:
+            Unsubscribe URL
+        """
+        return f"{self.tracking_domain}/api/v1/email-tracking/unsubscribe/{tracking_id}"
+    
+    def add_unsubscribe_footer(self, html_content: str, tracking_id: str) -> str:
+        """
+        Add unsubscribe link to email footer
+        
+        Args:
+            html_content: HTML email content
+            tracking_id: Unique tracking ID
+            
+        Returns:
+            HTML content with unsubscribe footer
+        """
+        unsubscribe_url = self.generate_unsubscribe_link(tracking_id)
+        
+        footer_html = f'''
+        <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #e5e7eb; text-align: center; font-size: 12px; color: #6b7280;">
+            <p>If you no longer wish to receive these emails, you can <a href="{unsubscribe_url}" style="color: #3b82f6; text-decoration: underline;">unsubscribe here</a>.</p>
+        </div>
+        '''
+        
+        # Try to add footer before closing </body> tag
+        if '</body>' in html_content.lower():
+            html_content = re.sub(
+                r'</body>',
+                f'{footer_html}</body>',
+                html_content,
+                flags=re.IGNORECASE
+            )
+        else:
+            # If no </body> tag, append to end
+            html_content += footer_html
+        
+        return html_content
 
 
 # Global email service instance

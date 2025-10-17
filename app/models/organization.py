@@ -15,7 +15,20 @@ class Organization(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     
+    # Subscription Package
+    package_id = Column(Integer, ForeignKey("packages.id"), nullable=True)
+    
+    # Trial tracking
+    trial_start_date = Column(DateTime(timezone=True), nullable=True)
+    trial_end_date = Column(DateTime(timezone=True), nullable=True)
+    is_trial_expired = Column(Boolean, default=False)
+    
+    # Legacy quotas (will be overridden by package)
+    lead_generation_limit = Column(Integer, default=1000)
+    email_sending_limit = Column(Integer, default=1000)
+    
     # Relationships
+    package = relationship("Package", foreign_keys=[package_id])
     user_organizations = relationship("UserOrganization", back_populates="organization")
     teams = relationship("Team", back_populates="organization")
     created_by = relationship("User", back_populates="created_organizations")

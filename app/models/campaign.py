@@ -82,6 +82,8 @@ class Campaign(Base):
     organization = relationship("Organization", back_populates="campaigns")
     email_template = relationship("EmailTemplate", back_populates="campaigns")
     email_sends = relationship("EmailSend", back_populates="campaign", cascade="all, delete-orphan")
+    followups = relationship("FollowUp", back_populates="campaign", cascade="all, delete-orphan")
+    meetings = relationship("Meeting", back_populates="campaign", cascade="all, delete-orphan")
     
     def __repr__(self):
         return f"<Campaign(id={self.id}, name='{self.name}', status='{self.status}')>"
