@@ -98,9 +98,14 @@ class Settings(BaseSettings):
     
     # Apify (for Google Maps, LinkedIn & Facebook scraping)
     APIFY_API_KEY: str = os.getenv("APIFY_API_KEY", "")
-    APIFY_GOOGLE_MAPS_ACTOR_ID: str = os.getenv("APIFY_GOOGLE_MAPS_ACTOR_ID", "compass/crawler-google-places")
+    APIFY_API_KEY_SECONDARY: str = os.getenv("APIFY_API_KEY_SECONDARY", "")
+    APIFY_GOOGLE_MAPS_ACTOR_ID: str = os.getenv("APIFY_GOOGLE_MAPS_ACTOR_ID", "nwua9Gu5YrADL7ZDj")
     APIFY_LINKEDIN_ACTOR_ID: str = os.getenv("APIFY_LINKEDIN_ACTOR_ID", "apify/linkedin-profile-scraper")
     APIFY_FACEBOOK_ACTOR_ID: str = os.getenv("APIFY_FACEBOOK_ACTOR_ID", "apify/facebook-pages-scraper")
+    
+    # Scraping Feature Flags
+    LINKEDIN_SCRAPING_ENABLED: bool = os.getenv("LINKEDIN_SCRAPING_ENABLED", "true").lower() == "true"
+    FACEBOOK_SCRAPING_ENABLED: bool = os.getenv("FACEBOOK_SCRAPING_ENABLED", "true").lower() == "true"
     
     # Hunter.io (for email verification & finding)
     HUNTER_IO_API_KEY: str = os.getenv("HUNTER_IO_API_KEY", "")

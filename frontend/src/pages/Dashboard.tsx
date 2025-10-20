@@ -357,7 +357,7 @@ export const Dashboard: React.FC = () => {
         <div>
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-2xl font-bold text-gray-900">Your Organizations</h2>
-            <Button onClick={() => navigate('/organizations/create')}>Create Organization</Button>
+            <Button onClick={() => navigate('/organizations')}>Create Organization</Button>
           </div>
 
           {stats.organizations.length === 0 ? (
@@ -368,7 +368,7 @@ export const Dashboard: React.FC = () => {
                 <p className="text-gray-600 text-center mb-4">
                   Create your first organization to start managing leads and teams.
                 </p>
-                <Button onClick={() => navigate('/organizations/create')}>Create Your First Organization</Button>
+                <Button onClick={() => navigate('/organizations')}>Create Your First Organization</Button>
               </CardContent>
             </Card>
           ) : (
@@ -390,10 +390,10 @@ export const Dashboard: React.FC = () => {
                       <span>{org.team_count || 0} teams</span>
                     </div>
                     <div className="mt-4 flex space-x-2">
-                      <Button variant="outline" size="sm" className="flex-1" onClick={(e) => { e.stopPropagation(); navigate(`/organizations/${org.id}`); }}>
+                      <Button variant="outline" size="sm" className="flex-1" onClick={(e) => { e.stopPropagation(); navigate('/organizations'); }}>
                         View Details
                       </Button>
-                      <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); navigate(`/organizations/${org.id}/invite`); }}>
+                      <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); navigate('/team'); }}>
                         Invite
                       </Button>
                     </div>
@@ -474,11 +474,11 @@ export const Dashboard: React.FC = () => {
               <Target className="h-6 w-6 mb-2" />
               Add New Lead
             </Button>
-            <Button variant="outline" className="h-20 flex flex-col" onClick={() => navigate('/import-leads')}>
+            <Button variant="outline" className="h-20 flex flex-col" onClick={() => navigate('/leads')}>
               <TrendingUp className="h-6 w-6 mb-2" />
               Import Leads
             </Button>
-            <Button variant="outline" className="h-20 flex flex-col" onClick={() => navigate('/campaigns/new')}>
+            <Button variant="outline" className="h-20 flex flex-col" onClick={() => navigate('/campaigns')}>
               <Mail className="h-6 w-6 mb-2" />
               Send Campaign
             </Button>
@@ -488,7 +488,7 @@ export const Dashboard: React.FC = () => {
                 Invite Team Member
               </Button>
             ) : (
-              <Button variant="outline" className="h-20 flex flex-col" onClick={() => navigate('/organizations/create')}>
+              <Button variant="outline" className="h-20 flex flex-col" onClick={() => navigate('/organizations')}>
                 <Building2 className="h-6 w-6 mb-2" />
                 Create Organization
               </Button>

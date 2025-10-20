@@ -28,8 +28,9 @@ export const Organizations: React.FC = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
       
-      const response = await fetch('http://localhost:8000/api/v1/organizations/', {
+      const response = await fetch(`${apiBaseUrl}/api/v1/organizations/`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
 
@@ -58,8 +59,9 @@ export const Organizations: React.FC = () => {
   const createOrganization = async (name: string) => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
       
-      const response = await fetch('http://localhost:8000/api/v1/organizations/', {
+      const response = await fetch(`${apiBaseUrl}/api/v1/organizations/`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -83,26 +85,37 @@ export const Organizations: React.FC = () => {
   };
 
   const handleDeleteOrganization = async (id: number, name: string) => {
-    if (!confirm(`Are you sure you want to delete "${name}"?`)) return;
+    if (!confirm(`Are you sure you want to delete "${name}"? This action cannot be undone.`)) return;
 
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
       
-      const response = await fetch(`http://localhost:8000/api/v1/organizations/${id}`, {
+      console.log('Deleting organization:', { id, name, url: `${apiBaseUrl}/api/v1/organizations/${id}` });
+      
+      const response = await fetch(`${apiBaseUrl}/api/v1/organizations/${id}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
 
+      console.log('Delete response:', response.status, response.statusText);
+
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.detail || 'Failed to delete organization');
+        let errorMessage = 'Failed to delete organization';
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.detail || errorMessage;
+        } catch (e) {
+          errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+        }
+        throw new Error(errorMessage);
       }
 
       alert(`Organization "${name}" deleted successfully!`);
       fetchOrganizations();
     } catch (err: any) {
       console.error('Error deleting organization:', err);
-      alert(err.message || 'Failed to delete organization');
+      alert(`Failed to delete organization: ${err.message}`);
     }
   };
 

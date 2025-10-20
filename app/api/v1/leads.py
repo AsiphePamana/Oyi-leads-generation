@@ -127,85 +127,6 @@ def get_lead_stats(
     """
     return LeadService.get_lead_stats(db, current_user, organization_id)
 
-@router.get("/{lead_id}", response_model=LeadResponse)
-def get_lead(
-    lead_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """
-    Get a specific lead by ID
-    
-    Returns detailed lead information including:
-    - All lead fields
-    - Related source information
-    - Assigned user information
-    - Team information
-    - Organization information
-    """
-    return LeadService.get_lead(db, lead_id, current_user)
-
-@router.put("/{lead_id}", response_model=LeadResponse)
-def update_lead(
-    lead_id: int,
-    lead_data: LeadUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """
-    Update a lead
-    
-    Updates the specified lead with the provided data.
-    Only provided fields will be updated (partial updates supported).
-    
-    Automatically creates activity records for significant changes:
-    - Status changes
-    - Assignment changes
-    - Score changes
-    """
-    return LeadService.update_lead(db, lead_id, lead_data, current_user)
-
-@router.delete("/{lead_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_lead(
-    lead_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """
-    Delete a lead (soft delete)
-    
-    Marks the lead as inactive rather than permanently deleting it.
-    This preserves data integrity and allows for recovery if needed.
-    """
-    LeadService.delete_lead(db, lead_id, current_user)
-    return None
-
-@router.post("/bulk-update", response_model=dict)
-def bulk_update_leads(
-    bulk_data: BulkLeadUpdate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """
-    Bulk update multiple leads
-    
-    Updates multiple leads at once with the same values.
-    Useful for operations like:
-    - Assigning multiple leads to a user
-    - Changing status of multiple leads
-    - Updating priority for multiple leads
-    - Adding tags to multiple leads
-    
-    Returns the number of leads successfully updated.
-    """
-    updated_count = LeadService.bulk_update_leads(db, bulk_data, current_user)
-    
-    return {
-        "message": f"Successfully updated {updated_count} leads",
-        "updated_count": updated_count,
-        "requested_count": len(bulk_data.lead_ids)
-    }
-
 @router.get("/export/csv")
 def export_leads_csv(
     organization_id: int = Query(..., description="Organization ID"),
@@ -348,3 +269,82 @@ def export_leads_excel(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f"attachment; filename={filename}"}
     )
+
+@router.get("/{lead_id}", response_model=LeadResponse)
+def get_lead(
+    lead_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Get a specific lead by ID
+    
+    Returns detailed lead information including:
+    - All lead fields
+    - Related source information
+    - Assigned user information
+    - Team information
+    - Organization information
+    """
+    return LeadService.get_lead(db, lead_id, current_user)
+
+@router.put("/{lead_id}", response_model=LeadResponse)
+def update_lead(
+    lead_id: int,
+    lead_data: LeadUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Update a lead
+    
+    Updates the specified lead with the provided data.
+    Only provided fields will be updated (partial updates supported).
+    
+    Automatically creates activity records for significant changes:
+    - Status changes
+    - Assignment changes
+    - Score changes
+    """
+    return LeadService.update_lead(db, lead_id, lead_data, current_user)
+
+@router.delete("/{lead_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_lead(
+    lead_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Delete a lead (soft delete)
+    
+    Marks the lead as inactive rather than permanently deleting it.
+    This preserves data integrity and allows for recovery if needed.
+    """
+    LeadService.delete_lead(db, lead_id, current_user)
+    return None
+
+@router.post("/bulk-update", response_model=dict)
+def bulk_update_leads(
+    bulk_data: BulkLeadUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Bulk update multiple leads
+    
+    Updates multiple leads at once with the same values.
+    Useful for operations like:
+    - Assigning multiple leads to a user
+    - Changing status of multiple leads
+    - Updating priority for multiple leads
+    - Adding tags to multiple leads
+    
+    Returns the number of leads successfully updated.
+    """
+    updated_count = LeadService.bulk_update_leads(db, bulk_data, current_user)
+    
+    return {
+        "message": f"Successfully updated {updated_count} leads",
+        "updated_count": updated_count,
+        "requested_count": len(bulk_data.lead_ids)
+    }

@@ -24,10 +24,16 @@ export interface CampaignCreate {
   name: string;
   subject: string;
   body: string;
-  template_id?: number;
-  lead_ids: number[];
+  organization_id: number;
+  email_template_id?: number;
+  target_lead_ids: string; // JSON string of lead IDs
+  campaign_type?: string;
   scheduled_at?: string;
   send_immediately?: boolean;
+  description?: string;
+  lead_filters?: string;
+  batch_size?: number;
+  batch_delay_minutes?: number;
 }
 
 export interface CampaignUpdate {
@@ -114,15 +120,15 @@ export const campaignApi = {
 
   // Send campaign
   sendCampaign: (id: number) =>
-    api.post<{ message: string; campaign: Campaign }>(`/campaigns/${id}/send`, {}),
+    api.post<{ message: string; status: string }>(`/campaigns/${id}/actions`, { action: 'start' }),
 
   // Pause campaign
   pauseCampaign: (id: number) =>
-    api.post<{ message: string; campaign: Campaign }>(`/campaigns/${id}/pause`, {}),
+    api.post<{ message: string; status: string }>(`/campaigns/${id}/actions`, { action: 'pause' }),
 
   // Resume campaign
   resumeCampaign: (id: number) =>
-    api.post<{ message: string; campaign: Campaign }>(`/campaigns/${id}/resume`, {}),
+    api.post<{ message: string; status: string }>(`/campaigns/${id}/actions`, { action: 'resume' }),
 
   // Get campaign statistics
   getCampaignStats: (id: number) =>

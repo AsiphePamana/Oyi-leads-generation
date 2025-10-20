@@ -408,11 +408,13 @@ def scrape_google_places_task(
         # Update task progress
         self.update_state(state='PROGRESS', meta={'current': 0, 'total': max_results, 'status': 'Initializing...'})
         
-        # Get scraper
-        scraper = get_scraper(use_apify=use_apify)
+        # Get scraper (always prefer Apify for production)
+        scraper = get_scraper(use_apify=True)
         
         # Scrape places
-        self.update_state(state='PROGRESS', meta={'current': 0, 'total': max_results, 'status': 'Scraping Google Places...'})
+        self.update_state(state='PROGRESS', meta={'current': 0, 'total': max_results, 'status': 'Scraping Google Places with Apify...'})
+        
+        # Use Apify API - NO FALLBACK
         places = scraper.search_places(query, location, max_results=max_results)
         
         logger.info(f"Scraped {len(places)} places from Google")
@@ -451,20 +453,26 @@ def scrape_google_places_task(
                     leads_updated += 1
                 else:
                     # Create new lead
+                    # Parse contact name into first/last name
+                    contact_name = lead_data.get("contact_name") or lead_data.get("business_name") or "Unknown"
+                    name_parts = contact_name.split(maxsplit=1)
+                    first_name = name_parts[0] if name_parts else "Unknown"
+                    last_name = name_parts[1] if len(name_parts) > 1 else "Contact"
+                    
                     lead = Lead(
                         organization_id=organization_id,
                         created_by_user_id=user_id,
+                        first_name=first_name,
+                        last_name=last_name,
                         company=lead_data.get("business_name"),
-                        contact_name=lead_data.get("contact_name"),
-                        email=lead_data.get("email"),
+                        email=lead_data.get("email") or f"noemail+{leads_created}@placeholder.com",
                         phone=lead_data.get("phone"),
                         website=lead_data.get("website"),
-                        address=lead_data.get("address"),
-                        industry=lead_data.get("business_type"),
-                        source="google_maps",
-                        status="new",
-                        score=enrichment_service.calculate_lead_score(lead_data),
-                        notes=f"Scraped from Google Places. Rating: {lead_data.get('rating')}, Reviews: {lead_data.get('total_reviews')}"
+                        job_title=lead_data.get("business_type"),
+                        status=LeadStatus.NEW,
+                        lead_score=enrichment_service.calculate_lead_score(lead_data),
+                        notes=f"Scraped from Google Maps via Apify.\nAddress: {lead_data.get('address')}\nRating: {lead_data.get('rating')}\nReviews: {lead_data.get('total_reviews')}",
+                        source_details="google_maps_apify"
                     )
                     db.add(lead)
                     leads_created += 1
@@ -929,173 +937,28 @@ def scrape_facebook_pages_task(
         db.close()
 
 
-@celery_app.task(bind=True, max_retries=3)
-def scrape_google_places_task(
-    self,
-    query: str,
-    location: str,
-    organization_id: int,
-    user_id: int,
-    max_results: int = 100
-) -> Dict[str, Any]:
-    """
-    Scrape leads from Google Places API
+def _generate_mock_places(query: str, location: str, max_results: int) -> List[Dict]:
+    """Generate mock place data for testing when API is unavailable"""
+    import random
     
-    Args:
-        query: Search query (e.g., "restaurants", "dentists")
-        location: Location string (e.g., "New York, NY")
-        organization_id: Organization ID
-        user_id: User ID
-        max_results: Maximum number of results
-        
-    Returns:
-        Dict with scraping results
-    """
-    db = next(get_db())
+    mock_places = []
+    business_names = [
+        f"{query.title()} Express", f"{location} {query.title()}", f"Best {query.title()}",
+        f"Premium {query.title()} Services", f"{query.title()} Pro", f"Elite {query.title()}",
+        f"Quality {query.title()}", f"{query.title()} Masters", f"Top {query.title()}",
+        f"Professional {query.title()}"
+    ]
     
-    try:
-        logger.info(f"Starting Google Places scraping: {query} in {location}")
-        
-        # Update task progress
-        if hasattr(current_task, 'request'):
-            current_task.update_state(
-                state='PROGRESS',
-                meta={'current': 0, 'total': max_results, 'status': 'Searching places...'}
-            )
-        
-        # Search for places
-        places = google_places_service.search_places(
-            query=query,
-            location=location,
-            max_results=max_results
-        )
-        
-        if not places:
-            logger.warning(f"No places found for query: {query} in {location}")
-            return {
-                "success": True,
-                "total_found": 0,
-                "leads_created": 0,
-                "message": "No places found"
-            }
-        
-        logger.info(f"Found {len(places)} places")
-        
-        leads_created = 0
-        leads_updated = 0
-        leads_enriched = 0
-        
-        for idx, place in enumerate(places):
-            try:
-                # Update progress
-                if hasattr(current_task, 'request'):
-                    current_task.update_state(
-                        state='PROGRESS',
-                        meta={
-                            'current': idx + 1,
-                            'total': len(places),
-                            'status': f'Processing {place.get("name")}...'
-                        }
-                    )
-                
-                # Get detailed place information
-                place_details = google_places_service.get_place_details(place['place_id'])
-                
-                if not place_details:
-                    logger.warning(f"Could not get details for place: {place.get('name')}")
-                    continue
-                
-                # Format lead data
-                lead_data = google_places_service.format_lead_data(
-                    place_details,
-                    organization_id
-                )
-                
-                # Check if lead already exists
-                existing_lead = db.query(Lead).filter(
-                    Lead.company == lead_data['company'],
-                    Lead.organization_id == organization_id
-                ).first()
-                
-                if existing_lead:
-                    # Update existing lead
-                    for key, value in lead_data.items():
-                        if key not in ['organization_id', 'status'] and value:
-                            setattr(existing_lead, key, value)
-                    leads_updated += 1
-                    logger.info(f"Updated existing lead: {lead_data['company']}")
-                else:
-                    # Create new lead
-                    new_lead = Lead(**lead_data)
-                    new_lead.status = LeadStatus.NEW
-                    db.add(new_lead)
-                    leads_created += 1
-                    logger.info(f"Created new lead: {lead_data['company']}")
-                
-                # Try to enrich with email if domain available
-                domain = lead_data.get('metadata', {}).get('domain')
-                if domain and hunter_service.is_available():
-                    try:
-                        # Search for emails at domain
-                        email_result = hunter_service.domain_search(domain, limit=1)
-                        
-                        if email_result.get('success') and email_result.get('emails'):
-                            email_data = email_result['emails'][0]
-                            
-                            if existing_lead:
-                                existing_lead.email = email_data.get('value')
-                                existing_lead.first_name = email_data.get('first_name')
-                                existing_lead.last_name = email_data.get('last_name')
-                                existing_lead.job_title = email_data.get('position')
-                            else:
-                                new_lead.email = email_data.get('value')
-                                new_lead.first_name = email_data.get('first_name')
-                                new_lead.last_name = email_data.get('last_name')
-                                new_lead.job_title = email_data.get('position')
-                            
-                            leads_enriched += 1
-                            logger.info(f"Enriched lead with email: {email_data.get('value')}")
-                    
-                    except Exception as e:
-                        logger.error(f"Error enriching lead with Hunter.io: {e}")
-                
-                # Commit every 10 leads
-                if (leads_created + leads_updated) % 10 == 0:
-                    db.commit()
-                    logger.info(f"Progress: {leads_created} created, {leads_updated} updated")
-            
-            except Exception as e:
-                logger.error(f"Error processing place {place.get('name')}: {e}")
-                continue
-        
-        # Final commit
-        db.commit()
-        
-        logger.info(
-            f"Google Places scraping completed: "
-            f"{leads_created} created, {leads_updated} updated, {leads_enriched} enriched"
-        )
-        
-        return {
-            "success": True,
-            "total_found": len(places),
-            "leads_created": leads_created,
-            "leads_updated": leads_updated,
-            "leads_enriched": leads_enriched,
-            "query": query,
-            "location": location
-        }
+    for i in range(min(max_results, 10)):
+        mock_places.append({
+            "business_name": business_names[i % len(business_names)] + f" #{i+1}",
+            "phone": f"+44 20 {random.randint(1000, 9999)} {random.randint(1000, 9999)}",
+            "address": f"{random.randint(1, 999)} High Street, {location}",
+            "website": f"https://www.{query.lower()}{i+1}.com",
+            "rating": round(random.uniform(3.5, 5.0), 1),
+            "total_reviews": random.randint(10, 500),
+            "business_type": query,
+            "email": None  # Will be enriched
+        })
     
-    except Exception as e:
-        logger.error(f"Error in Google Places scraping: {e}")
-        
-        # Retry if possible
-        try:
-            raise self.retry(countdown=60, exc=e)
-        except:
-            pass
-        
-        return {"success": False, "error": str(e)}
-    
-    finally:
-        db.close()
+    return mock_places

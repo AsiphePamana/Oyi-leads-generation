@@ -6,6 +6,8 @@ import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { leadApi, Lead, LeadFilters } from '../services/leadApi';
 import { LeadImportModal } from '../components/LeadImportModal';
+import { LeadDetailModal } from '../components/LeadDetailModal';
+import { SendEmailModal } from '../components/SendEmailModal';
 import { organizationsAPI } from '../lib/api';
 import { Download, Upload, FileSpreadsheet } from 'lucide-react';
 
@@ -28,6 +30,16 @@ export const Leads: React.FC = () => {
   const [showImportModal, setShowImportModal] = useState(false);
   const [organizationId, setOrganizationId] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
+  
+  // View/Edit Modal
+  const [selectedLeadId, setSelectedLeadId] = useState<number | null>(null);
+  const [showLeadModal, setShowLeadModal] = useState(false);
+  const [modalEditMode, setModalEditMode] = useState(false);
+  
+  // Email Modal
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [emailLeadIds, setEmailLeadIds] = useState<number[]>([]);
 
   const limit = 20;
 
@@ -85,6 +97,19 @@ export const Leads: React.FC = () => {
     fetchLeads();
   }, [page, search, statusFilter, priorityFilter]);
 
+  // Close export menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (showExportMenu && !target.closest('.export-menu-container')) {
+        setShowExportMenu(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showExportMenu]);
+
   const handleDelete = async (id: number) => {
     if (!window.confirm('Are you sure you want to delete this lead?')) return;
 
@@ -111,6 +136,7 @@ export const Leads: React.FC = () => {
   };
 
   const handleExport = async (format: 'csv' | 'excel') => {
+    setShowExportMenu(false);
     if (!organizationId) {
       alert('Organization not loaded');
       return;
@@ -127,31 +153,106 @@ export const Leads: React.FC = () => {
       if (priorityFilter) params.append('priority', priorityFilter);
 
       const endpoint = format === 'csv' ? '/leads/export/csv' : '/leads/export/excel';
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'}${endpoint}?${params.toString()}`, {
+      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      if (!token) {
+        alert('Please login to export leads');
+        return;
+      }
+
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      const fullUrl = `${apiBaseUrl}/api/v1${endpoint}?${params.toString()}`;
+      
+      console.log('Exporting leads:', { format, endpoint, fullUrl, organizationId });
+      
+      const response = await fetch(fullUrl, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('access_token')}`
+          'Authorization': `Bearer ${token}`
         }
       });
 
       if (!response.ok) {
-        throw new Error('Export failed');
+        const errorText = await response.text();
+        console.error('Export failed:', response.status, errorText);
+        throw new Error(`Export failed: ${response.status} - ${errorText}`);
       }
 
       const blob = await response.blob();
+      console.log('Export successful, blob size:', blob.size);
+      
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `leads_export_${new Date().toISOString().split('T')[0]}.${format === 'csv' ? 'csv' : 'xlsx'}`;
+      const extensions: Record<string, string> = { csv: 'csv', excel: 'xlsx' };
+      a.download = `leads_export_${new Date().toISOString().split('T')[0]}.${extensions[format]}`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
       document.body.removeChild(a);
+      
+      alert('Export successful!');
     } catch (err: any) {
       console.error('Export error:', err);
-      alert('Failed to export leads');
+      alert(`Failed to export leads: ${err.message || 'Unknown error'}`);
     } finally {
       setExporting(false);
     }
+  };
+
+  const handleBulkAssign = async () => {
+    // TODO: Implement bulk assign functionality
+    alert('Bulk assign functionality coming soon!');
+  };
+
+  const handleBulkStatusChange = async () => {
+    const newStatus = prompt('Enter new status (new, contacted, qualified, proposal, negotiation, closed_won, closed_lost, nurturing, unqualified):');
+    if (!newStatus) return;
+
+    try {
+      // Update each selected lead
+      await Promise.all(
+        selectedLeads.map(id => 
+          leadApi.updateLead(id, { status: newStatus })
+        )
+      );
+      alert(`Successfully updated ${selectedLeads.length} lead(s)`);
+      setSelectedLeads([]);
+      fetchLeads();
+    } catch (err: any) {
+      alert('Failed to update leads: ' + (err.response?.data?.detail || err.message));
+    }
+  };
+
+  const handleSendEmail = (leadId: number) => {
+    // Navigate to campaigns page with selected lead
+    navigate('/campaigns', { state: { selectedLeads: [leadId], openWizard: true } });
+  };
+
+  const handleViewLead = (leadId: number) => {
+    setSelectedLeadId(leadId);
+    setModalEditMode(false);
+    setShowLeadModal(true);
+  };
+
+  const handleEditLead = (leadId: number) => {
+    setSelectedLeadId(leadId);
+    setModalEditMode(true);
+    setShowLeadModal(true);
+  };
+
+  const handleCloseModal = () => {
+    setShowLeadModal(false);
+    setSelectedLeadId(null);
+    setModalEditMode(false);
+    fetchLeads(); // Refresh leads in case of updates
+  };
+
+  const handleBulkSendEmail = () => {
+    if (selectedLeads.length === 0) {
+      alert('Please select at least one lead');
+      return;
+    }
+    // Navigate to campaigns page with selected leads
+    navigate('/campaigns', { state: { selectedLeads: selectedLeads, openWizard: true } });
   };
 
   const getStatusColor = (status: string) => {
@@ -201,32 +302,35 @@ export const Leads: React.FC = () => {
                 Import
               </Button>
             </div>
-            <div className="relative group">
+            <div className="relative export-menu-container">
               <Button
                 variant="outline"
+                onClick={() => setShowExportMenu(!showExportMenu)}
                 disabled={exporting || !organizationId}
               >
                 <Download className="h-4 w-4 mr-2" />
-                Export
+                {exporting ? 'Exporting...' : 'Export'}
               </Button>
-              <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg hidden group-hover:block z-10 border border-gray-200">
-                <button
-                  onClick={() => handleExport('csv')}
-                  disabled={exporting}
-                  className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <FileSpreadsheet className="h-4 w-4 inline mr-2" />
-                  Export as CSV
-                </button>
-                <button
-                  onClick={() => handleExport('excel')}
-                  disabled={exporting}
-                  className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <FileSpreadsheet className="h-4 w-4 inline mr-2" />
-                  Export as Excel
-                </button>
-              </div>
+              {showExportMenu && (
+                <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg z-10 border border-gray-200">
+                  <button
+                    onClick={() => handleExport('csv')}
+                    disabled={exporting}
+                    className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <FileSpreadsheet className="h-4 w-4 inline mr-2" />
+                    Export as CSV
+                  </button>
+                  <button
+                    onClick={() => handleExport('excel')}
+                    disabled={exporting}
+                    className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <FileSpreadsheet className="h-4 w-4 inline mr-2" />
+                    Export as Excel
+                  </button>
+                </div>
+              )}
             </div>
             <Button onClick={() => navigate('/leads/new')}>
               Add New Lead
@@ -301,11 +405,14 @@ export const Leads: React.FC = () => {
                 <Button size="sm" variant="outline" onClick={() => setSelectedLeads([])}>
                   Clear Selection
                 </Button>
-                <Button size="sm" variant="outline">
+                <Button size="sm" variant="outline" onClick={handleBulkAssign}>
                   Bulk Assign
                 </Button>
-                <Button size="sm" variant="outline">
+                <Button size="sm" variant="outline" onClick={handleBulkStatusChange}>
                   Change Status
+                </Button>
+                <Button size="sm" onClick={handleBulkSendEmail}>
+                  Send Email
                 </Button>
               </div>
             </div>
@@ -422,16 +529,22 @@ export const Leads: React.FC = () => {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                           <button
-                            onClick={() => navigate(`/leads/${lead.id}`)}
+                            onClick={() => handleViewLead(lead.id)}
                             className="text-blue-600 hover:text-blue-900 mr-3"
                           >
                             View
                           </button>
                           <button
-                            onClick={() => navigate(`/leads/${lead.id}/edit`)}
+                            onClick={() => handleEditLead(lead.id)}
                             className="text-indigo-600 hover:text-indigo-900 mr-3"
                           >
                             Edit
+                          </button>
+                          <button
+                            onClick={() => handleSendEmail(lead.id)}
+                            className="text-green-600 hover:text-green-900 mr-3"
+                          >
+                            Email
                           </button>
                           <button
                             onClick={() => handleDelete(lead.id)}
@@ -511,6 +624,31 @@ export const Leads: React.FC = () => {
           onImportComplete={() => {
             setShowImportModal(false);
             fetchLeads();
+          }}
+        />
+      )}
+
+      {/* Lead Detail/Edit Modal */}
+      {showLeadModal && selectedLeadId && (
+        <LeadDetailModal
+          leadId={selectedLeadId}
+          onClose={handleCloseModal}
+          onUpdate={fetchLeads}
+          initialEditMode={modalEditMode}
+        />
+      )}
+
+      {/* Send Email Modal */}
+      {showEmailModal && (
+        <SendEmailModal
+          leadIds={emailLeadIds}
+          onClose={() => {
+            setShowEmailModal(false);
+            setEmailLeadIds([]);
+          }}
+          onSuccess={() => {
+            fetchLeads();
+            setSelectedLeads([]);
           }}
         />
       )}

@@ -44,7 +44,8 @@ export const RegisterForm: React.FC = () => {
         formData.lastName || undefined,
         formData.companyName || undefined
       );
-      navigate('/dashboard');
+      // Redirect to pricing page to select a plan
+      navigate('/pricing');
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Network error. Please try again.');
     } finally {

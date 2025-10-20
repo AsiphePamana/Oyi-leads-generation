@@ -87,6 +87,8 @@ async def create_campaign(
         description=campaign_data.description,
         campaign_type=campaign_data.campaign_type,
         email_template_id=campaign_data.email_template_id,
+        subject=campaign_data.subject,
+        body=campaign_data.body,
         scheduled_at=campaign_data.scheduled_at,
         target_lead_ids=campaign_data.target_lead_ids,
         lead_filters=campaign_data.lead_filters,
@@ -101,6 +103,15 @@ async def create_campaign(
     db.add(campaign)
     db.commit()
     db.refresh(campaign)
+    
+    # Auto-start campaign if send_immediately is True
+    if campaign_data.send_immediately:
+        campaign.status = CampaignStatus.SCHEDULED
+        campaign.scheduled_at = datetime.now(timezone.utc)
+        db.commit()
+        
+        # Queue campaign start task (Celery task)
+        start_campaign.delay(campaign.id)
     
     return campaign
 

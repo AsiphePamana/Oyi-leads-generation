@@ -7,12 +7,13 @@ interface LeadDetailModalProps {
   leadId: number;
   onClose: () => void;
   onUpdate?: () => void;
+  initialEditMode?: boolean;
 }
 
-export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({ leadId, onClose, onUpdate }) => {
+export const LeadDetailModal: React.FC<LeadDetailModalProps> = ({ leadId, onClose, onUpdate, initialEditMode = false }) => {
   const [lead, setLead] = useState<Lead | null>(null);
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(initialEditMode);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [editData, setEditData] = useState<LeadUpdate>({});

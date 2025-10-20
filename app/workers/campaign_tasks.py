@@ -42,10 +42,22 @@ def start_campaign(self, campaign_id: int) -> Dict[str, Any]:
         if campaign.status != CampaignStatus.SCHEDULED:
             return {"success": False, "error": f"Campaign status is {campaign.status}, expected SCHEDULED"}
         
-        # Get email template
-        template = db.query(EmailTemplate).filter(EmailTemplate.id == campaign.email_template_id).first()
-        if not template:
-            return {"success": False, "error": "Email template not found"}
+        # Get email content (either from template or direct campaign fields)
+        if campaign.email_template_id:
+            # Using template
+            template = db.query(EmailTemplate).filter(EmailTemplate.id == campaign.email_template_id).first()
+            if not template:
+                return {"success": False, "error": "Email template not found"}
+            subject = template.subject
+            html_content = template.html_content
+            text_content = template.text_content
+        else:
+            # Using direct campaign content
+            if not campaign.subject or not campaign.body:
+                return {"success": False, "error": "Campaign must have subject and body"}
+            subject = campaign.subject
+            html_content = None
+            text_content = campaign.body
         
         # Get target leads
         target_leads = get_campaign_target_leads(db, campaign)
@@ -65,9 +77,9 @@ def start_campaign(self, campaign_id: int) -> Dict[str, Any]:
                 lead_id=lead.id,
                 recipient_email=lead.email,
                 recipient_name=lead.full_name,
-                subject=template.subject,
-                html_content=template.html_content,
-                text_content=template.text_content,
+                subject=subject,
+                html_content=html_content,
+                text_content=text_content,
                 status=EmailStatus.PENDING
             )
             db.add(email_send)

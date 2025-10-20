@@ -42,6 +42,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
     { name: 'Super Admin Invites', href: '/super-admin/invites', icon: Shield },
     { name: 'System Stats', href: '/super-admin/stats', icon: BarChart3 },
     { name: 'All Users', href: '/super-admin/users', icon: Users },
+    { name: 'Profile', href: '/settings', icon: Settings },
   ];
 
   const regularNavigation = [

@@ -31,12 +31,16 @@ interface CampaignWizardProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (campaign: CampaignData) => void;
+  preSelectedLeads?: number[];
+  organizationId?: number | null;
 }
 
 export const CampaignWizard: React.FC<CampaignWizardProps> = ({
   isOpen,
   onClose,
-  onSave
+  onSave,
+  preSelectedLeads = [],
+  organizationId = null
 }) => {
   const [currentStep, setCurrentStep] = useState(1);
   const [campaignData, setCampaignData] = useState<CampaignData>({
@@ -52,42 +56,92 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
   const [templates, setTemplates] = useState<EmailTemplate[]>([]);
   const [loading, setLoading] = useState(false);
 
+  // Initialize with pre-selected leads when wizard opens
+  useEffect(() => {
+    if (isOpen && preSelectedLeads.length > 0) {
+      setCampaignData(prev => ({
+        ...prev,
+        selectedLeads: preSelectedLeads
+      }));
+    }
+  }, [isOpen, preSelectedLeads]);
+
   useEffect(() => {
     if (isOpen) {
-      // Fetch leads and templates
-      const sampleLeads: Lead[] = [
-        { id: 1, first_name: 'John', last_name: 'Smith', email: 'john@techstart.com', company: 'TechStart Solutions' },
-        { id: 2, first_name: 'Sarah', last_name: 'Johnson', email: 'sarah@digitalinnovations.com', company: 'Digital Innovations Ltd' },
-        { id: 3, first_name: 'Michael', last_name: 'Brown', email: 'michael@cloudsync.com', company: 'CloudSync Systems' },
-        { id: 4, first_name: 'Emily', last_name: 'Davis', email: 'emily@dataflow.com', company: 'DataFlow Analytics' },
-        { id: 5, first_name: 'David', last_name: 'Wilson', email: 'david@smartbiz.com', company: 'SmartBiz Consulting' }
-      ];
-
-      const sampleTemplates: EmailTemplate[] = [
-        {
-          id: 1,
-          name: 'Cold Outreach - Tech Companies',
-          subject: 'Transform {company_name}\'s Digital Presence',
-          body: 'Hi {first_name},\n\nI noticed {company_name} is doing great work in the tech space...'
-        },
-        {
-          id: 2,
-          name: 'Follow-up - After Initial Contact',
-          subject: 'Following up on our conversation',
-          body: 'Hi {first_name},\n\nI wanted to follow up on my previous email...'
-        },
-        {
-          id: 3,
-          name: 'Meeting Request',
-          subject: 'Quick chat about {company_name}\'s growth?',
-          body: 'Hi {first_name},\n\nI\'d love to schedule a brief 15-minute call...'
+      // Fetch real leads from API
+      const fetchLeads = async () => {
+        setLoading(true);
+        try {
+          const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+          const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+          
+          const response = await fetch(`${apiBaseUrl}/api/v1/leads/`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          
+          if (response.ok) {
+            const data = await response.json();
+            // API returns { leads: [...], total: N, ... }
+            const leadsArray = data.leads || [];
+            // Map API response to Lead interface
+            const fetchedLeads: Lead[] = leadsArray.map((lead: any) => ({
+              id: lead.id,
+              first_name: lead.first_name,
+              last_name: lead.last_name,
+              email: lead.email,
+              company: lead.company || 'N/A'
+            }));
+            setLeads(fetchedLeads);
+          } else {
+            console.error('Failed to fetch leads');
+          }
+        } catch (error) {
+          console.error('Error fetching leads:', error);
+        } finally {
+          setLoading(false);
         }
-      ];
+      };
 
-      setLeads(sampleLeads);
-      setTemplates(sampleTemplates);
+      // Fetch real email templates from API
+      const fetchTemplates = async () => {
+        if (!organizationId) {
+          console.log('No organization ID, skipping template fetch');
+          setTemplates([]);
+          return;
+        }
+        
+        try {
+          const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+          const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+          
+          const response = await fetch(`${apiBaseUrl}/api/v1/email-templates/?organization_id=${organizationId}&is_active=true`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          
+          if (response.ok) {
+            const data = await response.json();
+            // Map API response to EmailTemplate format
+            const fetchedTemplates: EmailTemplate[] = data.templates?.map((template: any) => ({
+              id: template.id,
+              name: template.name,
+              subject: template.subject,
+              body: template.text_content || template.html_content || ''
+            })) || [];
+            setTemplates(fetchedTemplates);
+          } else {
+            console.error('Failed to fetch templates');
+            setTemplates([]); // Set empty array if fetch fails
+          }
+        } catch (error) {
+          console.error('Error fetching templates:', error);
+          setTemplates([]); // Set empty array on error
+        }
+      };
+
+      fetchLeads();
+      fetchTemplates();
     }
-  }, [isOpen]);
+  }, [isOpen, organizationId]);
 
   const handleChange = (field: keyof CampaignData, value: any) => {
     setCampaignData(prev => ({ ...prev, [field]: value }));

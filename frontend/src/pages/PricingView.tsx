@@ -53,7 +53,8 @@ export const PricingView: React.FC = () => {
   const fetchPackages = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/packages', {
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      const response = await fetch(`${apiBaseUrl}/api/v1/packages`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -71,7 +72,8 @@ export const PricingView: React.FC = () => {
   const fetchPendingRequests = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/package-requests/my-requests', {
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      const response = await fetch(`${apiBaseUrl}/api/v1/package-requests/my-requests`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -88,7 +90,8 @@ export const PricingView: React.FC = () => {
     setRequesting(packageId);
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/package-requests', {
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      const response = await fetch(`${apiBaseUrl}/api/v1/package-requests`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,

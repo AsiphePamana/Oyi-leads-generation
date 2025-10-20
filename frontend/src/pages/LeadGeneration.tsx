@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
+import { Toast } from '../components/ui/Toast';
 import {
   Search, MapPin, Briefcase, Users, Building2, 
   Loader2, CheckCircle, XCircle, Download, Save, Lock, Sparkles
@@ -48,6 +49,9 @@ export function LeadGeneration() {
   const [selectedPlatform, setSelectedPlatform] = useState<string>('google_maps');
   const [quota, setQuota] = useState<QuotaInfo | null>(null);
   const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
+  const [showToast, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+  const [toastType, setToastType] = useState<'success' | 'error' | 'info' | 'warning'>('info');
   const [organizationName, setOrganizationName] = useState<string>('');
   
   // Form state
@@ -74,7 +78,8 @@ export function LeadGeneration() {
   const fetchOrganization = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/organizations/', {
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      const response = await fetch(`${apiBaseUrl}/api/v1/organizations/`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -95,7 +100,8 @@ export function LeadGeneration() {
   const fetchPlatforms = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/lead-generation/platforms', {
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      const response = await fetch(`${apiBaseUrl}/api/v1/lead-generation/platforms`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -118,9 +124,10 @@ export function LeadGeneration() {
   const fetchQuota = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
       
       // Try new scraping API first
-      let response = await fetch('http://localhost:8000/api/v1/scraping/quota', {
+      let response = await fetch(`${apiBaseUrl}/api/v1/scraping/quota`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -136,7 +143,7 @@ export function LeadGeneration() {
       }
       
       // Fallback to old endpoint
-      response = await fetch('http://localhost:8000/api/v1/lead-generation/quota', {
+      response = await fetch(`${apiBaseUrl}/api/v1/lead-generation/quota`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -154,7 +161,8 @@ export function LeadGeneration() {
     
     const pollInterval = setInterval(async () => {
       try {
-        const response = await fetch(`http://localhost:8000/api/v1/scraping/status/${taskId}`, {
+        const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+        const response = await fetch(`${apiBaseUrl}/api/v1/scraping/status/${taskId}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         
@@ -168,21 +176,39 @@ export function LeadGeneration() {
             
             setProgress(percentage);
             setProgressMessage(data.message || 'Processing...');
+            
+            // Refresh quota every 10% progress
+            if (percentage % 10 === 0 && percentage > 0) {
+              fetchQuota();
+            }
           } else if (data.status === 'completed') {
             clearInterval(pollInterval);
             setProgress(100);
-            setProgressMessage('Lead generation completed!');
             
             // Fetch the generated leads
             if (data.result && data.result.success) {
+              const leadsCreated = data.result.leads_created || 0;
+              const enriched = data.result.enriched || 0;
+              
               setProgressMessage(
-                `Successfully generated ${data.result.leads_created} new leads! ` +
-                `(${data.result.enriched} with emails)`
+                `✅ Successfully generated ${leadsCreated} new leads! ` +
+                `(${enriched} with emails). Redirecting to Campaigns page...`
               );
               
-              // Refresh the leads list
-              await fetchRecentLeads();
-              fetchQuota(); // Refresh quota
+              // Show success toast
+              setToastMessage(`🎉 Success! Generated ${leadsCreated} new leads with ${enriched} verified emails!`);
+              setToastType('success');
+              setShowToast(true);
+              
+              // Refresh quota immediately
+              await fetchQuota();
+              
+              // Redirect to campaigns page after 3 seconds to create email campaign
+              setTimeout(() => {
+                navigate('/campaigns');
+              }, 3000);
+            } else {
+              setProgressMessage('Lead generation completed!');
             }
             
             setIsGenerating(false);
@@ -190,6 +216,11 @@ export function LeadGeneration() {
             clearInterval(pollInterval);
             setProgressMessage(`Error: ${data.message || 'Lead generation failed'}`);
             setIsGenerating(false);
+            
+            // Show error toast
+            setToastMessage(`❌ Lead generation failed: ${data.message || 'Unknown error'}`);
+            setToastType('error');
+            setShowToast(true);
           }
         }
       } catch (error) {
@@ -210,7 +241,8 @@ export function LeadGeneration() {
   const fetchRecentLeads = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/leads?limit=50&sort_by=created_at&sort_order=desc', {
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      const response = await fetch(`${apiBaseUrl}/api/v1/leads?limit=50&sort_by=created_at&sort_order=desc`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -242,10 +274,11 @@ export function LeadGeneration() {
 
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
       
       // Use new scraping API
       if (selectedPlatform === 'google_maps') {
-        const response = await fetch('http://localhost:8000/api/v1/scraping/google-places', {
+        const response = await fetch(`${apiBaseUrl}/api/v1/scraping/google-places`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -255,7 +288,7 @@ export function LeadGeneration() {
             business_type: businessType,
             location: location,
             max_results: maxResults,
-            use_apify: false // Set to true if you have Apify API key
+            use_apify: true // Using Apify for production
           })
         });
 
@@ -272,7 +305,7 @@ export function LeadGeneration() {
         }
       } else if (selectedPlatform === 'linkedin') {
         // LinkedIn scraping
-        const response = await fetch('http://localhost:8000/api/v1/scraping/linkedin-profiles', {
+        const response = await fetch(`${apiBaseUrl}/api/v1/scraping/linkedin-profiles`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -300,7 +333,7 @@ export function LeadGeneration() {
         }
       } else if (selectedPlatform === 'facebook') {
         // Facebook scraping
-        const response = await fetch('http://localhost:8000/api/v1/scraping/facebook-pages', {
+        const response = await fetch(`${apiBaseUrl}/api/v1/scraping/facebook-pages`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -339,7 +372,7 @@ export function LeadGeneration() {
           requestBody.company_size = companySize;
         }
 
-        const response = await fetch('http://localhost:8000/api/v1/lead-generation/generate', {
+        const response = await fetch(`${apiBaseUrl}/api/v1/lead-generation/generate`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -374,7 +407,8 @@ export function LeadGeneration() {
 
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/lead-generation/save-leads', {
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      const response = await fetch(`${apiBaseUrl}/api/v1/lead-generation/save-leads`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -709,16 +743,25 @@ export function LeadGeneration() {
                 )}
               </Button>
 
-              {/* Progress Bar */}
+              {/* Enhanced Progress Bar */}
               {isGenerating && (
-                <div className="space-y-2">
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div
-                      className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                      style={{ width: `${progress}%` }}
-                    ></div>
+                <div className="space-y-3 bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-lg border border-blue-200">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium text-gray-700">Generating Leads...</span>
+                    <span className="text-sm font-bold text-blue-600">{progress}%</span>
                   </div>
-                  <p className="text-sm text-gray-600 text-center">{progressMessage}</p>
+                  <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden shadow-inner">
+                    <div
+                      className="bg-gradient-to-r from-blue-500 to-indigo-600 h-3 rounded-full transition-all duration-500 ease-out relative overflow-hidden"
+                      style={{ width: `${progress}%` }}
+                    >
+                      <div className="absolute inset-0 bg-white opacity-20 animate-pulse"></div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                    <p className="text-sm text-gray-600 text-center">{progressMessage}</p>
+                  </div>
                 </div>
               )}
             </div>
@@ -836,6 +879,16 @@ export function LeadGeneration() {
           </Card>
         )}
       </div>
+
+      {/* Toast Notification */}
+      {showToast && (
+        <Toast
+          message={toastMessage}
+          type={toastType}
+          onClose={() => setShowToast(false)}
+          duration={5000}
+        />
+      )}
     </DashboardLayout>
   );
 }

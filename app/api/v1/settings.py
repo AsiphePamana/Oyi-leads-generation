@@ -5,6 +5,7 @@ Manage user profile, SMTP configuration, and preferences
 
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from typing import Optional
 from pydantic import BaseModel, EmailStr
 import smtplib
@@ -23,7 +24,7 @@ class SMTPConfig(BaseModel):
     smtp_host: str
     smtp_port: int
     smtp_username: str
-    smtp_password: Optional[str] = None  # Optional for security
+    smtp_password: Optional[str] = None  # Optional - don't update if not provided
     smtp_use_tls: bool = True
     smtp_use_ssl: bool = False
     email_from_name: str
@@ -90,18 +91,19 @@ async def update_smtp_config(
     """Update SMTP configuration"""
     
     # Update user's SMTP settings
-    current_user.smtp_host = config.smtp_host
+    current_user.smtp_host = config.smtp_host.strip() if config.smtp_host else None
     current_user.smtp_port = config.smtp_port
-    current_user.smtp_username = config.smtp_username
+    current_user.smtp_username = config.smtp_username.strip() if config.smtp_username else None
     
-    # Only update password if provided
+    # Only update password if provided and not masked
     if config.smtp_password and config.smtp_password != "********":
-        current_user.smtp_password = config.smtp_password
+        # Strip whitespace and store exactly as provided
+        current_user.smtp_password = config.smtp_password.strip()
     
     current_user.smtp_use_tls = config.smtp_use_tls
     current_user.smtp_use_ssl = config.smtp_use_ssl
-    current_user.email_from_name = config.email_from_name
-    current_user.email_from_address = config.email_from_address
+    current_user.email_from_name = config.email_from_name.strip() if config.email_from_name else None
+    current_user.email_from_address = config.email_from_address.strip() if config.email_from_address else None
     current_user.email_signature = config.email_signature
     
     db.commit()
@@ -109,7 +111,8 @@ async def update_smtp_config(
     
     return {
         "success": True,
-        "message": "SMTP configuration updated successfully"
+        "message": "SMTP configuration updated successfully",
+        "smtp_configured": bool(current_user.smtp_host and current_user.smtp_username and current_user.smtp_password)
     }
 
 
@@ -121,6 +124,18 @@ async def test_smtp_connection(
     """Test SMTP connection by sending a test email"""
     
     try:
+        # Validate configuration
+        if not request.smtp_config.smtp_host or not request.smtp_config.smtp_username or not request.smtp_config.smtp_password:
+            raise HTTPException(
+                status_code=400,
+                detail="SMTP configuration incomplete. Please fill in all required fields."
+            )
+        
+        # Strip whitespace from credentials
+        smtp_host = request.smtp_config.smtp_host.strip()
+        smtp_username = request.smtp_config.smtp_username.strip()
+        smtp_password = request.smtp_config.smtp_password.strip()
+        
         # Create test email
         msg = MIMEMultipart('alternative')
         msg['Subject'] = "Test Email from Oyi Lead Generator"
@@ -135,9 +150,9 @@ async def test_smtp_connection(
                 <p>Your email configuration is working correctly.</p>
                 <p><strong>Configuration Details:</strong></p>
                 <ul>
-                    <li>SMTP Host: {request.smtp_config.smtp_host}</li>
+                    <li>SMTP Host: {smtp_host}</li>
                     <li>SMTP Port: {request.smtp_config.smtp_port}</li>
-                    <li>Username: {request.smtp_config.smtp_username}</li>
+                    <li>Username: {smtp_username}</li>
                     <li>TLS: {'Enabled' if request.smtp_config.smtp_use_tls else 'Disabled'}</li>
                     <li>SSL: {'Enabled' if request.smtp_config.smtp_use_ssl else 'Disabled'}</li>
                 </ul>
@@ -155,30 +170,37 @@ async def test_smtp_connection(
         
         # Connect and send
         if request.smtp_config.smtp_use_ssl:
-            server = smtplib.SMTP_SSL(request.smtp_config.smtp_host, request.smtp_config.smtp_port)
+            server = smtplib.SMTP_SSL(smtp_host, request.smtp_config.smtp_port, timeout=10)
         else:
-            server = smtplib.SMTP(request.smtp_config.smtp_host, request.smtp_config.smtp_port)
+            server = smtplib.SMTP(smtp_host, request.smtp_config.smtp_port, timeout=10)
             if request.smtp_config.smtp_use_tls:
                 server.starttls()
         
-        server.login(request.smtp_config.smtp_username, request.smtp_config.smtp_password)
+        # Login with stripped credentials
+        server.login(smtp_username, smtp_password)
         server.send_message(msg)
         server.quit()
         
         return {
             "success": True,
-            "message": f"Test email sent successfully to {request.test_email}"
+            "message": f"✅ Test email sent successfully to {request.test_email}! Check your inbox."
         }
         
-    except smtplib.SMTPAuthenticationError:
+    except smtplib.SMTPAuthenticationError as e:
+        error_msg = str(e)
         raise HTTPException(
             status_code=400,
-            detail="SMTP authentication failed. Please check your username and password."
+            detail=f"SMTP authentication failed. Please check your username and password. Error: {error_msg}"
         )
-    except smtplib.SMTPConnectError:
+    except smtplib.SMTPConnectError as e:
         raise HTTPException(
             status_code=400,
-            detail=f"Could not connect to SMTP server {request.smtp_config.smtp_host}:{request.smtp_config.smtp_port}"
+            detail=f"Could not connect to SMTP server {request.smtp_config.smtp_host}:{request.smtp_config.smtp_port}. Error: {str(e)}"
+        )
+    except smtplib.SMTPException as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"SMTP error: {str(e)}"
         )
     except Exception as e:
         raise HTTPException(
@@ -320,6 +342,29 @@ async def get_account_info(
         else:
             package_name = "Free Trial"
     
+    # Calculate usage from actual data
+    lead_generation_used = 0
+    email_sending_used = 0
+    
+    if organization:
+        # Count leads created this month
+        from datetime import datetime, timedelta
+        from app.models.lead import Lead
+        from app.models.campaign import Campaign
+        
+        month_start = datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        
+        lead_generation_used = db.query(Lead).filter(
+            Lead.organization_id == organization.id,
+            Lead.created_at >= month_start
+        ).count()
+        
+        # Count emails sent this month from campaigns
+        email_sending_used = db.query(Campaign).filter(
+            Campaign.organization_id == organization.id,
+            Campaign.created_at >= month_start
+        ).with_entities(func.sum(Campaign.emails_sent)).scalar() or 0
+    
     return {
         "user_id": current_user.id,
         "email": current_user.email,
@@ -332,9 +377,9 @@ async def get_account_info(
         },
         "quotas": {
             "lead_generation_limit": organization.lead_generation_limit if organization else 100,
-            "lead_generation_used": organization.lead_generation_used if organization else 0,
+            "lead_generation_used": lead_generation_used,
             "email_sending_limit": organization.email_sending_limit if organization else 1000,
-            "email_sending_used": organization.email_sending_used if organization else 0
+            "email_sending_used": email_sending_used
         },
         "created_at": current_user.created_at.isoformat() if current_user.created_at else None
     }

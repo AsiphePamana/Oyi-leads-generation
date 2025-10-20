@@ -282,12 +282,12 @@ class ApifyGooglePlacesScraper:
         return formatted_results
 
 
-def get_scraper(use_apify: bool = False) -> GooglePlacesScraper:
+def get_scraper(use_apify: bool = True) -> GooglePlacesScraper:
     """
     Factory function to get the appropriate scraper
     
     Args:
-        use_apify: If True, use Apify scraper (recommended for production)
+        use_apify: If True, use Apify scraper (recommended for production, default=True)
         
     Returns:
         Scraper instance

@@ -10,6 +10,8 @@ class CampaignBase(BaseModel):
     description: Optional[str] = None
     campaign_type: CampaignType = CampaignType.ONE_TIME
     email_template_id: Optional[int] = None
+    subject: Optional[str] = None  # Direct subject (when no template)
+    body: Optional[str] = None     # Direct body (when no template)
     scheduled_at: Optional[datetime] = None
     target_lead_ids: Optional[str] = None  # JSON array of lead IDs
     lead_filters: Optional[str] = None     # JSON object with filter criteria
@@ -27,6 +29,21 @@ class CampaignCreate(CampaignBase):
         if not v or not v.strip():
             raise ValueError('Campaign name cannot be empty')
         return v.strip()
+    
+    @validator('body')
+    def validate_email_content(cls, v, values):
+        """Ensure either template OR subject+body is provided"""
+        email_template_id = values.get('email_template_id')
+        subject = values.get('subject')
+        
+        # If no template, must have subject and body
+        if not email_template_id:
+            if not subject or not subject.strip():
+                raise ValueError('Subject is required when not using a template')
+            if not v or not v.strip():
+                raise ValueError('Body is required when not using a template')
+        
+        return v
     
     @validator('scheduled_at')
     def validate_scheduled_at(cls, v, values):

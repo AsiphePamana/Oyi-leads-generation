@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react';
 
 export const Campaigns: React.FC = () => {
+  const location = useLocation();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +34,7 @@ export const Campaigns: React.FC = () => {
   const [creatingOrg, setCreatingOrg] = useState(false);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [selectedCampaignId, setSelectedCampaignId] = useState<number | null>(null);
+  const [preSelectedLeads, setPreSelectedLeads] = useState<number[]>([]);
 
   // Fetch organization ID first
   useEffect(() => {
@@ -113,6 +116,17 @@ export const Campaigns: React.FC = () => {
     }
   };
 
+  // Handle navigation from Leads page
+  useEffect(() => {
+    const state = location.state as { selectedLeads?: number[]; openWizard?: boolean } | null;
+    if (state?.selectedLeads && state?.openWizard) {
+      setPreSelectedLeads(state.selectedLeads);
+      setShowCreateWizard(true);
+      // Clear the location state to prevent reopening on refresh
+      window.history.replaceState({}, document.title);
+    }
+  }, [location]);
+
   // Fetch campaigns from API
   const fetchCampaigns = async () => {
     if (!organizationId) return;
@@ -192,18 +206,37 @@ export const Campaigns: React.FC = () => {
 
   const handleSaveCampaign = async (campaignData: any) => {
     try {
-      const response = await campaignApi.createCampaign({
+      if (!organizationId) {
+        alert('No organization found. Please create an organization first.');
+        return;
+      }
+
+      // Build campaign payload - only include email_template_id if it exists
+      const payload: any = {
         name: campaignData.name,
         subject: campaignData.subject,
         body: campaignData.body,
-        lead_ids: campaignData.selectedLeads,
+        organization_id: organizationId,
+        target_lead_ids: JSON.stringify(campaignData.selectedLeads),
         scheduled_at: campaignData.scheduledAt,
-        send_immediately: campaignData.sendImmediately
-      });
+        send_immediately: campaignData.sendImmediately || false,
+        campaign_type: 'one_time'
+      };
+
+      // Only include email_template_id if a template was selected
+      if (campaignData.templateId) {
+        payload.email_template_id = campaignData.templateId;
+      }
+
+      const response = await campaignApi.createCampaign(payload);
       setCampaigns([response.data, ...campaigns]);
+      setShowCreateWizard(false);
+      alert('Campaign created successfully!');
+      fetchCampaigns();
     } catch (err: any) {
       console.error('Error creating campaign:', err);
-      alert(err.response?.data?.detail || 'Failed to create campaign');
+      const errorMessage = err.response?.data?.detail || err.message || 'Failed to create campaign';
+      alert(errorMessage);
       throw err;
     }
   };
@@ -222,8 +255,9 @@ export const Campaigns: React.FC = () => {
 
   const handlePauseCampaign = async (id: number) => {
     try {
-      const response = await campaignApi.pauseCampaign(id);
-      setCampaigns(campaigns.map(c => c.id === id ? response.data.campaign : c));
+      await campaignApi.pauseCampaign(id);
+      // Refresh campaigns list
+      fetchCampaigns();
     } catch (err: any) {
       console.error('Error pausing campaign:', err);
       alert(err.response?.data?.detail || 'Failed to pause campaign');
@@ -232,8 +266,9 @@ export const Campaigns: React.FC = () => {
 
   const handleResumeCampaign = async (id: number) => {
     try {
-      const response = await campaignApi.resumeCampaign(id);
-      setCampaigns(campaigns.map(c => c.id === id ? response.data.campaign : c));
+      await campaignApi.resumeCampaign(id);
+      // Refresh campaigns list
+      fetchCampaigns();
     } catch (err: any) {
       console.error('Error resuming campaign:', err);
       alert(err.response?.data?.detail || 'Failed to resume campaign');
@@ -243,8 +278,9 @@ export const Campaigns: React.FC = () => {
   const handleSendCampaign = async (id: number) => {
     if (window.confirm('Are you sure you want to send this campaign now?')) {
       try {
-        const response = await campaignApi.sendCampaign(id);
-        setCampaigns(campaigns.map(c => c.id === id ? response.data.campaign : c));
+        await campaignApi.sendCampaign(id);
+        // Refresh campaigns list
+        fetchCampaigns();
       } catch (err: any) {
         console.error('Error sending campaign:', err);
         alert(err.response?.data?.detail || 'Failed to send campaign');
@@ -497,8 +533,13 @@ export const Campaigns: React.FC = () => {
         {/* Campaign Creation Wizard */}
         <CampaignWizard
           isOpen={showCreateWizard}
-          onClose={() => setShowCreateWizard(false)}
+          onClose={() => {
+            setShowCreateWizard(false);
+            setPreSelectedLeads([]); // Clear pre-selected leads when closing
+          }}
           onSave={handleSaveCampaign}
+          preSelectedLeads={preSelectedLeads}
+          organizationId={organizationId}
         />
 
         {/* Campaign Analytics Modal */}

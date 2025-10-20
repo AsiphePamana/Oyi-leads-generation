@@ -310,7 +310,9 @@ Oyi Lead Generation Platform
         title: str,
         message: str,
         data: Dict[str, Any] = None,
-        priority: str = "normal"
+        priority: str = "normal",
+        db: Session = None,
+        check_preferences: bool = True
     ):
         """
         Send real-time notification via WebSocket
@@ -322,7 +324,36 @@ Oyi Lead Generation Platform
             message: Notification message
             data: Additional data
             priority: Priority level (low, normal, high, urgent)
+            db: Database session (optional, for checking preferences)
+            check_preferences: Whether to check user notification preferences
         """
+        # Check user preferences if db session provided
+        if check_preferences and db:
+            user = db.query(User).filter(User.id == user_id).first()
+            if user:
+                # Map notification types to preference fields
+                preference_map = {
+                    "email_sent": "campaign_notifications",
+                    "campaign_completed": "campaign_notifications",
+                    "response_received": "response_notifications",
+                    "meeting_scheduled": "meeting_notifications",
+                    "meeting_canceled": "meeting_notifications",
+                    "leads_scraped": "lead_notifications",
+                }
+                
+                # Get the preference field for this notification type
+                pref_field = preference_map.get(notification_type)
+                if pref_field:
+                    # Check if user has this notification type enabled
+                    if not getattr(user, pref_field, True):
+                        logger.debug(f"Notification skipped: user {user_id} has {pref_field} disabled")
+                        return
+                
+                # Check global email notifications setting
+                if not getattr(user, "email_notifications", True):
+                    logger.debug(f"Notification skipped: user {user_id} has email_notifications disabled")
+                    return
+        
         notification = {
             "type": "notification",
             "notification_type": notification_type,
@@ -388,7 +419,7 @@ Oyi Lead Generation Platform
         )
     
     @staticmethod
-    async def notify_campaign_completed(user_id: int, campaign_name: str, stats: Dict[str, int]):
+    async def notify_campaign_completed(user_id: int, campaign_name: str, stats: Dict[str, int], db: Session = None):
         """Notify user when campaign completes"""
         await NotificationService.send_realtime_notification(
             user_id=user_id,
@@ -396,11 +427,12 @@ Oyi Lead Generation Platform
             title="Campaign Completed",
             message=f"{campaign_name} completed: {stats.get('sent', 0)} sent, {stats.get('opened', 0)} opened",
             data={"campaign_name": campaign_name, "stats": stats},
-            priority="normal"
+            priority="normal",
+            db=db
         )
     
     @staticmethod
-    async def notify_lead_scraped(user_id: int, source: str, count: int):
+    async def notify_lead_scraped(user_id: int, source: str, count: int, db: Session = None):
         """Notify user when leads are scraped"""
         await NotificationService.send_realtime_notification(
             user_id=user_id,
@@ -408,7 +440,8 @@ Oyi Lead Generation Platform
             title="Leads Scraped",
             message=f"{count} new leads scraped from {source}",
             data={"source": source, "count": count},
-            priority="low"
+            priority="low",
+            db=db
         )
     
     @staticmethod

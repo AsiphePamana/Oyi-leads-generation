@@ -5,7 +5,7 @@ Allows users to request package upgrades, Super Admin to approve/reject
 
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, Request
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, and_
 from typing import Optional, List
 from pydantic import BaseModel
 from datetime import datetime, timezone

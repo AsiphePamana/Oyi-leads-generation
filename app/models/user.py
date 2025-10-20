@@ -49,8 +49,8 @@ class User(Base):
     meeting_notifications = Column(Boolean, default=True, nullable=True)
     
     # Relationships
-    user_organizations = relationship("UserOrganization", back_populates="user")
-    user_teams = relationship("UserTeam", back_populates="user")
+    user_organizations = relationship("UserOrganization", back_populates="user", cascade="all, delete-orphan")
+    user_teams = relationship("UserTeam", back_populates="user", cascade="all, delete-orphan")
     created_organizations = relationship("Organization", back_populates="created_by")
     created_teams = relationship("Team", back_populates="created_by")
     sent_invitations = relationship("Invitation", back_populates="invited_by")

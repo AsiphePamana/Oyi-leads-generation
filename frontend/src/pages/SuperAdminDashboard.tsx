@@ -141,26 +141,33 @@ export function SuperAdminDashboard() {
 
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      
       console.log('Deleting user:', userId);
       
-      const response = await fetch(`http://localhost:8000/api/v1/super-admin/users/${userId}`, {
+      const response = await fetch(`${apiBaseUrl}/api/v1/super-admin/users/${userId}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
 
       console.log('Delete response status:', response.status);
-      const data = await response.json();
-      console.log('Delete response data:', data);
 
       if (response.ok) {
         alert('User deleted successfully!');
         fetchDashboardData();
       } else {
-        alert(`Failed to delete user: ${data.detail || 'Unknown error'}`);
+        let errorMessage = 'Failed to delete user';
+        try {
+          const data = await response.json();
+          errorMessage = data.detail || errorMessage;
+        } catch (e) {
+          errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+        }
+        alert(errorMessage);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error deleting user:', error);
-      alert('Error deleting user. Check console for details.');
+      alert(`Error deleting user: ${error.message || 'Unknown error'}`);
     }
   };
 

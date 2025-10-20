@@ -37,7 +37,11 @@ class Campaign(Base):
     status = Column(SQLEnum(CampaignStatus), nullable=False, default=CampaignStatus.DRAFT)
     
     # Email template and content
-    email_template_id = Column(Integer, ForeignKey("email_templates.id"), nullable=False)
+    email_template_id = Column(Integer, ForeignKey("email_templates.id"), nullable=True)
+    
+    # Direct email content (used when no template is selected)
+    subject = Column(String(500), nullable=True)
+    body = Column(Text, nullable=True)
     
     # Scheduling
     scheduled_at = Column(DateTime(timezone=True))

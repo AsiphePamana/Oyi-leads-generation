@@ -3,7 +3,7 @@ import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { 
-  Mail, User, Bell, Shield, Loader2, Check, AlertCircle, Send, Building2 
+  Mail, User, Bell, Shield, Loader2, Check, AlertCircle, Send, Building2, Eye, EyeOff 
 } from 'lucide-react';
 
 export const Settings: React.FC = () => {
@@ -12,6 +12,8 @@ export const Settings: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [testingEmail, setTestingEmail] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [passwordChanged, setPasswordChanged] = useState(false);
 
   // Profile State
   const [profile, setProfile] = useState({
@@ -48,6 +50,13 @@ export const Settings: React.FC = () => {
 
   // Account State
   const [account, setAccount] = useState<any>(null);
+  
+  // Password Change State
+  const [passwordData, setPasswordData] = useState({
+    current_password: '',
+    new_password: '',
+    confirm_password: ''
+  });
 
   useEffect(() => {
     fetchSettings();
@@ -55,40 +64,58 @@ export const Settings: React.FC = () => {
 
   const fetchSettings = async () => {
     setLoading(true);
+    setMessage(null);
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
       
+      if (!token) {
+        setMessage({ type: 'error', text: 'Please log in to access settings' });
+        setLoading(false);
+        return;
+      }
+      
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      
       if (activeTab === 'profile') {
-        const response = await fetch('http://localhost:8000/api/v1/settings/profile', {
+        const response = await fetch(`${apiBaseUrl}/api/v1/settings/profile`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (response.ok) {
           const data = await response.json();
           setProfile(data);
+        } else if (response.status === 401) {
+          setMessage({ type: 'error', text: 'Session expired. Please log in again.' });
         }
       } else if (activeTab === 'smtp') {
-        const response = await fetch('http://localhost:8000/api/v1/settings/smtp', {
+        const response = await fetch(`${apiBaseUrl}/api/v1/settings/smtp`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (response.ok) {
           const data = await response.json();
           setSmtp(data);
+          setPasswordChanged(false); // Reset password changed flag
+        } else if (response.status === 401) {
+          setMessage({ type: 'error', text: 'Session expired. Please log in again.' });
         }
       } else if (activeTab === 'notifications') {
-        const response = await fetch('http://localhost:8000/api/v1/settings/notifications', {
+        const response = await fetch(`${apiBaseUrl}/api/v1/settings/notifications`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (response.ok) {
           const data = await response.json();
           setNotifications(data);
+        } else if (response.status === 401) {
+          setMessage({ type: 'error', text: 'Session expired. Please log in again.' });
         }
       } else if (activeTab === 'account') {
-        const response = await fetch('http://localhost:8000/api/v1/settings/account', {
+        const response = await fetch(`${apiBaseUrl}/api/v1/settings/account`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (response.ok) {
           const data = await response.json();
           setAccount(data);
+        } else if (response.status === 401) {
+          setMessage({ type: 'error', text: 'Session expired. Please log in again.' });
         }
       }
     } catch (error) {
@@ -129,22 +156,39 @@ export const Settings: React.FC = () => {
     setMessage(null);
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/settings/smtp', {
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      
+      // Prepare SMTP config - only include password if it was changed
+      const smtpConfig: any = { ...smtp };
+      if (!passwordChanged && smtp.smtp_password === '********') {
+        // Don't send masked password if user didn't change it
+        smtpConfig.smtp_password = undefined;
+      }
+      
+      const response = await fetch(`${apiBaseUrl}/api/v1/settings/smtp`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify(smtp)
+        body: JSON.stringify(smtpConfig)
       });
 
       if (response.ok) {
-        setMessage({ type: 'success', text: 'SMTP configuration saved successfully!' });
+        const data = await response.json();
+        setMessage({ type: 'success', text: data.message || 'SMTP configuration saved successfully!' });
+        // Don't refresh - keep the password as entered by user
+        // User can refresh page manually if they want to see masked password
+        setPasswordChanged(false); // Reset flag so next save won't send password unless changed
+      } else if (response.status === 401) {
+        setMessage({ type: 'error', text: 'Session expired. Please log in again.' });
       } else {
-        setMessage({ type: 'error', text: 'Failed to save SMTP configuration' });
+        const errorData = await response.json();
+        setMessage({ type: 'error', text: errorData.detail || 'Failed to save SMTP configuration' });
       }
-    } catch (error) {
-      setMessage({ type: 'error', text: 'Error saving SMTP configuration' });
+    } catch (error: any) {
+      console.error('Error saving SMTP:', error);
+      setMessage({ type: 'error', text: error.message || 'Error saving SMTP configuration' });
     } finally {
       setSaving(false);
     }
@@ -156,10 +200,17 @@ export const Settings: React.FC = () => {
       return;
     }
 
+    // Check if password is masked
+    if (smtp.smtp_password === '********') {
+      setMessage({ type: 'error', text: 'Please enter your SMTP password to test the connection' });
+      return;
+    }
+
     setTestingEmail(true);
     setMessage(null);
     try {
-      const response = await fetch('http://localhost:8000/api/v1/settings/smtp/test', {
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      const response = await fetch(`${apiBaseUrl}/api/v1/settings/smtp/test`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -170,12 +221,13 @@ export const Settings: React.FC = () => {
 
       const data = await response.json();
       if (response.ok) {
-        setMessage({ type: 'success', text: data.message });
+        setMessage({ type: 'success', text: data.message || 'Test email sent successfully!' });
       } else {
         setMessage({ type: 'error', text: data.detail || 'SMTP test failed' });
       }
-    } catch (error) {
-      setMessage({ type: 'error', text: 'Error testing SMTP connection' });
+    } catch (error: any) {
+      console.error('Error testing SMTP:', error);
+      setMessage({ type: 'error', text: error.message || 'Error testing SMTP connection' });
     } finally {
       setTestingEmail(false);
     }
@@ -186,7 +238,8 @@ export const Settings: React.FC = () => {
     setMessage(null);
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/settings/notifications', {
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      const response = await fetch(`${apiBaseUrl}/api/v1/settings/notifications`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -197,11 +250,57 @@ export const Settings: React.FC = () => {
 
       if (response.ok) {
         setMessage({ type: 'success', text: 'Notification preferences saved!' });
+      } else if (response.status === 401) {
+        setMessage({ type: 'error', text: 'Session expired. Please log in again.' });
       } else {
-        setMessage({ type: 'error', text: 'Failed to save notification preferences' });
+        const errorData = await response.json();
+        setMessage({ type: 'error', text: errorData.detail || 'Failed to save notification preferences' });
+      }
+    } catch (error: any) {
+      console.error('Error saving notifications:', error);
+      setMessage({ type: 'error', text: error.message || 'Error saving notification preferences' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const changePassword = async () => {
+    if (passwordData.new_password !== passwordData.confirm_password) {
+      setMessage({ type: 'error', text: 'New passwords do not match' });
+      return;
+    }
+
+    if (passwordData.new_password.length < 8) {
+      setMessage({ type: 'error', text: 'Password must be at least 8 characters long' });
+      return;
+    }
+
+    setSaving(true);
+    setMessage(null);
+    try {
+      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      const response = await fetch(`${apiBaseUrl}/api/v1/users/change-password`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          current_password: passwordData.current_password,
+          new_password: passwordData.new_password
+        })
+      });
+
+      if (response.ok) {
+        setMessage({ type: 'success', text: 'Password changed successfully!' });
+        setPasswordData({ current_password: '', new_password: '', confirm_password: '' });
+      } else {
+        const data = await response.json();
+        setMessage({ type: 'error', text: data.detail || 'Failed to change password' });
       }
     } catch (error) {
-      setMessage({ type: 'error', text: 'Error saving notification preferences' });
+      setMessage({ type: 'error', text: 'Error changing password' });
     } finally {
       setSaving(false);
     }
@@ -426,15 +525,50 @@ export const Settings: React.FC = () => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         SMTP Password
                       </label>
-                      <input
-                        type="password"
-                        value={smtp.smtp_password}
-                        onChange={(e) => setSmtp({ ...smtp, smtp_password: e.target.value })}
-                        placeholder="••••••••"
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                      />
+                      <div className="relative">
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          value={smtp.smtp_password}
+                          onChange={(e) => {
+                            setSmtp({ ...smtp, smtp_password: e.target.value });
+                            setPasswordChanged(true); // Mark password as changed
+                          }}
+                          onFocus={(e) => {
+                            // Clear masked password on focus
+                            if (smtp.smtp_password === '********') {
+                              setSmtp({ ...smtp, smtp_password: '' });
+                              setPasswordChanged(true);
+                            }
+                          }}
+                          placeholder={smtp.smtp_password === '********' ? 'Password saved - click to change' : 'Enter your SMTP password'}
+                          className="w-full px-4 py-2 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                          autoComplete="new-password"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 focus:outline-none"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-5 w-5" />
+                          ) : (
+                            <Eye className="h-5 w-5" />
+                          )}
+                        </button>
+                      </div>
                       <p className="text-xs text-gray-500 mt-1">
-                        For Gmail, use an App Password (not your regular password)
+                        {smtp.smtp_password === '********' ? (
+                          <>
+                            <span className="text-green-600 font-medium">✓ Password is saved and secure.</span> You don't need to re-enter it unless you want to change it. Click the field to update.
+                          </>
+                        ) : (
+                          <>
+                            For Gmail, use an App Password (not your regular password). This is your SMTP password, not your login password.
+                            {smtp.smtp_password && !passwordChanged && (
+                              <span className="text-green-600 font-medium"> ✓ Password saved</span>
+                            )}
+                          </>
+                        )}
                       </p>
                     </div>
 
@@ -749,6 +883,69 @@ export const Settings: React.FC = () => {
                   </CardContent>
                 </Card>
                 )}
+
+                {/* Password Change Card */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Change Password</CardTitle>
+                    <CardDescription>Update your account password</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Current Password
+                      </label>
+                      <input
+                        type="password"
+                        value={passwordData.current_password}
+                        onChange={(e) => setPasswordData({ ...passwordData, current_password: e.target.value })}
+                        placeholder="Enter current password"
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        New Password
+                      </label>
+                      <input
+                        type="password"
+                        value={passwordData.new_password}
+                        onChange={(e) => setPasswordData({ ...passwordData, new_password: e.target.value })}
+                        placeholder="Enter new password (min 8 characters)"
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Confirm New Password
+                      </label>
+                      <input
+                        type="password"
+                        value={passwordData.confirm_password}
+                        onChange={(e) => setPasswordData({ ...passwordData, confirm_password: e.target.value })}
+                        placeholder="Confirm new password"
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                      />
+                    </div>
+
+                    <Button 
+                      onClick={changePassword} 
+                      disabled={saving || !passwordData.current_password || !passwordData.new_password || !passwordData.confirm_password}
+                      className="w-full md:w-auto"
+                    >
+                      {saving ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Changing Password...
+                        </>
+                      ) : (
+                        'Change Password'
+                      )}
+                    </Button>
+                  </CardContent>
+                </Card>
               </div>
             )}
           </>

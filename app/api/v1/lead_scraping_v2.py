@@ -12,6 +12,9 @@ from app.core.database import get_db
 from app.core.permissions import get_current_user
 from app.models.user import User
 from app.models.organization import Organization
+from app.models.lead import Lead
+from sqlalchemy import func
+from datetime import datetime, timedelta
 from app.workers.scraping_tasks import (
     scrape_google_places_task, 
     enrich_existing_leads_task,
@@ -89,15 +92,23 @@ async def start_google_places_scraping(
             detail="Organization not found"
         )
     
+    # Calculate current usage by counting leads created this month
+    now = datetime.utcnow()
+    start_of_month = datetime(now.year, now.month, 1)
+    leads_this_month = db.query(func.count(Lead.id)).filter(
+        Lead.organization_id == organization.id,
+        Lead.created_at >= start_of_month
+    ).scalar() or 0
+    
     # Check quota
-    if organization.lead_generation_used >= organization.lead_generation_limit:
+    if leads_this_month >= organization.lead_generation_limit:
         raise HTTPException(
             status_code=403,
-            detail=f"Lead generation quota exceeded. Used: {organization.lead_generation_used}/{organization.lead_generation_limit}"
+            detail=f"Lead generation quota exceeded. Used: {leads_this_month}/{organization.lead_generation_limit}"
         )
     
     # Calculate available quota
-    available_quota = organization.lead_generation_limit - organization.lead_generation_used
+    available_quota = organization.lead_generation_limit - leads_this_month
     max_results = min(request.max_results, available_quota)
     
     if max_results <= 0:
@@ -258,10 +269,18 @@ async def get_scraping_quota(
             "message": "Organization not found"
         }
     
+    # Calculate current usage by counting leads created this month
+    now = datetime.utcnow()
+    start_of_month = datetime(now.year, now.month, 1)
+    leads_this_month = db.query(func.count(Lead.id)).filter(
+        Lead.organization_id == organization.id,
+        Lead.created_at >= start_of_month
+    ).scalar() or 0
+    
     return {
         "quota_limit": organization.lead_generation_limit,
-        "quota_used": organization.lead_generation_used,
-        "quota_remaining": organization.lead_generation_limit - organization.lead_generation_used,
+        "quota_used": leads_this_month,
+        "quota_remaining": organization.lead_generation_limit - leads_this_month,
         "package": organization.package.display_name if organization.package else "Free Trial"
     }
 
@@ -328,15 +347,23 @@ async def start_linkedin_scraping(
             detail="Organization not found"
         )
     
+    # Calculate current usage by counting leads created this month
+    now = datetime.utcnow()
+    start_of_month = datetime(now.year, now.month, 1)
+    leads_this_month = db.query(func.count(Lead.id)).filter(
+        Lead.organization_id == organization.id,
+        Lead.created_at >= start_of_month
+    ).scalar() or 0
+    
     # Check quota
-    if organization.lead_generation_used >= organization.lead_generation_limit:
+    if leads_this_month >= organization.lead_generation_limit:
         raise HTTPException(
             status_code=403,
-            detail=f"Lead generation quota exceeded. Used: {organization.lead_generation_used}/{organization.lead_generation_limit}"
+            detail=f"Lead generation quota exceeded. Used: {leads_this_month}/{organization.lead_generation_limit}"
         )
     
     # Calculate available quota
-    available_quota = organization.lead_generation_limit - organization.lead_generation_used
+    available_quota = organization.lead_generation_limit - leads_this_month
     max_results = min(request.max_results, available_quota)
     
     if max_results <= 0:
@@ -398,15 +425,23 @@ async def start_facebook_scraping(
             detail="Organization not found"
         )
     
+    # Calculate current usage by counting leads created this month
+    now = datetime.utcnow()
+    start_of_month = datetime(now.year, now.month, 1)
+    leads_this_month = db.query(func.count(Lead.id)).filter(
+        Lead.organization_id == organization.id,
+        Lead.created_at >= start_of_month
+    ).scalar() or 0
+    
     # Check quota
-    if organization.lead_generation_used >= organization.lead_generation_limit:
+    if leads_this_month >= organization.lead_generation_limit:
         raise HTTPException(
             status_code=403,
-            detail=f"Lead generation quota exceeded. Used: {organization.lead_generation_used}/{organization.lead_generation_limit}"
+            detail=f"Lead generation quota exceeded. Used: {leads_this_month}/{organization.lead_generation_limit}"
         )
     
     # Calculate available quota
-    available_quota = organization.lead_generation_limit - organization.lead_generation_used
+    available_quota = organization.lead_generation_limit - leads_this_month
     max_results = min(request.max_results, available_quota)
     
     if max_results <= 0:
