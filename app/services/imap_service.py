@@ -19,18 +19,51 @@ logger = logging.getLogger(__name__)
 class IMAPService:
     """Service for polling email responses via IMAP"""
     
-    def __init__(self):
-        """Initialize IMAP service"""
-        self.host = settings.IMAP_HOST
-        self.port = settings.IMAP_PORT
-        self.username = settings.IMAP_USERNAME
-        self.password = settings.IMAP_PASSWORD
-        self.use_ssl = settings.IMAP_USE_SSL
+    def __init__(self, host: str = None, port: int = None, username: str = None, 
+                 password: str = None, use_ssl: bool = None):
+        """
+        Initialize IMAP service
+        
+        Args:
+            host: IMAP host (defaults to settings)
+            port: IMAP port (defaults to settings)
+            username: IMAP username (defaults to settings)
+            password: IMAP password (defaults to settings)
+            use_ssl: Use SSL connection (defaults to settings)
+        """
+        self.host = host or settings.IMAP_HOST
+        self.port = port or settings.IMAP_PORT
+        self.username = username or settings.IMAP_USERNAME
+        self.password = password or settings.IMAP_PASSWORD
+        self.use_ssl = use_ssl if use_ssl is not None else settings.IMAP_USE_SSL
         self.connection = None
     
     def is_available(self) -> bool:
         """Check if IMAP is configured"""
         return bool(self.host and self.username and self.password)
+    
+    @classmethod
+    def from_user(cls, user):
+        """
+        Create IMAP service instance from user's credentials
+        
+        Args:
+            user: User model instance with IMAP credentials
+            
+        Returns:
+            IMAPService instance configured for the user
+        """
+        if not user.imap_host or not user.imap_username or not user.imap_password:
+            # Fall back to global settings if user doesn't have IMAP configured
+            return cls()
+        
+        return cls(
+            host=user.imap_host,
+            port=user.imap_port or 993,
+            username=user.imap_username,
+            password=user.imap_password,
+            use_ssl=user.imap_use_ssl if user.imap_use_ssl is not None else True
+        )
     
     def connect(self) -> bool:
         """

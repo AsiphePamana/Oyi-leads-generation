@@ -250,10 +250,11 @@ async def update_campaign(
 @router.delete("/{campaign_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_campaign(
     campaign_id: int,
+    force: bool = False,  # Add force parameter
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Delete a campaign"""
+    """Delete a campaign (use force=true to delete running campaigns)"""
     
     campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
     if not campaign:
@@ -261,19 +262,46 @@ async def delete_campaign(
     
     # TODO: Add organization membership check
     
-    # Check if campaign can be deleted (not running)
+    # If campaign is running and force is not set, automatically cancel it
     if campaign.status == CampaignStatus.RUNNING:
-        raise HTTPException(
-            status_code=400,
-            detail="Cannot delete a running campaign. Pause or cancel it first."
-        )
+        if not force:
+            # Automatically cancel the campaign before deletion
+            campaign.status = CampaignStatus.CANCELLED
+            db.commit()
     
-    # Delete associated email sends
+    # Delete associated records in order (to avoid foreign key constraints)
     from app.models.email_send import EmailSend
-    db.query(EmailSend).filter(EmailSend.campaign_id == campaign_id).delete()
+    from app.models.followup import FollowUp
+    from app.models.email_event import EmailEvent
+    from app.models.email_response import EmailResponse
     
-    db.delete(campaign)
-    db.commit()
+    try:
+        # Delete follow-ups first
+        db.query(FollowUp).filter(FollowUp.campaign_id == campaign_id).delete()
+        
+        # Delete email responses
+        db.query(EmailResponse).filter(EmailResponse.campaign_id == campaign_id).delete()
+        
+        # Get all email_send IDs for this campaign
+        email_send_ids = [es.id for es in db.query(EmailSend.id).filter(EmailSend.campaign_id == campaign_id).all()]
+        
+        # Delete email events for these email sends
+        if email_send_ids:
+            db.query(EmailEvent).filter(EmailEvent.email_send_id.in_(email_send_ids)).delete(synchronize_session=False)
+        
+        # Delete email sends
+        db.query(EmailSend).filter(EmailSend.campaign_id == campaign_id).delete()
+        
+        # Finally delete the campaign
+        db.delete(campaign)
+        db.commit()
+        
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail=f"Cannot delete campaign: {str(e)}"
+        )
 
 
 @router.post("/{campaign_id}/actions", response_model=dict)

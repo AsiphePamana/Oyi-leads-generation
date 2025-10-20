@@ -37,6 +37,13 @@ class User(Base):
     email_from_address = Column(String(255), nullable=True)
     email_signature = Column(Text, nullable=True)
     
+    # IMAP Configuration (for receiving email replies)
+    imap_host = Column(String(255), nullable=True)
+    imap_port = Column(Integer, nullable=True)
+    imap_username = Column(String(255), nullable=True)
+    imap_password = Column(String(255), nullable=True)
+    imap_use_ssl = Column(Boolean, default=True, nullable=True)
+    
     # Profile Settings
     phone = Column(String(50), nullable=True)
     timezone = Column(String(50), default="UTC", nullable=True)

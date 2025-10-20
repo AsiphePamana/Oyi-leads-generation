@@ -6,18 +6,30 @@ export interface Campaign {
   subject: string;
   body?: string;
   template_id?: number;
-  status: 'draft' | 'scheduled' | 'sending' | 'completed' | 'paused';
+  status: 'draft' | 'scheduled' | 'sending' | 'running' | 'completed' | 'paused' | 'cancelled';
   total_recipients: number;
-  sent_count: number;
-  opened_count: number;
-  clicked_count: number;
-  bounced_count: number;
+  emails_sent: number;
+  emails_delivered: number;
+  emails_opened: number;
+  emails_clicked: number;
+  emails_bounced: number;
+  emails_unsubscribed: number;
+  delivery_rate?: number;
+  open_rate?: number;
+  click_rate?: number;
+  bounce_rate?: number;
+  unsubscribe_rate?: number;
   scheduled_at?: string;
   started_at?: string;
   completed_at?: string;
   created_at: string;
   updated_at: string;
   user_id: number;
+  // Legacy field names for backward compatibility
+  sent_count?: number;
+  opened_count?: number;
+  clicked_count?: number;
+  bounced_count?: number;
 }
 
 export interface CampaignCreate {

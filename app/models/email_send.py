@@ -74,6 +74,7 @@ class EmailSend(Base):
     campaign = relationship("Campaign", back_populates="email_sends")
     lead = relationship("Lead", back_populates="email_sends")
     email_events = relationship("EmailEvent", back_populates="email_send", cascade="all, delete-orphan")
+    responses = relationship("EmailResponse", back_populates="email_send", cascade="all, delete-orphan")
     
     def __repr__(self):
         return f"<EmailSend(id={self.id}, tracking_id='{self.tracking_id}', status='{self.status}')>"

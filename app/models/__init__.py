@@ -11,6 +11,7 @@ from .email_template import EmailTemplate, TemplateType
 from .campaign import Campaign, CampaignStatus, CampaignType
 from .email_send import EmailSend, EmailStatus
 from .email_event import EmailEvent, EventType
+from .email_response import EmailResponse, ResponseSentiment, ResponseIntent
 from .followup import FollowUp, FollowUpStatus, FollowUpType
 from .meeting import Meeting, MeetingStatus, MeetingType
 from .ai_request import AIRequest, AIRequestType, AIRequestStatus, AIGeneratedContent, LeadScore
@@ -33,6 +34,7 @@ __all__ = [
     "Campaign", "CampaignStatus", "CampaignType",
     "EmailSend", "EmailStatus",
     "EmailEvent", "EventType",
+    "EmailResponse", "ResponseSentiment", "ResponseIntent",
     "FollowUp", "FollowUpStatus", "FollowUpType",
     "Meeting", "MeetingStatus", "MeetingType",
     "AIRequest", "AIRequestType", "AIRequestStatus", "AIGeneratedContent", "LeadScore",

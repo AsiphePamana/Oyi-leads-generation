@@ -1,14 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { authAPI, User } from '../lib/api';
-
-interface AuthContextType {
-  user: User | null;
-  loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, firstName?: string, lastName?: string, companyName?: string) => Promise<void>;
-  logout: () => void;
-  refreshUser: () => Promise<void>;
-}
+import { authAPI } from '../lib/api';
+import { User, AuthContextType } from '../types/user';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -30,17 +22,22 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const login = async (email: string, password: string) => {
     try {
+      console.log('[AuthContext] Starting login...');
       const response = await authAPI.login(email, password);
       const { access_token } = response.data;
+      console.log('[AuthContext] Login successful, token received');
       
       // Store token
       localStorage.setItem('token', access_token);
       localStorage.setItem('access_token', access_token);
+      console.log('[AuthContext] Token stored in localStorage');
       
       // Get user data
+      console.log('[AuthContext] Calling refreshUser...');
       await refreshUser();
+      console.log('[AuthContext] refreshUser completed');
     } catch (error) {
-      console.error('Login failed:', error);
+      console.error('[AuthContext] Login failed:', error);
       throw error;
     }
   };
@@ -78,13 +75,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const refreshUser = async () => {
     try {
+      console.log('[AuthContext] refreshUser: Fetching user data from /me...');
       const response = await authAPI.getCurrentUser();
-      setUser(response.data);
+      console.log('[AuthContext] refreshUser: Response received:', response.data);
+      // Cast to our User type which includes package fields
+      setUser(response.data as any);
+      console.log('[AuthContext] refreshUser: User state updated');
     } catch (error) {
-      console.error('Failed to get user:', error);
+      console.error('[AuthContext] Failed to get user:', error);
+      console.error('[AuthContext] Error details:', error);
       localStorage.removeItem('access_token');
       localStorage.removeItem('token');
       setUser(null);
+      console.log('[AuthContext] Tokens removed, user set to null');
     }
   };
 

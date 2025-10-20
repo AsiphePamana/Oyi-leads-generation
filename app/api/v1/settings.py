@@ -20,7 +20,7 @@ router = APIRouter()
 
 
 class SMTPConfig(BaseModel):
-    """SMTP configuration"""
+    """SMTP and IMAP configuration"""
     smtp_host: str
     smtp_port: int
     smtp_username: str
@@ -30,6 +30,12 @@ class SMTPConfig(BaseModel):
     email_from_name: str
     email_from_address: EmailStr
     email_signature: Optional[str] = None
+    # IMAP Configuration
+    imap_host: Optional[str] = None
+    imap_port: Optional[int] = 993
+    imap_username: Optional[str] = None
+    imap_password: Optional[str] = None  # Optional - don't update if not provided
+    imap_use_ssl: Optional[bool] = True
 
 
 class ProfileSettings(BaseModel):
@@ -67,7 +73,7 @@ async def get_smtp_config(
 ):
     """Get user's SMTP configuration"""
     
-    # Return stored config (password masked)
+    # Return stored config (passwords masked)
     return {
         "smtp_host": current_user.smtp_host or "",
         "smtp_port": current_user.smtp_port or 587,
@@ -78,7 +84,14 @@ async def get_smtp_config(
         "email_from_name": current_user.email_from_name or current_user.first_name or "",
         "email_from_address": current_user.email_from_address or current_user.email or "",
         "email_signature": current_user.email_signature or "",
-        "is_configured": bool(current_user.smtp_host and current_user.smtp_username)
+        # IMAP Configuration
+        "imap_host": current_user.imap_host or "",
+        "imap_port": current_user.imap_port or 993,
+        "imap_username": current_user.imap_username or "",
+        "imap_password": "********" if current_user.imap_password else "",
+        "imap_use_ssl": current_user.imap_use_ssl if current_user.imap_use_ssl is not None else True,
+        "is_configured": bool(current_user.smtp_host and current_user.smtp_username),
+        "imap_configured": bool(current_user.imap_host and current_user.imap_username and current_user.imap_password)
     }
 
 
@@ -106,13 +119,26 @@ async def update_smtp_config(
     current_user.email_from_address = config.email_from_address.strip() if config.email_from_address else None
     current_user.email_signature = config.email_signature
     
+    # Update user's IMAP settings
+    if config.imap_host:
+        current_user.imap_host = config.imap_host.strip()
+        current_user.imap_port = config.imap_port or 993
+        current_user.imap_username = config.imap_username.strip() if config.imap_username else None
+        
+        # Only update IMAP password if provided and not masked
+        if config.imap_password and config.imap_password != "********":
+            current_user.imap_password = config.imap_password.strip()
+        
+        current_user.imap_use_ssl = config.imap_use_ssl if config.imap_use_ssl is not None else True
+    
     db.commit()
     db.refresh(current_user)
     
     return {
         "success": True,
-        "message": "SMTP configuration updated successfully",
-        "smtp_configured": bool(current_user.smtp_host and current_user.smtp_username and current_user.smtp_password)
+        "message": "SMTP and IMAP configuration updated successfully",
+        "smtp_configured": bool(current_user.smtp_host and current_user.smtp_username and current_user.smtp_password),
+        "imap_configured": bool(current_user.imap_host and current_user.imap_username and current_user.imap_password)
     }
 
 

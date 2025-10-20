@@ -152,6 +152,22 @@ export const Packages: React.FC = () => {
           <p className="text-lg text-gray-600">
             Select the perfect package for your lead generation needs
           </p>
+          
+          {/* Important Notice for New Users */}
+          <div className="mt-6 max-w-3xl mx-auto">
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <div className="flex items-start gap-3">
+                <Zap className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                <div className="text-left">
+                  <p className="font-medium text-blue-900">🎯 Get Started with AI-Powered Lead Generation</p>
+                  <p className="mt-1 text-sm text-blue-800">
+                    Select a package below to unlock AI features. After requesting, our team will review and approve your access. 
+                    You'll receive an email notification once approved!
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Billing Cycle Toggle */}

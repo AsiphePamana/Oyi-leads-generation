@@ -89,7 +89,77 @@ def login_user(user_credentials: UserLogin, db: Session = Depends(get_db)):
         "token_type": "bearer"
     }
 
-@router.get("/me", response_model=UserResponse)
-def get_current_user_info(current_user: User = Depends(get_current_user)):
-    """Get current user information."""
-    return current_user
+@router.get("/me")
+def get_current_user_info(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Get current user information with package status."""
+    
+    # Get user's organization and package info
+    user_org = db.query(UserOrganization).filter(
+        UserOrganization.user_id == current_user.id
+    ).first()
+    
+    package_info = None
+    has_approved_package = False
+    pending_package_request = None
+    
+    if user_org:
+        organization = db.query(Organization).filter(
+            Organization.id == user_org.organization_id
+        ).first()
+        
+        if organization and organization.package_id:
+            from app.models.package import Package
+            package = db.query(Package).filter(Package.id == organization.package_id).first()
+            if package:
+                has_approved_package = True
+                package_info = {
+                    "id": package.id,
+                    "name": package.name,
+                    "display_name": package.display_name,
+                    "is_trial": package.is_trial,
+                    "features": {
+                        "google_maps_scraping": package.allow_google_maps,
+                        "linkedin_scraping": package.allow_linkedin,
+                        "facebook_scraping": package.allow_facebook,
+                        "ai_email_generation": package.ai_email_generation,
+                        "ai_response_analysis": package.ai_response_analysis,
+                        "ai_lead_scoring": package.ai_lead_scoring
+                    },
+                    "quotas": {
+                        "lead_generation_limit": package.lead_generation_limit,
+                        "email_sending_limit": package.email_sending_limit,
+                        "team_members_limit": package.team_members_limit,
+                        "campaigns_limit": package.campaigns_limit
+                    }
+                }
+    
+    # Check for pending package requests (check for ALL users, not just those with orgs)
+    from app.models.package_request import PackageRequest, RequestStatus
+    pending_request = db.query(PackageRequest).filter(
+        PackageRequest.user_id == current_user.id,
+        PackageRequest.status == RequestStatus.PENDING
+    ).first()
+    
+    if pending_request:
+        from app.models.package import Package
+        requested_package = db.query(Package).filter(Package.id == pending_request.package_id).first()
+        pending_package_request = {
+            "id": pending_request.id,
+            "package_name": requested_package.display_name if requested_package else "Unknown",
+            "requested_at": pending_request.requested_at.isoformat()
+        }
+    
+    return {
+        "id": current_user.id,
+        "email": current_user.email,
+        "first_name": current_user.first_name,
+        "last_name": current_user.last_name,
+        "company_name": current_user.company_name,
+        "role": current_user.role,
+        "is_active": current_user.is_active,
+        "is_superuser": current_user.role == "super_admin",  # Check if role is super_admin
+        "has_approved_package": has_approved_package,
+        "package": package_info,
+        "pending_package_request": pending_package_request,
+        "requires_package_selection": not has_approved_package and not pending_package_request
+    }

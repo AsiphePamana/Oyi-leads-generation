@@ -372,6 +372,13 @@ def cleanup_old_email_logs() -> Dict[str, Any]:
 def setup_email_automation_tasks(sender, **kwargs):
     """Setup periodic tasks for email automation"""
     
+    # Poll for email responses every 15 minutes
+    sender.add_periodic_task(
+        900.0,  # 15 minutes in seconds
+        poll_email_responses.s(),
+        name='poll_email_responses_15min'
+    )
+    
     # Schedule follow-ups daily at 9 AM
     sender.add_periodic_task(
         crontab(hour=9, minute=0),
@@ -467,148 +474,161 @@ def send_scheduled_emails() -> Dict[str, Any]:
 
 
 @celery_app.task(bind=True, max_retries=3)
-def poll_email_responses() -> Dict[str, Any]:
+def poll_email_responses(self) -> Dict[str, Any]:
     """
     Poll IMAP for email responses and analyze them with AI
     Runs every 15 minutes
+    Polls each active user's inbox separately
     """
-    from app.services.imap_service import imap_service
+    from app.services.imap_service import IMAPService
     from app.models.email_response import EmailResponse, ResponseSentiment, ResponseIntent
+    from app.models.user import User
     
     db = next(get_db())
     
     try:
-        logger.info("Starting email response polling...")
+        logger.info("Starting email response polling for all users...")
         
-        # Check if IMAP is configured
-        if not imap_service.is_available():
-            logger.warning("IMAP not configured, skipping response polling")
-            return {"success": False, "error": "IMAP not configured"}
+        # Get all active users with IMAP configured
+        users = db.query(User).filter(
+            User.is_active == True,
+            User.imap_host.isnot(None),
+            User.imap_username.isnot(None),
+            User.imap_password.isnot(None)
+        ).all()
         
-        # Fetch unread emails from last 7 days
+        if not users:
+            logger.warning("No users with IMAP configured")
+            return {"success": False, "error": "No users with IMAP configured"}
+        
+        logger.info(f"Polling inboxes for {len(users)} users")
+        
+        total_processed = 0
+        total_matched = 0
         since_date = datetime.utcnow() - timedelta(days=7)
-        unread_emails = imap_service.fetch_unread_emails(
-            since_date=since_date,
-            limit=50
-        )
         
-        if not unread_emails:
-            logger.info("No unread emails found")
-            return {"success": True, "processed": 0}
-        
-        logger.info(f"Found {len(unread_emails)} unread emails")
-        
-        processed_count = 0
-        matched_count = 0
-        
-        for email_data in unread_emails:
+        # Poll each user's inbox
+        for user in users:
             try:
-                # Check if this is a reply to one of our sent emails
-                if not email_data.get('is_reply'):
+                logger.info(f"Polling inbox for user: {user.email}")
+                
+                # Create IMAP service for this user
+                user_imap = IMAPService.from_user(user)
+                
+                if not user_imap.is_available():
+                    logger.warning(f"IMAP not properly configured for user {user.email}")
                     continue
                 
-                # Try to find the original email in our database
-                # EmailSend already imported at top
-                
-                # Search by recipient email
-                from_email = email_data.get('from_email', '').lower()
-                
-                # Find sent emails to this address
-                sent_emails = db.query(EmailSend).filter(
-                    EmailSend.recipient_email == from_email,
-                    EmailSend.status == EmailStatus.SENT,
-                    EmailSend.sent_at >= since_date
-                ).order_by(EmailSend.sent_at.desc()).limit(10).all()
-                
-                if not sent_emails:
-                    logger.info(f"No matching sent email found for {from_email}")
-                    continue
-                
-                # Get the most recent sent email (likely the one being replied to)
-                original_email = sent_emails[0]
-                
-                # Check if we already processed this response
-                existing_response = db.query(EmailResponse).filter(
-                    EmailResponse.message_id == email_data.get('message_id')
-                ).first()
-                
-                if existing_response:
-                    logger.info(f"Response already processed: {email_data.get('message_id')}")
-                    continue
-                
-                # Analyze the response with AI
-                analysis = ai_service.analyze_email_response(
-                    email_content=original_email.body or "",
-                    response_content=email_data.get('body', ''),
-                    user_id=original_email.user_id
+                # Fetch unread emails
+                unread_emails = user_imap.fetch_unread_emails(
+                    since_date=since_date,
+                    limit=50
                 )
                 
-                if not analysis.get('success'):
-                    logger.error(f"Failed to analyze response: {analysis.get('error')}")
+                if not unread_emails:
+                    logger.info(f"No unread emails for {user.email}")
                     continue
                 
-                # Create email response record
-                email_response = EmailResponse(
-                    email_log_id=original_email.id,
-                    lead_id=original_email.lead_id,
-                    campaign_id=original_email.campaign_id,
-                    message_id=email_data.get('message_id'),
-                    from_email=from_email,
-                    subject=email_data.get('subject', ''),
-                    body=email_data.get('body', ''),
-                    received_at=email_data.get('date') or datetime.utcnow(),
-                    sentiment=ResponseSentiment(analysis.get('sentiment', 'neutral')),
-                    intent=ResponseIntent(analysis.get('intent', 'unknown')),
-                    confidence_score=analysis.get('confidence_score', 0),
-                    key_points=analysis.get('key_points', []),
-                    suggested_action=analysis.get('next_action', '')
-                )
+                logger.info(f"Found {len(unread_emails)} unread emails for {user.email}")
                 
-                db.add(email_response)
-                db.commit()
-                
-                # Update lead status based on intent
-                if original_email.lead_id:
-                    lead = db.query(Lead).filter(Lead.id == original_email.lead_id).first()
-                    if lead:
-                        intent = analysis.get('intent', '')
+                # Process each email for this user
+                for email_data in unread_emails:
+                    try:
+                        # Check if this is a reply to one of our sent emails
+                        if not email_data.get('is_reply'):
+                            continue
                         
-                        if intent == 'interested':
-                            lead.status = LeadStatus.INTERESTED
-                        elif intent == 'meeting_request':
-                            lead.status = LeadStatus.MEETING_SCHEDULED
-                        elif intent == 'not_interested':
-                            lead.status = LeadStatus.NOT_INTERESTED
+                        # Search by recipient email
+                        from_email = email_data.get('from_email', '').lower()
                         
+                        # Find sent emails from this user to this address
+                        sent_emails = db.query(EmailSend).join(Campaign).filter(
+                            EmailSend.recipient_email == from_email,
+                            EmailSend.status == EmailStatus.SENT,
+                            EmailSend.sent_at >= since_date,
+                            Campaign.created_by_id == user.id
+                        ).order_by(EmailSend.sent_at.desc()).limit(10).all()
+                        
+                        if not sent_emails:
+                            logger.info(f"No matching sent email found for {from_email}")
+                            continue
+                        
+                        # Get the most recent sent email
+                        original_email = sent_emails[0]
+                        
+                        # Check if we already processed this response
+                        existing_response = db.query(EmailResponse).filter(
+                            EmailResponse.message_id == email_data.get('message_id')
+                        ).first()
+                        
+                        if existing_response:
+                            logger.info(f"Response already processed: {email_data.get('message_id')}")
+                            continue
+                        
+                        # Create email response record
+                        email_response = EmailResponse(
+                            email_send_id=original_email.id,
+                            lead_id=original_email.lead_id,
+                            campaign_id=original_email.campaign_id,
+                            message_id=email_data.get('message_id'),
+                            from_email=from_email,
+                            subject=email_data.get('subject', ''),
+                            body=email_data.get('body', ''),
+                            received_at=email_data.get('date') or datetime.utcnow()
+                        )
+                        
+                        db.add(email_response)
                         db.commit()
-                
-                # Mark email as read
-                imap_service.mark_as_read(email_data.get('email_id'))
-                
-                matched_count += 1
-                processed_count += 1
-                
-                logger.info(f"Processed response from {from_email}: {analysis.get('sentiment')} / {analysis.get('intent')}")
-                
-                # Auto-reply if interested
-                if analysis.get('intent') == 'interested' or analysis.get('intent') == 'meeting_request':
-                    # Schedule auto-reply task
-                    send_auto_reply_task.delay(
-                        email_response_id=email_response.id,
-                        lead_id=original_email.lead_id
-                    )
-                
+                        db.refresh(email_response)
+                        
+                        # Mark email as read
+                        user_imap.mark_as_read(email_data.get('email_id'))
+                        
+                        total_matched += 1
+                        total_processed += 1
+                        
+                        logger.info(f"Processed response from {from_email} for user {user.email}")
+                        
+                        # Cancel any pending follow-ups for this lead
+                        from app.models.followup import FollowUp, FollowUpStatus
+                        pending_followups = db.query(FollowUp).filter(
+                            FollowUp.lead_id == original_email.lead_id,
+                            FollowUp.status == FollowUpStatus.SCHEDULED
+                        ).all()
+                        
+                        for followup in pending_followups:
+                            followup.status = FollowUpStatus.CANCELLED
+                            followup.notes = f"Cancelled - Lead responded on {datetime.utcnow().isoformat()}"
+                        
+                        if pending_followups:
+                            db.commit()
+                            logger.info(f"Cancelled {len(pending_followups)} pending follow-ups for lead {original_email.lead_id}")
+                        
+                        # Trigger AI auto-reply for all responses
+                        try:
+                            send_auto_reply_task.delay(
+                                email_response_id=email_response.id,
+                                lead_id=original_email.lead_id
+                            )
+                            logger.info(f"Queued auto-reply task for response {email_response.id}")
+                        except Exception as e:
+                            logger.error(f"Failed to queue auto-reply: {e}")
+                        
+                    except Exception as e:
+                        logger.error(f"Error processing email: {e}")
+                        continue
+                        
             except Exception as e:
-                logger.error(f"Error processing email response: {e}")
+                logger.error(f"Error polling inbox for user {user.email}: {e}")
                 continue
         
-        logger.info(f"Email response polling complete: {processed_count} processed, {matched_count} matched")
+        logger.info(f"Email response polling complete for {len(users)} users: {total_processed} processed, {total_matched} matched")
         
         return {
             "success": True,
-            "total_unread": len(unread_emails),
-            "processed": processed_count,
-            "matched": matched_count
+            "users_polled": len(users),
+            "processed": total_processed,
+            "matched": total_matched
         }
         
     except Exception as e:

@@ -87,17 +87,17 @@ async def create_package_request(
         and_(
             PackageRequest.user_id == current_user.id,
             PackageRequest.package_id == request_data.package_id,
-            PackageRequest.status.in_([RequestStatus.PENDING, RequestStatus.APPROVED])
+            PackageRequest.status.in_(['pending', 'approved'])
         )
     ).first()
     
     if existing_request:
-        if existing_request.status == RequestStatus.PENDING:
+        if existing_request.status == 'pending':
             raise HTTPException(
                 status_code=400,
                 detail="You already have a pending request for this package"
             )
-        elif existing_request.status == RequestStatus.APPROVED:
+        elif existing_request.status == 'approved':
             raise HTTPException(
                 status_code=400,
                 detail="You already have access to this package"
@@ -177,9 +177,9 @@ async def list_all_package_requests(
         "count": len(requests),
         "stats": {
             "total": len(requests),
-            "pending": db.query(PackageRequest).filter(PackageRequest.status == RequestStatus.PENDING).count(),
-            "approved": db.query(PackageRequest).filter(PackageRequest.status == RequestStatus.APPROVED).count(),
-            "rejected": db.query(PackageRequest).filter(PackageRequest.status == RequestStatus.REJECTED).count()
+            "pending": db.query(PackageRequest).filter(PackageRequest.status == 'pending').count(),
+            "approved": db.query(PackageRequest).filter(PackageRequest.status == 'approved').count(),
+            "rejected": db.query(PackageRequest).filter(PackageRequest.status == 'rejected').count()
         }
     }
 
@@ -199,7 +199,7 @@ async def approve_package_request(
     if not package_request:
         raise HTTPException(status_code=404, detail="Package request not found")
     
-    if package_request.status != RequestStatus.PENDING:
+    if package_request.status != 'pending':
         raise HTTPException(
             status_code=400,
             detail=f"Cannot approve request with status: {package_request.status}"
@@ -233,7 +233,7 @@ async def approve_package_request(
         )
     
     # Update request status
-    package_request.status = RequestStatus.APPROVED
+    package_request.status = 'approved'
     package_request.reviewed_at = datetime.now(timezone.utc)
     package_request.reviewed_by = current_user.id
     
@@ -297,18 +297,17 @@ async def reject_package_request(
     if not package_request:
         raise HTTPException(status_code=404, detail="Package request not found")
     
-    if package_request.status != RequestStatus.PENDING:
+    if package_request.status != 'pending':
         raise HTTPException(
             status_code=400,
             detail=f"Cannot reject request with status: {package_request.status}"
         )
     
-    # Get the package and user for email
-    package = db.query(Package).filter(Package.id == package_request.package_id).first()
+    # Get user
     user = db.query(User).filter(User.id == package_request.user_id).first()
     
     # Update request status
-    package_request.status = RequestStatus.REJECTED
+    package_request.status = 'rejected'
     package_request.reviewed_at = datetime.now(timezone.utc)
     package_request.reviewed_by = current_user.id
     

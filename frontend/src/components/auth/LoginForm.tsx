@@ -19,7 +19,9 @@ export const LoginForm: React.FC = () => {
 
     try {
       await login(email, password);
-      navigate('/dashboard');
+      // Don't navigate immediately - let ProtectedRoute handle the redirect
+      // based on user's package status
+      navigate('/packages');
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Login failed. Please try again.');
     } finally {

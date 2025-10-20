@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { LoginForm } from './components/auth/LoginForm';
 import { RegisterForm } from './components/auth/RegisterForm';
 import { ForgotPasswordForm } from './components/auth/ForgotPasswordForm';
@@ -24,16 +25,11 @@ import { TeamManagement } from './pages/TeamManagement';
 import { TeamInvite } from './pages/TeamInvite';
 import { TeamStats } from './pages/TeamStats';
 import { Packages } from './pages/Packages';
+import { PackagePending } from './pages/PackagePending';
 import { PackageRequests } from './pages/PackageRequests';
 import { Settings } from './pages/Settings';
 import { Organizations } from './pages/Organizations';
 import { PricingView } from './pages/PricingView';
-
-// Private Route component
-const PrivateRoute: React.FC<{ children: React.ReactElement }> = ({ children }) => {
-  const token = localStorage.getItem('token') || localStorage.getItem('access_token');
-  return token ? children : <Navigate to="/login" replace />;
-};
 
 function App() {
   return (
@@ -45,210 +41,231 @@ function App() {
           <Route path="/forgot-password" element={<ForgotPasswordForm />} />
           <Route path="/reset-password" element={<ResetPasswordForm />} />
           
+          {/* Package Selection & Pending Routes - No package required */}
           <Route
-            path="/dashboard"
+            path="/packages"
             element={
-              <PrivateRoute>
-                <Dashboard />
-              </PrivateRoute>
+              <ProtectedRoute requiresPackage={false}>
+                <Packages />
+              </ProtectedRoute>
             }
           />
           
           <Route
+            path="/package-pending"
+            element={
+              <ProtectedRoute requiresPackage={false}>
+                <PackagePending />
+              </ProtectedRoute>
+            }
+          />
+          
+          {/* Main Dashboard - Requires approved package */}
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute requiresPackage={true}>
+                <Dashboard />
+              </ProtectedRoute>
+            }
+          />
+          
+          {/* Super Admin Routes - No package check for admins */}
+          <Route
             path="/super-admin/dashboard"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={false}>
                 <SuperAdminDashboard />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/super-admin/packages"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={false}>
                 <PackageManagement />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/super-admin/api-usage"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={false}>
                 <APIUsageMonitoring />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/super-admin/trials"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={false}>
                 <TrialManagement />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/super-admin/invites"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={false}>
                 <SuperAdminInvites />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/super-admin/stats"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={false}>
                 <SystemStats />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/super-admin/users"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={false}>
                 <AllUsers />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/super-admin/package-requests"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={false}>
                 <PackageRequests />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/packages"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={false}>
                 <Packages />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/leads"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={true}>
                 <Leads />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/leads/new"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={true}>
                 <ManualLeadEntry />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/leads/generate"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={true}>
                 <LeadGeneration />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/templates"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={true}>
                 <Templates />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/campaigns"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={true}>
                 <Campaigns />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/followups"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={true}>
                 <FollowUps />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/meetings"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={true}>
                 <Meetings />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/team"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={true}>
                 <TeamManagement />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/team/invite"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={true}>
                 <TeamInvite />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/team/stats"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={true}>
                 <TeamStats />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/settings"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={false}>
                 <Settings />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/organizations"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={true}>
                 <Organizations />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           
           <Route
             path="/pricing"
             element={
-              <PrivateRoute>
+              <ProtectedRoute requiresPackage={false}>
                 <PricingView />
-              </PrivateRoute>
+              </ProtectedRoute>
             }
           />
           

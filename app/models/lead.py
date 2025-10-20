@@ -86,6 +86,7 @@ class Lead(Base):
     
     # Email Campaign Relationships
     email_sends = relationship("EmailSend", back_populates="lead", cascade="all, delete-orphan")
+    email_responses = relationship("EmailResponse", back_populates="lead", cascade="all, delete-orphan")
     
     # Follow-up Relationships
     followups = relationship("FollowUp", back_populates="lead", cascade="all, delete-orphan")

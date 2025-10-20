@@ -26,7 +26,7 @@ class PackageRequest(Base):
     package_id = Column(Integer, ForeignKey("packages.id"), nullable=False)
     
     # Request status
-    status = Column(SQLEnum(RequestStatus), default=RequestStatus.PENDING, nullable=False)
+    status = Column(SQLEnum(RequestStatus, values_callable=lambda x: [e.value for e in x]), default=RequestStatus.PENDING, nullable=False)
     
     # Timestamps
     requested_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

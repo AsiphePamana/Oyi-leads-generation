@@ -147,7 +147,8 @@ class EmailService:
         subject: str,
         html_content: Optional[str] = None,
         text_content: Optional[str] = None,
-        tracking_id: Optional[str] = None
+        tracking_id: Optional[str] = None,
+        reply_to: Optional[str] = None
     ) -> Dict[str, Any]:
         """Send email asynchronously using aiosmtplib"""
         try:
@@ -156,7 +157,7 @@ class EmailService:
             message["Subject"] = subject
             message["From"] = f"{self.from_name} <{self.from_address}>"
             message["To"] = f"{to_name} <{to_email}>" if to_name else to_email
-            message["Reply-To"] = self.reply_to
+            message["Reply-To"] = reply_to or self.reply_to
             
             # Add tracking ID to headers for debugging
             if tracking_id:
@@ -205,7 +206,8 @@ class EmailService:
         subject: str,
         html_content: Optional[str] = None,
         text_content: Optional[str] = None,
-        tracking_id: Optional[str] = None
+        tracking_id: Optional[str] = None,
+        reply_to: Optional[str] = None
     ) -> Dict[str, Any]:
         """Send email synchronously using smtplib"""
         try:
@@ -214,7 +216,7 @@ class EmailService:
             message["Subject"] = subject
             message["From"] = f"{self.from_name} <{self.from_address}>"
             message["To"] = f"{to_name} <{to_email}>" if to_name else to_email
-            message["Reply-To"] = self.reply_to
+            message["Reply-To"] = reply_to or self.reply_to
             
             # Add tracking ID to headers
             if tracking_id:

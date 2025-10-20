@@ -162,10 +162,12 @@ export const Campaigns: React.FC = () => {
       draft: 'bg-gray-100 text-gray-800',
       scheduled: 'bg-blue-100 text-blue-800',
       sending: 'bg-yellow-100 text-yellow-800',
+      running: 'bg-yellow-100 text-yellow-800',
       completed: 'bg-green-100 text-green-800',
-      paused: 'bg-red-100 text-red-800'
+      paused: 'bg-red-100 text-red-800',
+      cancelled: 'bg-red-100 text-red-800'
     };
-    return colors[status];
+    return colors[status] || 'bg-gray-100 text-gray-800';
   };
 
   const getStatusIcon = (status: Campaign['status']) => {
@@ -173,31 +175,36 @@ export const Campaigns: React.FC = () => {
       draft: Edit,
       scheduled: Clock,
       sending: Send,
+      running: Send,
       completed: CheckCircle,
-  BarChart3,
-      paused: Pause
+      paused: Pause,
+      cancelled: XCircle
     };
     const Icon = icons[status];
-    return <Icon className="h-4 w-4" />;
+    return Icon ? <Icon className="h-4 w-4" /> : null;
   };
 
   const calculateOpenRate = (campaign: Campaign) => {
-    if (campaign.sent_count === 0) return 0;
-    return Math.round((campaign.opened_count / campaign.sent_count) * 100);
+    const sent = campaign.emails_sent || 0;
+    const opened = campaign.emails_opened || 0;
+    if (sent === 0) return 0;
+    return Math.round((opened / sent) * 100);
   };
 
   const calculateClickRate = (campaign: Campaign) => {
-    if (campaign.opened_count === 0) return 0;
-    return Math.round((campaign.clicked_count / campaign.opened_count) * 100);
+    const opened = campaign.emails_opened || 0;
+    const clicked = campaign.emails_clicked || 0;
+    if (opened === 0) return 0;
+    return Math.round((clicked / opened) * 100);
   };
 
   const totalStats = {
     total: campaigns.length,
-    active: campaigns.filter(c => c.status === 'sending').length,
+    active: campaigns.filter(c => c.status === 'sending' || c.status === 'running').length,
     completed: campaigns.filter(c => c.status === 'completed').length,
-    totalSent: campaigns.reduce((sum, c) => sum + c.sent_count, 0),
-    totalOpened: campaigns.reduce((sum, c) => sum + c.opened_count, 0),
-    totalClicked: campaigns.reduce((sum, c) => sum + c.clicked_count, 0)
+    totalSent: campaigns.reduce((sum, c) => sum + (c.emails_sent || 0), 0),
+    totalOpened: campaigns.reduce((sum, c) => sum + (c.emails_opened || 0), 0),
+    totalClicked: campaigns.reduce((sum, c) => sum + (c.emails_clicked || 0), 0)
   };
 
   const avgOpenRate = totalStats.totalSent > 0 
@@ -432,18 +439,18 @@ export const Campaigns: React.FC = () => {
                         </div>
                         <div>
                           <p className="text-xs text-gray-500">Sent</p>
-                          <p className="text-lg font-semibold text-gray-900">{campaign.sent_count}</p>
+                          <p className="text-lg font-semibold text-gray-900">{campaign.emails_sent || 0}</p>
                         </div>
                         <div>
                           <p className="text-xs text-gray-500">Opened</p>
                           <p className="text-lg font-semibold text-green-600">
-                            {campaign.opened_count} ({calculateOpenRate(campaign)}%)
+                            {campaign.emails_opened || 0} ({calculateOpenRate(campaign)}%)
                           </p>
                         </div>
                         <div>
                           <p className="text-xs text-gray-500">Clicked</p>
                           <p className="text-lg font-semibold text-blue-600">
-                            {campaign.clicked_count} ({calculateClickRate(campaign)}%)
+                            {campaign.emails_clicked || 0} ({calculateClickRate(campaign)}%)
                           </p>
                         </div>
                         <div>

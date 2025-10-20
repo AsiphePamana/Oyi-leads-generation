@@ -45,28 +45,69 @@ export function FollowUps() {
       setLoading(true);
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
       
+      if (!token) {
+        console.warn('No authentication token found');
+        setStats({
+          total_emails: 0,
+          needing_first_followup: 0,
+          needing_second_followup: 0,
+          followup_1_sent: 0,
+          followup_2_sent: 0,
+          response_rate_after_followup: 0
+        });
+        return;
+      }
+      
       // Fetch stats
       const statsResponse = await fetch('http://localhost:8000/api/v1/followups/stats', {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
       });
       
       if (statsResponse.ok) {
         const statsData = await statsResponse.json();
         setStats(statsData);
+      } else {
+        console.error('Stats fetch failed:', statsResponse.status, await statsResponse.text());
+        // Set default stats
+        setStats({
+          total_emails: 0,
+          needing_first_followup: 0,
+          needing_second_followup: 0,
+          followup_1_sent: 0,
+          followup_2_sent: 0,
+          response_rate_after_followup: 0
+        });
       }
 
       // Fetch pending follow-ups
       const followupsResponse = await fetch('http://localhost:8000/api/v1/followups/pending', {
-        headers: { 'Authorization': `Bearer ${token}` }
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
       });
       
       if (followupsResponse.ok) {
         const followupsData = await followupsResponse.json();
         setPendingFollowUps(followupsData.email_sends || []);
+      } else {
+        console.error('Pending followups fetch failed:', followupsResponse.status);
       }
       
     } catch (error) {
       console.error('Error fetching follow-up data:', error);
+      // Set default stats on error
+      setStats({
+        total_emails: 0,
+        needing_first_followup: 0,
+        needing_second_followup: 0,
+        followup_1_sent: 0,
+        followup_2_sent: 0,
+        response_rate_after_followup: 0
+      });
     } finally {
       setLoading(false);
     }
@@ -153,13 +194,16 @@ export function FollowUps() {
         {/* Stats Cards */}
         {stats && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <Card>
+            <Card 
+              className="cursor-pointer hover:shadow-lg transition-shadow"
+              onClick={() => setActiveTab('first')}
+            >
               <CardContent className="pt-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-gray-600">Pending First Follow-Up</p>
                     <p className="text-3xl font-bold text-yellow-600 mt-2">
-                      {stats.needing_first_followup}
+                      {stats.needing_first_followup || 0}
                     </p>
                   </div>
                   <div className="p-3 bg-yellow-100 rounded-lg">
@@ -169,13 +213,16 @@ export function FollowUps() {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card 
+              className="cursor-pointer hover:shadow-lg transition-shadow"
+              onClick={() => setActiveTab('second')}
+            >
               <CardContent className="pt-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm text-gray-600">Pending Second Follow-Up</p>
                     <p className="text-3xl font-bold text-orange-600 mt-2">
-                      {stats.needing_second_followup}
+                      {stats.needing_second_followup || 0}
                     </p>
                   </div>
                   <div className="p-3 bg-orange-100 rounded-lg">
@@ -207,7 +254,9 @@ export function FollowUps() {
                   <div>
                     <p className="text-sm text-gray-600">Response Rate</p>
                     <p className="text-3xl font-bold text-green-600 mt-2">
-                      {stats.response_rate_after_followup?.toFixed(1) || 0}%
+                      {stats.response_rate_after_followup != null && !isNaN(stats.response_rate_after_followup) 
+                        ? `${stats.response_rate_after_followup.toFixed(1)}%` 
+                        : '0%'}
                     </p>
                   </div>
                   <div className="p-3 bg-green-100 rounded-lg">
