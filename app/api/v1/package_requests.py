@@ -15,6 +15,7 @@ from slowapi.util import get_remote_address
 from app.core.database import get_db
 from app.core.permissions import get_current_user, require_super_admin
 from app.core.errors import raise_bad_request, raise_not_found, raise_rate_limit
+from app.core.email import send_email
 from app.models.user import User
 from app.models.package import Package
 from app.models.package_request import PackageRequest, RequestStatus
@@ -333,7 +334,7 @@ async def reject_package_request(
 # EMAIL NOTIFICATION FUNCTIONS
 # ============================================
 
-async def notify_super_admins_new_request(db: Session, request_id: int, user_email: str, package_name: str):
+def notify_super_admins_new_request(db: Session, request_id: int, user_email: str, package_name: str):
     """Notify super admins of new package request"""
     try:
         # Get all super admins
@@ -354,7 +355,7 @@ async def notify_super_admins_new_request(db: Session, request_id: int, user_ema
                 <p><a href="http://localhost:3000/super-admin/package-requests">View Package Requests</a></p>
                 """
                 
-                await send_email(
+                send_email(
                     to_email=admin.email,
                     subject=subject,
                     body=body
@@ -363,7 +364,7 @@ async def notify_super_admins_new_request(db: Session, request_id: int, user_ema
         print(f"Error sending notification to super admins: {e}")
 
 
-async def send_approval_email(user_email: str, package_name: str):
+def send_approval_email(user_email: str, package_name: str):
     """Send approval email to user"""
     try:
         subject = f"Package Request Approved: {package_name}"
@@ -375,7 +376,7 @@ async def send_approval_email(user_email: str, package_name: str):
         <p>If you have any questions, please contact our support team.</p>
         """
         
-        await send_email(
+        send_email(
             to_email=user_email,
             subject=subject,
             body=body
@@ -384,7 +385,7 @@ async def send_approval_email(user_email: str, package_name: str):
         print(f"Error sending approval email: {e}")
 
 
-async def send_rejection_email(user_email: str, package_name: str):
+def send_rejection_email(user_email: str, package_name: str):
     """Send rejection email to user"""
     try:
         subject = f"Package Request Update: {package_name}"
@@ -396,7 +397,7 @@ async def send_rejection_email(user_email: str, package_name: str):
         <p><a href="mailto:support@oyileadgen.com">Contact Support</a></p>
         """
         
-        await send_email(
+        send_email(
             to_email=user_email,
             subject=subject,
             body=body

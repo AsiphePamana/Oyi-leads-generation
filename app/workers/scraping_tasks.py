@@ -408,13 +408,15 @@ def scrape_google_places_task(
         # Update task progress
         self.update_state(state='PROGRESS', meta={'current': 0, 'total': max_results, 'status': 'Initializing...'})
         
-        # Get scraper (always prefer Apify for production)
-        scraper = get_scraper(use_apify=True)
+        # Get scraper - Use Google Places API for faster results (Apify can take 1-5 minutes)
+        # For production with large scale, switch back to use_apify=True
+        scraper = get_scraper(use_apify=use_apify)
         
         # Scrape places
-        self.update_state(state='PROGRESS', meta={'current': 0, 'total': max_results, 'status': 'Scraping Google Places with Apify...'})
+        scraper_name = "Apify" if use_apify else "Google Places API"
+        self.update_state(state='PROGRESS', meta={'current': 0, 'total': max_results, 'status': f'Scraping Google Places with {scraper_name}...'})
         
-        # Use Apify API - NO FALLBACK
+        # Scrape using selected method
         places = scraper.search_places(query, location, max_results=max_results)
         
         logger.info(f"Scraped {len(places)} places from Google")
@@ -423,34 +425,41 @@ def scrape_google_places_task(
         self.update_state(state='PROGRESS', meta={'current': len(places), 'total': max_results, 'status': 'Enriching lead data...'})
         enriched_leads = enrichment_service.enrich_leads_batch(places)
         
-        # Save leads to database
-        self.update_state(state='PROGRESS', meta={'current': len(places), 'total': max_results, 'status': 'Saving leads...'})
+        # Save leads to database (only those with valid emails)
+        self.update_state(state='PROGRESS', meta={'current': len(places), 'total': max_results, 'status': 'Saving leads with valid emails...'})
         
         leads_created = 0
         leads_updated = 0
+        leads_skipped = 0
         
         for lead_data in enriched_leads:
             try:
-                # Check if lead already exists (by business name or email)
-                existing_lead = None
-                if lead_data.get("email"):
-                    existing_lead = db.query(Lead).filter(
-                        Lead.email == lead_data["email"],
-                        Lead.organization_id == organization_id
-                    ).first()
+                # Skip leads without valid email addresses
+                email = lead_data.get("email")
+                if not email or "@placeholder.com" in email or "noemail" in email.lower():
+                    logger.info(f"Skipping lead {lead_data.get('business_name')} - no valid email found")
+                    leads_skipped += 1
+                    continue
                 
-                if not existing_lead and lead_data.get("business_name"):
-                    existing_lead = db.query(Lead).filter(
-                        Lead.company == lead_data["business_name"],
-                        Lead.organization_id == organization_id
-                    ).first()
+                # Validate email format (basic check)
+                if "@" not in email or "." not in email.split("@")[-1]:
+                    logger.info(f"Skipping lead {lead_data.get('business_name')} - invalid email format: {email}")
+                    leads_skipped += 1
+                    continue
+                
+                # Check if lead already exists (by email)
+                existing_lead = db.query(Lead).filter(
+                    Lead.email == email,
+                    Lead.organization_id == organization_id
+                ).first()
                 
                 if existing_lead:
-                    # Update existing lead
+                    # Update existing lead with new data
                     for key, value in lead_data.items():
-                        if value and hasattr(existing_lead, key):
+                        if value and hasattr(existing_lead, key) and key != "email":
                             setattr(existing_lead, key, value)
                     leads_updated += 1
+                    logger.info(f"Updated existing lead: {email}")
                 else:
                     # Create new lead
                     # Parse contact name into first/last name
@@ -459,23 +468,26 @@ def scrape_google_places_task(
                     first_name = name_parts[0] if name_parts else "Unknown"
                     last_name = name_parts[1] if len(name_parts) > 1 else "Contact"
                     
+                    scraper_source = "Google Maps API" if not use_apify else "Google Maps via Apify"
+                    
                     lead = Lead(
                         organization_id=organization_id,
                         created_by_user_id=user_id,
                         first_name=first_name,
                         last_name=last_name,
                         company=lead_data.get("business_name"),
-                        email=lead_data.get("email") or f"noemail+{leads_created}@placeholder.com",
+                        email=email,
                         phone=lead_data.get("phone"),
                         website=lead_data.get("website"),
                         job_title=lead_data.get("business_type"),
                         status=LeadStatus.NEW,
                         lead_score=enrichment_service.calculate_lead_score(lead_data),
-                        notes=f"Scraped from Google Maps via Apify.\nAddress: {lead_data.get('address')}\nRating: {lead_data.get('rating')}\nReviews: {lead_data.get('total_reviews')}",
-                        source_details="google_maps_apify"
+                        notes=f"Scraped from {scraper_source}.\nAddress: {lead_data.get('address')}\nRating: {lead_data.get('rating')}\nReviews: {lead_data.get('total_reviews')}",
+                        source_details="google_maps_api" if not use_apify else "google_maps_apify"
                     )
                     db.add(lead)
                     leads_created += 1
+                    logger.info(f"Created new lead: {email}")
                 
                 # Commit every 10 leads
                 if (leads_created + leads_updated) % 10 == 0:
@@ -487,14 +499,15 @@ def scrape_google_places_task(
         
         db.commit()
         
-        logger.info(f"Created {leads_created} new leads, updated {leads_updated} existing leads")
+        logger.info(f"Created {leads_created} new leads, updated {leads_updated} existing leads, skipped {leads_skipped} without valid emails")
         
         return {
             "success": True,
             "total_scraped": len(places),
             "leads_created": leads_created,
             "leads_updated": leads_updated,
-            "enriched": len([l for l in enriched_leads if l.get("email")])
+            "leads_skipped": leads_skipped,
+            "valid_emails_found": leads_created + leads_updated
         }
         
     except Exception as e:
