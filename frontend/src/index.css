@@ -2,8 +2,40 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Oyi Lead Generator - Modern Dark Theme Version */
-/* Last updated: 2025-10-14 07:39 - Reverted to v3 syntax */
+/* Oyi Lead Generator - Beautiful Purple Gradient Theme */
+/* Last updated: 2025-10-21 - Purple gradient design system */
+
+:root {
+  /* Primary Purple Gradient Colors */
+  --primary-purple: #6366f1;
+  --primary-purple-dark: #4f46e5;
+  --primary-purple-light: #818cf8;
+  --secondary-purple: #8b5cf6;
+  --accent-blue: #3b82f6;
+  --accent-pink: #ec4899;
+  
+  /* Gradient Backgrounds */
+  --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  --gradient-secondary: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  --gradient-accent: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%);
+  --gradient-success: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  --gradient-warning: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  --gradient-danger: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  
+  /* Neutral Colors */
+  --bg-primary: #ffffff;
+  --bg-secondary: #f8fafc;
+  --bg-tertiary: #f1f5f9;
+  --text-primary: #1e293b;
+  --text-secondary: #64748b;
+  --text-tertiary: #94a3b8;
+  --border-color: #e2e8f0;
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -17,6 +49,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.6;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 /* App Layout */
@@ -32,20 +66,24 @@ body {
 
 /* Navigation Styles */
 .main-nav {
-  background: white;
-  border-bottom: 1px solid #e0e0e0;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border-color);
   padding: 0 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   height: 60px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-sm);
 }
 
 .nav-brand h2 {
-  color: #007bff;
+  background: var(--gradient-primary);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
   margin: 0;
   font-size: 20px;
+  font-weight: 700;
 }
 
 .nav-menu {
@@ -58,20 +96,22 @@ body {
   border: none;
   padding: 8px 16px;
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: 8px;
   font-weight: 500;
-  color: #6c757d;
-  transition: all 0.2s;
+  color: var(--text-secondary);
+  transition: all 0.3s ease;
 }
 
 .nav-item:hover {
-  background: #f8f9fa;
-  color: #007bff;
+  background: var(--bg-tertiary);
+  color: var(--primary-purple);
+  transform: translateY(-1px);
 }
 
 .nav-item.active {
-  background: #007bff;
+  background: var(--gradient-primary);
   color: white;
+  box-shadow: var(--shadow-md);
 }
 
 .nav-user {
@@ -136,48 +176,86 @@ body {
 }
 
 .card {
-  background: white;
-  border-radius: 8px;
+  background: var(--bg-primary);
+  border-radius: 16px;
   padding: 24px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-lg);
   margin-bottom: 20px;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--border-color);
+  transition: all 0.3s ease;
+}
+
+.card:hover {
+  box-shadow: var(--shadow-xl);
+  transform: translateY(-2px);
 }
 
 .btn {
-  background-color: #007bff;
+  background: var(--gradient-primary);
   color: white;
-  padding: 10px 20px;
+  padding: 12px 24px;
   border: none;
-  border-radius: 5px;
+  border-radius: 10px;
   cursor: pointer;
   font-size: 14px;
-  font-weight: 500;
-  transition: background-color 0.2s;
+  font-weight: 600;
+  transition: all 0.3s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-decoration: none;
+  box-shadow: var(--shadow-md);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 100%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
 }
 
 .btn:hover {
-  background-color: #0056b3;
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-xl);
+}
+
+.btn:hover::before {
+  opacity: 1;
+}
+
+.btn:active {
+  transform: translateY(0);
 }
 
 .btn:disabled {
-  background-color: #6c757d;
+  background: var(--text-tertiary);
   cursor: not-allowed;
+  opacity: 0.6;
+  transform: none;
 }
 
 .btn-outline {
   background-color: transparent;
-  color: #007bff;
-  border: 1px solid #007bff;
+  color: var(--primary-purple);
+  border: 2px solid var(--primary-purple);
+  box-shadow: none;
+}
+
+.btn-outline::before {
+  display: none;
 }
 
 .btn-outline:hover {
-  background-color: #007bff;
+  background: var(--gradient-primary);
   color: white;
+  border-color: transparent;
 }
 
 .form-group {
@@ -193,17 +271,19 @@ body {
 
 .form-input {
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
+  padding: 12px 16px;
+  border: 2px solid var(--border-color);
+  border-radius: 10px;
   font-size: 14px;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: all 0.3s ease;
+  background: var(--bg-primary);
 }
 
 .form-input:focus {
   outline: none;
-  border-color: #007bff;
-  box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.25);
+  border-color: var(--primary-purple);
+  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+  background: white;
 }
 
 .alert {
@@ -278,8 +358,8 @@ body {
 
 /* Loading spinner */
 .spinner {
-  border: 2px solid #f3f3f3;
-  border-top: 2px solid #007bff;
+  border: 3px solid rgba(99, 102, 241, 0.1);
+  border-top: 3px solid var(--primary-purple);
   border-radius: 50%;
   width: 20px;
   height: 20px;
@@ -322,24 +402,121 @@ body {
 }
 
 .stat-card {
-  background: white;
-  padding: 20px;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  background: var(--bg-primary);
+  padding: 24px;
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
   text-align: center;
+  transition: all 0.3s ease;
+  border: 1px solid var(--border-color);
+}
+
+.stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-xl);
 }
 
 .stat-value {
-  font-size: 24px;
-  font-weight: bold;
-  color: #007bff;
-  margin-bottom: 5px;
+  font-size: 32px;
+  font-weight: 700;
+  background: var(--gradient-primary);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 8px;
 }
 
 .stat-label {
   font-size: 12px;
-  color: #6c757d;
+  color: var(--text-secondary);
   text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+/* Colorful Gradient Stat Cards - Medical Dashboard Style */
+.stat-card-cyan {
+  background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
+  color: white;
+  padding: 24px;
+  border-radius: 16px;
+  box-shadow: 0 10px 25px rgba(6, 182, 212, 0.3);
+  transition: all 0.3s ease;
+  border: none;
+}
+
+.stat-card-cyan:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 15px 35px rgba(6, 182, 212, 0.4);
+}
+
+.stat-card-blue {
+  background: linear-gradient(135deg, #3b82f6 0%, #6366f1 100%);
+  color: white;
+  padding: 24px;
+  border-radius: 16px;
+  box-shadow: 0 10px 25px rgba(59, 130, 246, 0.3);
+  transition: all 0.3s ease;
+  border: none;
+}
+
+.stat-card-blue:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 15px 35px rgba(59, 130, 246, 0.4);
+}
+
+.stat-card-orange {
+  background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+  color: white;
+  padding: 24px;
+  border-radius: 16px;
+  box-shadow: 0 10px 25px rgba(249, 115, 22, 0.3);
+  transition: all 0.3s ease;
+  border: none;
+}
+
+.stat-card-orange:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 15px 35px rgba(249, 115, 22, 0.4);
+}
+
+.stat-card-purple {
+  background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%);
+  color: white;
+  padding: 24px;
+  border-radius: 16px;
+  box-shadow: 0 10px 25px rgba(168, 85, 247, 0.3);
+  transition: all 0.3s ease;
+  border: none;
+}
+
+.stat-card-purple:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 15px 35px rgba(168, 85, 247, 0.4);
+}
+
+/* White text for colorful cards */
+.stat-card-cyan .stat-value,
+.stat-card-blue .stat-value,
+.stat-card-orange .stat-value,
+.stat-card-purple .stat-value {
+  color: white;
+  background: none;
+  -webkit-text-fill-color: white;
+  font-size: 36px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.stat-card-cyan .stat-label,
+.stat-card-blue .stat-label,
+.stat-card-orange .stat-label,
+.stat-card-purple .stat-label {
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 13px;
+  text-transform: uppercase;
+  font-weight: 600;
+  letter-spacing: 0.5px;
 }
 
 /* Lead Form Styles */
@@ -508,13 +685,13 @@ body {
   text-transform: uppercase;
 }
 
-.badge-blue { background: #007bff; color: white; }
-.badge-yellow { background: #ffc107; color: #212529; }
-.badge-green { background: #28a745; color: white; }
-.badge-purple { background: #6f42c1; color: white; }
-.badge-orange { background: #fd7e14; color: white; }
-.badge-red { background: #dc3545; color: white; }
-.badge-gray { background: #6c757d; color: white; }
+.badge-blue { background: var(--gradient-accent); color: white; box-shadow: var(--shadow-sm); }
+.badge-yellow { background: var(--gradient-warning); color: white; box-shadow: var(--shadow-sm); }
+.badge-green { background: var(--gradient-success); color: white; box-shadow: var(--shadow-sm); }
+.badge-purple { background: var(--gradient-primary); color: white; box-shadow: var(--shadow-sm); }
+.badge-orange { background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); color: white; box-shadow: var(--shadow-sm); }
+.badge-red { background: var(--gradient-danger); color: white; box-shadow: var(--shadow-sm); }
+.badge-gray { background: linear-gradient(135deg, #64748b 0%, #475569 100%); color: white; box-shadow: var(--shadow-sm); }
 
 .score-container {
   display: flex;
@@ -537,8 +714,9 @@ body {
 
 .score-fill {
   height: 100%;
-  background: linear-gradient(90deg, #dc3545 0%, #ffc107 50%, #28a745 100%);
+  background: var(--gradient-primary);
   transition: width 0.3s ease;
+  border-radius: 4px;
 }
 
 .action-buttons {
@@ -590,8 +768,9 @@ body {
 }
 
 .btn-active {
-  background: #007bff;
+  background: var(--gradient-primary);
   color: white;
+  box-shadow: var(--shadow-md);
 }
 
 .page-size-selector label {
@@ -658,12 +837,13 @@ body {
 }
 
 .tab.active {
-  color: #007bff;
-  border-bottom-color: #007bff;
+  color: var(--primary-purple);
+  border-bottom-color: var(--primary-purple);
+  font-weight: 600;
 }
 
 .tab:hover {
-  color: #007bff;
+  color: var(--primary-purple);
 }
 
 .info-grid {
@@ -957,13 +1137,15 @@ body {
 }
 
 .step.active .step-number {
-  background: #007bff;
+  background: var(--gradient-primary);
   color: white;
+  box-shadow: var(--shadow-md);
 }
 
 .step.completed .step-number {
-  background: #28a745;
+  background: var(--gradient-success);
   color: white;
+  box-shadow: var(--shadow-md);
 }
 
 .step-label {
@@ -973,11 +1155,13 @@ body {
 }
 
 .step.active .step-label {
-  color: #007bff;
+  color: var(--primary-purple);
+  font-weight: 600;
 }
 
 .step.completed .step-label {
-  color: #28a745;
+  color: #10b981;
+  font-weight: 600;
 }
 
 .import-content {
@@ -1006,13 +1190,13 @@ body {
 }
 
 .file-drop-zone:hover {
-  border-color: #007bff;
-  background: #f8f9fa;
+  border-color: var(--primary-purple);
+  background: var(--bg-tertiary);
 }
 
 .file-drop-zone.active {
-  border-color: #007bff;
-  background: #e3f2fd;
+  border-color: var(--primary-purple);
+  background: rgba(99, 102, 241, 0.05);
 }
 
 .file-drop-zone.has-file {
@@ -1290,8 +1474,9 @@ body {
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #007bff, #28a745);
+  background: var(--gradient-primary);
   transition: width 0.3s ease;
+  border-radius: 10px;
 }
 
 .progress-text {
@@ -1306,17 +1491,17 @@ body {
 }
 
 .status-importing {
-  color: #007bff;
+  color: var(--primary-purple);
   font-weight: 600;
 }
 
 .status-completed {
-  color: #28a745;
+  color: #10b981;
   font-weight: 600;
 }
 
 .status-failed {
-  color: #dc3545;
+  color: #ef4444;
   font-weight: 600;
 }
 
@@ -1544,4 +1729,120 @@ body {
 
 .animate-slide-out-right {
   animation: slide-out-right 0.3s ease-in forwards;
+}
+
+/* Beautiful Purple Gradient Enhancements */
+@keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.gradient-animate {
+  background-size: 200% 200%;
+  animation: gradient-shift 3s ease infinite;
+}
+
+/* Hover glow effect for cards */
+.card-glow {
+  position: relative;
+}
+
+.card-glow::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 16px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+  box-shadow: 0 0 30px rgba(99, 102, 241, 0.3);
+}
+
+.card-glow:hover::after {
+  opacity: 1;
+}
+
+/* Smooth page transitions */
+.page-enter {
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.page-enter-active {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+/* Enhanced focus states */
+*:focus-visible {
+  outline: 2px solid var(--primary-purple);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--gradient-primary);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gradient-secondary);
+}
+
+/* Selection color */
+::selection {
+  background: rgba(99, 102, 241, 0.2);
+  color: var(--text-primary);
+}
+
+/* Pulse animation for notifications */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.pulse {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+/* Shimmer loading effect */
+@keyframes shimmer {
+  0% {
+    background-position: -1000px 0;
+  }
+  100% {
+    background-position: 1000px 0;
+  }
+}
+
+.shimmer {
+  background: linear-gradient(90deg, var(--bg-secondary) 0%, var(--bg-tertiary) 50%, var(--bg-secondary) 100%);
+  background-size: 1000px 100%;
+  animation: shimmer 2s infinite;
 }

@@ -118,7 +118,7 @@ export const Dashboard: React.FC = () => {
             </Button>
             <Button 
               onClick={() => navigate('/packages')}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white flex items-center gap-2"
+              className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white flex items-center gap-2 shadow-lg hover:shadow-xl transition-all"
             >
               <TrendingUp className="h-4 w-4" />
               Upgrade Plan
@@ -128,10 +128,10 @@ export const Dashboard: React.FC = () => {
 
         {/* Active Organization Banner */}
         {activeOrganization && (
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-4">
+          <div className="bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-200 rounded-lg p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <Building2 className="h-6 w-6 text-blue-600" />
+                <Building2 className="h-6 w-6 text-indigo-600" />
                 <div>
                   <p className="text-sm text-gray-600">Active Organization</p>
                   <p className="text-lg font-semibold text-gray-900">{activeOrganization.name}</p>
@@ -178,55 +178,55 @@ export const Dashboard: React.FC = () => {
           <div>
             <h2 className="text-2xl font-bold text-gray-900 mb-4">Lead Statistics</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-              <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate('/leads')}>
+              <Card className="cursor-pointer bg-gradient-cyan text-white border-none shadow-xl hover:shadow-2xl transition-all hover:scale-105" onClick={() => navigate('/leads')}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Total Leads</CardTitle>
-                  <Target className="h-4 w-4 text-muted-foreground" />
+                  <CardTitle className="text-sm font-medium text-white/90">Total Leads</CardTitle>
+                  <Target className="h-5 w-5 text-white/80" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">{stats.leadStats.total_leads}</div>
-                  <p className="text-xs text-muted-foreground">
+                  <div className="text-4xl font-bold text-white">{stats.leadStats.total_leads}</div>
+                  <p className="text-xs text-white/80 mt-1">
                     {stats.leadStats.leads_this_month} added this month
                   </p>
                 </CardContent>
               </Card>
 
-              <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate('/leads?status=new')}>
+              <Card className="cursor-pointer bg-gradient-blue text-white border-none shadow-xl hover:shadow-2xl transition-all hover:scale-105" onClick={() => navigate('/leads?status=new')}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">New Leads</CardTitle>
-                  <TrendingUp className="h-4 w-4 text-blue-600" />
+                  <CardTitle className="text-sm font-medium text-white/90">New Leads</CardTitle>
+                  <TrendingUp className="h-5 w-5 text-white/80" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-blue-600">{stats.leadStats.new_leads}</div>
-                  <p className="text-xs text-muted-foreground">
+                  <div className="text-4xl font-bold text-white">{stats.leadStats.new_leads}</div>
+                  <p className="text-xs text-white/80 mt-1">
                     Awaiting first contact
                   </p>
                 </CardContent>
               </Card>
 
-              <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate('/leads?priority=high')}>
+              <Card className="cursor-pointer bg-gradient-orange text-white border-none shadow-xl hover:shadow-2xl transition-all hover:scale-105" onClick={() => navigate('/leads?priority=high')}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Hot Leads</CardTitle>
-                  <Star className="h-4 w-4 text-orange-600" />
+                  <CardTitle className="text-sm font-medium text-white/90">Hot Leads</CardTitle>
+                  <Star className="h-5 w-5 text-white/80" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-orange-600">{stats.leadStats.hot_leads}</div>
-                  <p className="text-xs text-muted-foreground">
+                  <div className="text-4xl font-bold text-white">{stats.leadStats.hot_leads}</div>
+                  <p className="text-xs text-white/80 mt-1">
                     High priority or score ≥80
                   </p>
                 </CardContent>
               </Card>
 
-              <Card className="cursor-pointer hover:shadow-lg transition-shadow" onClick={() => navigate('/leads?status=qualified')}>
+              <Card className="cursor-pointer bg-gradient-purple text-white border-none shadow-xl hover:shadow-2xl transition-all hover:scale-105" onClick={() => navigate('/leads?status=qualified')}>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Conversion Rate</CardTitle>
-                  <DollarSign className="h-4 w-4 text-green-600" />
+                  <CardTitle className="text-sm font-medium text-white/90">Conversion Rate</CardTitle>
+                  <DollarSign className="h-5 w-5 text-white/80" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold text-green-600">
+                  <div className="text-4xl font-bold text-white">
                     {stats.leadStats.conversion_rate.toFixed(1)}%
                   </div>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-white/80 mt-1">
                     Qualified: {stats.leadStats.qualified_leads}
                   </p>
                 </CardContent>
@@ -272,10 +272,10 @@ export const Dashboard: React.FC = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {user?.is_email_verified ? '✓' : '!'}
+                {user?.is_active ? '✓' : '!'}
               </div>
               <p className="text-xs text-muted-foreground">
-                {user?.is_email_verified ? 'Verified' : 'Not verified'}
+                {user?.is_active ? 'Active' : 'Inactive'}
               </p>
             </CardContent>
           </Card>
@@ -329,7 +329,7 @@ export const Dashboard: React.FC = () => {
                           {lead.company || '-'}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 capitalize">
+                          <span className="px-2 py-1 text-xs font-semibold rounded-full bg-indigo-100 text-indigo-800 capitalize">
                             {lead.status}
                           </span>
                         </td>
@@ -337,7 +337,7 @@ export const Dashboard: React.FC = () => {
                           <div className="flex items-center">
                             <span className="text-sm font-medium mr-2">{lead.lead_score}</span>
                             <div className="w-16 bg-gray-200 rounded-full h-2">
-                              <div className="bg-blue-600 h-2 rounded-full" style={{ width: `${lead.lead_score}%` }}></div>
+                              <div className="bg-gradient-to-r from-indigo-600 to-purple-600 h-2 rounded-full" style={{ width: `${lead.lead_score}%` }}></div>
                             </div>
                           </div>
                         </td>
@@ -415,16 +415,16 @@ export const Dashboard: React.FC = () => {
               </Button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+              <Card className="bg-gradient-to-br from-indigo-50 to-purple-100 border-indigo-200">
                 <CardHeader>
-                  <CardTitle className="flex items-center text-blue-900">
+                  <CardTitle className="flex items-center text-indigo-900">
                     <Users className="h-5 w-5 mr-2" />
                     Team Members
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="text-3xl font-bold text-blue-900">{stats.teamCount}</div>
-                  <p className="text-sm text-blue-700 mt-2">Active team members</p>
+                  <div className="text-3xl font-bold text-indigo-900">{stats.teamCount}</div>
+                  <p className="text-sm text-indigo-700 mt-2">Active team members</p>
                   <Button variant="outline" size="sm" className="mt-4 w-full" onClick={() => navigate('/team')}>
                     Manage Team
                   </Button>
