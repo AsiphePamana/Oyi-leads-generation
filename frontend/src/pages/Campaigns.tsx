@@ -24,6 +24,10 @@ import {
   AlertCircle
 } from 'lucide-react';
 
+interface QuotaInfo {
+  campaigns: { current: number; limit: number; exceeded: boolean };
+}
+
 export const Campaigns: React.FC = () => {
   const location = useLocation();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -35,6 +39,8 @@ export const Campaigns: React.FC = () => {
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [selectedCampaignId, setSelectedCampaignId] = useState<number | null>(null);
   const [preSelectedLeads, setPreSelectedLeads] = useState<number[]>([]);
+  const [quotaInfo, setQuotaInfo] = useState<QuotaInfo | null>(null);
+  const [showQuotaWarning, setShowQuotaWarning] = useState(false);
 
   // Fetch organization ID first
   useEffect(() => {
@@ -128,6 +134,24 @@ export const Campaigns: React.FC = () => {
   }, [location]);
 
   // Fetch campaigns from API
+  const fetchQuotas = async () => {
+    if (!organizationId) return;
+    
+    try {
+      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      const response = await fetch(`http://localhost:8000/api/v1/campaigns/quotas?organization_id=${organizationId}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setQuotaInfo(data.quotas);
+      }
+    } catch (err) {
+      console.error('Error fetching quotas:', err);
+    }
+  };
+
   const fetchCampaigns = async () => {
     if (!organizationId) return;
     
@@ -154,8 +178,17 @@ export const Campaigns: React.FC = () => {
   useEffect(() => {
     if (organizationId) {
       fetchCampaigns();
+      fetchQuotas();
     }
   }, [organizationId]);
+
+  const handleCreateCampaignClick = () => {
+    if (quotaInfo?.campaigns.exceeded) {
+      setShowQuotaWarning(true);
+    } else {
+      setShowCreateWizard(true);
+    }
+  };
 
   const getStatusColor = (status: Campaign['status']) => {
     const colors = {
@@ -306,10 +339,23 @@ export const Campaigns: React.FC = () => {
               Create and manage your email marketing campaigns
             </p>
           </div>
-          <Button onClick={() => setShowCreateWizard(true)} className="flex items-center gap-2">
-            <Plus className="h-4 w-4" />
-            Create Campaign
-          </Button>
+          <div className="flex items-center gap-3">
+            {quotaInfo && (
+              <div className="text-sm text-gray-600">
+                Campaigns: <span className={quotaInfo.campaigns.exceeded ? 'text-red-600 font-semibold' : 'font-medium'}>
+                  {quotaInfo.campaigns.current}/{quotaInfo.campaigns.limit}
+                </span>
+              </div>
+            )}
+            <Button 
+              onClick={handleCreateCampaignClick} 
+              className="flex items-center gap-2"
+              disabled={quotaInfo?.campaigns.exceeded}
+            >
+              <Plus className="h-4 w-4" />
+              {quotaInfo?.campaigns.exceeded ? 'Quota Exceeded' : 'Create Campaign'}
+            </Button>
+          </div>
         </div>
 
         {/* Stats Cards */}
@@ -575,6 +621,43 @@ export const Campaigns: React.FC = () => {
                   campaignId={selectedCampaignId}
                   organizationId={organizationId!}
                 />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Quota Warning Modal */}
+        {showQuotaWarning && quotaInfo && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg max-w-md w-full p-6">
+              <div className="flex items-start gap-4">
+                <div className="flex-shrink-0">
+                  <AlertCircle className="h-12 w-12 text-red-600" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                    Campaign Limit Reached
+                  </h3>
+                  <p className="text-gray-600 mb-4">
+                    You've reached your campaign limit ({quotaInfo.campaigns.current}/{quotaInfo.campaigns.limit}). 
+                    Upgrade your package to create more campaigns.
+                  </p>
+                  <div className="flex gap-3">
+                    <Button 
+                      onClick={() => window.location.href = '/packages'}
+                      className="flex-1"
+                    >
+                      Upgrade Now
+                    </Button>
+                    <Button 
+                      onClick={() => setShowQuotaWarning(false)}
+                      variant="outline"
+                      className="flex-1"
+                    >
+                      Close
+                    </Button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

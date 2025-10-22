@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
+import { QuotaManagement } from '../components/QuotaManagement';
 import {
   Users, Shield, Building, Mail, TrendingUp, Activity,
   CheckCircle, XCircle, AlertCircle, Settings, BarChart3
@@ -454,14 +455,7 @@ export function SuperAdminDashboard() {
 
         {/* Quotas Tab */}
         {activeTab === 'quotas' && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Quota Management</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-gray-600">Quota management interface coming soon...</p>
-            </CardContent>
-          </Card>
+          <QuotaManagement />
         )}
       </div>
     </DashboardLayout>
