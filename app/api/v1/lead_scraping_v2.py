@@ -13,6 +13,7 @@ from app.core.permissions import get_current_user
 from app.models.user import User
 from app.models.organization import Organization
 from app.models.lead import Lead
+from app.services.quota_service import QuotaService, QuotaExceededError
 from sqlalchemy import func
 from datetime import datetime, timedelta
 from app.workers.scraping_tasks import (
@@ -90,6 +91,19 @@ async def start_google_places_scraping(
         raise HTTPException(
             status_code=400,
             detail="Organization not found"
+        )
+    
+    # Check if user has access to Google Maps scraping
+    quota_service = QuotaService(db)
+    if not quota_service.check_feature_access(current_user, "google_maps"):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "message": "Google Maps scraping is not available in your current plan.",
+                "feature": "google_maps",
+                "upgrade_required": True,
+                "action": "Upgrade your plan to access Google Maps scraping"
+            }
         )
     
     # Calculate current usage by counting leads created this month

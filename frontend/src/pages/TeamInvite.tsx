@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -9,11 +9,52 @@ export const TeamInvite: React.FC = () => {
     email: '',
     first_name: '',
     last_name: '',
-    organization_id: 1
+    organization_id: 0
   });
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
+  const [organizationId, setOrganizationId] = useState<number | null>(null);
+
+  // Fetch user's organization on mount
+  useEffect(() => {
+    const fetchOrganization = async () => {
+      try {
+        const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+        console.log('[TeamInvite] Fetching organizations...');
+        
+        const response = await fetch('http://localhost:8000/api/v1/organizations/', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        
+        console.log('[TeamInvite] Organizations response status:', response.status);
+        
+        if (response.ok) {
+          const orgs = await response.json();
+          console.log('[TeamInvite] Organizations fetched:', orgs);
+          
+          if (orgs && orgs.length > 0) {
+            const orgId = orgs[0].id;
+            console.log('[TeamInvite] Using organization ID:', orgId);
+            setOrganizationId(orgId);
+            setFormData(prev => ({ ...prev, organization_id: orgId }));
+          } else {
+            console.error('[TeamInvite] No organizations found');
+            setError('No organization found. Please create an organization first.');
+          }
+        } else {
+          const errorData = await response.text();
+          console.error('[TeamInvite] Failed to fetch organizations:', errorData);
+          setError('Failed to load organization. Please refresh the page.');
+        }
+      } catch (err) {
+        console.error('[TeamInvite] Error fetching organization:', err);
+        setError('Failed to load organization. Please check your connection.');
+      }
+    };
+    
+    fetchOrganization();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,8 +62,12 @@ export const TeamInvite: React.FC = () => {
     setError('');
     setSuccess(false);
 
+    console.log('[TeamInvite] Submitting invitation with data:', formData);
+
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+      console.log('[TeamInvite] Sending request to backend...');
+      
       const response = await fetch('http://localhost:8000/api/v1/team/invite-team-member', {
         method: 'POST',
         headers: {
@@ -32,7 +77,9 @@ export const TeamInvite: React.FC = () => {
         body: JSON.stringify(formData)
       });
 
+      console.log('[TeamInvite] Response status:', response.status);
       const data = await response.json();
+      console.log('[TeamInvite] Response data:', data);
 
       if (response.ok) {
         setSuccess(true);
@@ -40,17 +87,22 @@ export const TeamInvite: React.FC = () => {
           email: '',
           first_name: '',
           last_name: '',
-          organization_id: 1
+          organization_id: organizationId || 0
         });
         setTimeout(() => {
           window.location.href = '/team';
         }, 2000);
       } else {
-        setError(data.detail || 'Failed to send invitation');
+        // Handle error response
+        const errorMessage = typeof data.detail === 'string' 
+          ? data.detail 
+          : data.detail?.message || JSON.stringify(data.detail) || 'Failed to send invitation';
+        setError(errorMessage);
+        console.error('API Error Response:', data);
       }
     } catch (error) {
-      setError('An error occurred. Please try again.');
       console.error('Error sending invitation:', error);
+      setError('An error occurred. Please try again. Check console for details.');
     } finally {
       setLoading(false);
     }

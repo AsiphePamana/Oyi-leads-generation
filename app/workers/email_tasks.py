@@ -137,6 +137,13 @@ def send_single_email(self, email_send_id: int) -> Dict[str, Any]:
             # Update campaign statistics
             campaign.emails_sent += 1
             
+            # Track email quota usage for organization
+            organization = db.query(Organization).filter(Organization.id == campaign.organization_id).first()
+            if organization:
+                if organization.email_quota_used is None:
+                    organization.email_quota_used = 0
+                organization.email_quota_used += 1
+            
             # Send real-time progress update to user
             percentage = (campaign.emails_sent / campaign.total_recipients * 100) if campaign.total_recipients > 0 else 0
             send_websocket_notification(

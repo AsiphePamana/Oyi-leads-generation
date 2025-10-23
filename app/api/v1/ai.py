@@ -9,6 +9,7 @@ from app.models.user import User
 from app.models.lead import Lead
 from app.models.organization import Organization
 from app.services.ai_service import AIService
+from app.services.quota_service import QuotaService
 
 router = APIRouter()
 ai_service = AIService()
@@ -215,9 +216,23 @@ Format as JSON array."""
 @router.post("/analyze-response", response_model=ResponseAnalysisResponse)
 async def analyze_response(
     request: ResponseAnalysisRequest,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Analyze email response and classify intent"""
+    
+    # Check if user has access to AI Response Analysis
+    quota_service = QuotaService(db)
+    if not quota_service.check_feature_access(current_user, "ai_response_analysis"):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "message": "AI Response Analysis is only available in Pro and Enterprise plans.",
+                "feature": "ai_response_analysis",
+                "upgrade_required": True,
+                "action": "Upgrade to Pro or Enterprise to access AI Response Analysis"
+            }
+        )
     
     if not ai_service.is_available():
         raise HTTPException(
@@ -262,6 +277,19 @@ async def score_lead(
     current_user: User = Depends(get_current_user)
 ):
     """Calculate AI-powered lead score"""
+    
+    # Check if user has access to AI Lead Scoring
+    quota_service = QuotaService(db)
+    if not quota_service.check_feature_access(current_user, "ai_lead_scoring"):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "message": "AI Lead Scoring is only available in the Enterprise plan.",
+                "feature": "ai_lead_scoring",
+                "upgrade_required": True,
+                "action": "Upgrade to Enterprise to access AI Lead Scoring"
+            }
+        )
     
     if not ai_service.is_available():
         raise HTTPException(

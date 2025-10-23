@@ -90,6 +90,27 @@ async def create_campaign(
     if target_leads_count == 0 and not campaign_data.lead_filters:
         raise HTTPException(status_code=400, detail="Campaign must have target leads or lead filters")
     
+    # Check email sending quota before creating campaign
+    try:
+        quota_service.check_email_sending_quota(
+            current_user, 
+            campaign_data.organization_id,
+            emails_to_send=target_leads_count
+        )
+    except QuotaExceededError as e:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "message": e.message,
+                "quota_type": e.quota_type,
+                "current": e.current,
+                "limit": e.limit,
+                "remaining": e.limit - e.current,
+                "required": target_leads_count,
+                "upgrade_required": True
+            }
+        )
+    
     # Check if user has SMTP settings configured (REQUIRED)
     if not (current_user.smtp_host and current_user.smtp_username and current_user.smtp_password):
         raise HTTPException(

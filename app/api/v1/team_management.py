@@ -19,7 +19,7 @@ from app.core.database import get_db
 from app.core.permissions import get_current_user
 from app.models.user import User, UserRole
 from app.models.organization import Organization
-from app.models.associations import UserOrganization
+from app.models.associations import UserOrganization, OrganizationRole
 from app.models.invitation import Invitation, InvitationType, InvitationStatus
 from app.models.package import Package
 
@@ -107,44 +107,34 @@ async def invite_team_member(
     """
     Invite a team member to an organization
     Enforces package-based team member limits
-    Only Admins and Super Admins can invite team members
+    Only Organization Owners and Admins can invite team members
     """
     
-    # Check if user is Admin or Super Admin
-    if current_user.role not in [UserRole.ADMIN, UserRole.SUPER_ADMIN]:
-        raise HTTPException(
-            status_code=403,
-            detail="Only Admins and Super Admins can invite team members"
-        )
-    
-    # Validate email domain (Admin only - Super Admin can bypass)
-    if current_user.role == UserRole.ADMIN:
-        admin_domain = current_user.email.split('@')[1].lower()
-        member_domain = request.email.split('@')[1].lower()
-        
-        if admin_domain != member_domain:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Team member must use the same email domain as the admin (@{admin_domain}). "
-                       f"The email '{request.email}' uses a different domain (@{member_domain})."
-            )
-    
-    # Get organization
+    # Get organization first
     org = db.query(Organization).filter(Organization.id == request.organization_id).first()
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
     
-    # Check if user has access to this organization (unless Super Admin)
-    if current_user.role != UserRole.SUPER_ADMIN:
-        user_org = db.query(UserOrganization).filter(
-            UserOrganization.user_id == current_user.id,
-            UserOrganization.organization_id == request.organization_id
-        ).first()
-        
-        if not user_org:
+    # Check if user is a member of this organization
+    user_org = db.query(UserOrganization).filter(
+        UserOrganization.user_id == current_user.id,
+        UserOrganization.organization_id == request.organization_id,
+        UserOrganization.is_active == True
+    ).first()
+    
+    if not user_org:
+        # Super Admins can bypass organization membership check
+        if current_user.role != UserRole.SUPER_ADMIN:
             raise HTTPException(
                 status_code=403,
                 detail="You don't have access to this organization"
+            )
+    else:
+        # Check if user is Owner or Admin of the organization
+        if user_org.role not in [OrganizationRole.OWNER, OrganizationRole.ADMIN]:
+            raise HTTPException(
+                status_code=403,
+                detail="Only organization owners and admins can invite team members. Your role: " + str(user_org.role)
             )
     
     # Get package and check team member limit
