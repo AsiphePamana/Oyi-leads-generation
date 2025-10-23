@@ -4,13 +4,73 @@ For now, this is a mock implementation. In production, you would integrate
 with services like SendGrid, AWS SES, or SMTP.
 """
 import logging
-from typing import Optional
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from typing import Optional, List
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
 class EmailService:
-    """Mock email service for development"""
+    """Email service for system emails (verification, invitations, contact forms)"""
+    
+    @staticmethod
+    def _send_smtp_email(
+        to_emails: List[str],
+        subject: str,
+        body: str,
+        cc_emails: Optional[List[str]] = None,
+        is_html: bool = False
+    ) -> bool:
+        """Send email via SMTP if configured, otherwise log to console"""
+        
+        # Check if SMTP is configured
+        if not settings.SMTP_HOST or not settings.SMTP_USERNAME or not settings.SMTP_PASSWORD:
+            logger.warning("SMTP not configured. Email will only be logged to console.")
+            logger.info(f"📧 MOCK EMAIL (SMTP not configured)")
+            logger.info(f"   To: {', '.join(to_emails)}")
+            if cc_emails:
+                logger.info(f"   CC: {', '.join(cc_emails)}")
+            logger.info(f"   Subject: {subject}")
+            logger.info(f"   Body preview: {body[:200]}...")
+            return False
+        
+        try:
+            # Create email message
+            msg = MIMEMultipart()
+            msg['From'] = f"{settings.EMAIL_FROM_NAME} <{settings.EMAIL_FROM_ADDRESS or settings.SMTP_USERNAME}>"
+            msg['To'] = ', '.join(to_emails)
+            if cc_emails:
+                msg['CC'] = ', '.join(cc_emails)
+            msg['Subject'] = subject
+            
+            # Attach body
+            mime_type = 'html' if is_html else 'plain'
+            msg.attach(MIMEText(body, mime_type))
+            
+            # Connect to SMTP server and send
+            all_recipients = to_emails + (cc_emails or [])
+            
+            if settings.SMTP_USE_SSL:
+                with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT) as server:
+                    server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+                    server.sendmail(settings.SMTP_USERNAME, all_recipients, msg.as_string())
+            else:
+                with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
+                    if settings.SMTP_USE_TLS:
+                        server.starttls()
+                    server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+                    server.sendmail(settings.SMTP_USERNAME, all_recipients, msg.as_string())
+            
+            logger.info(f"✅ Email sent successfully to {', '.join(to_emails)}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"❌ Failed to send email: {str(e)}")
+            logger.error(f"   To: {', '.join(to_emails)}")
+            logger.error(f"   Subject: {subject}")
+            return False
     
     @staticmethod
     def send_verification_email(email: str, token: str, user_name: Optional[str] = None) -> bool:
@@ -127,38 +187,51 @@ class EmailService:
     ) -> bool:
         """Send enterprise inquiry email to sales team"""
         
-        logger.info(f"📧 MOCK EMAIL - Enterprise Inquiry")
-        logger.info(f"   To: {', '.join(to_emails)}")
-        logger.info(f"   CC: {', '.join(cc_emails)}")
-        logger.info(f"   Subject: Enterprise Package Inquiry - {company_name}")
-        logger.info(f"")
-        logger.info(f"   COMPANY INFORMATION:")
-        logger.info(f"   ━━━━━━━━━━━━━━━━━━━━━")
-        logger.info(f"   Company Name: {company_name}")
-        logger.info(f"   Industry: {industry}")
-        logger.info(f"   Company Size: {company_size}")
-        logger.info(f"")
-        logger.info(f"   USAGE REQUIREMENTS:")
-        logger.info(f"   ━━━━━━━━━━━━━━━━━━━━━")
-        logger.info(f"   Sales/Marketing Team Members: {team_members}")
-        logger.info(f"   Current Lead Volume: {lead_volume} per month")
-        logger.info(f"   Expected Email Volume: {email_volume} per month")
-        logger.info(f"")
-        logger.info(f"   CONTACT DETAILS:")
-        logger.info(f"   ━━━━━━━━━━━━━━━━━━━━━")
-        logger.info(f"   Name: {contact_name}")
-        logger.info(f"   Email: {contact_email}")
-        logger.info(f"   Phone: {phone or 'Not provided'}")
-        logger.info(f"")
-        if additional_requirements:
-            logger.info(f"   Additional Requirements:")
-            logger.info(f"   {additional_requirements}")
-            logger.info(f"")
-        logger.info(f"   Submitted by User ID: {submitted_by_user_id}")
-        logger.info(f"   Submitted by Email: {submitted_by_email}")
-        logger.info(f"   ✅ Email logged (mock mode)")
+        subject = f"Enterprise Package Inquiry - {company_name}"
         
-        return True
+        # Create email body
+        body = f"""New Enterprise Package Inquiry
+
+COMPANY INFORMATION:
+━━━━━━━━━━━━━━━━━━━━━
+Company Name: {company_name}
+Industry: {industry}
+Company Size: {company_size}
+
+USAGE REQUIREMENTS:
+━━━━━━━━━━━━━━━━━━━━━
+Sales/Marketing Team Members: {team_members}
+Current Lead Volume: {lead_volume} per month
+Expected Email Volume: {email_volume} per month
+
+CONTACT DETAILS:
+━━━━━━━━━━━━━━━━━━━━━
+Name: {contact_name}
+Email: {contact_email}
+Phone: {phone or 'Not provided'}
+
+"""
+        
+        if additional_requirements:
+            body += f"""Additional Requirements:
+{additional_requirements}
+
+"""
+        
+        body += f"""━━━━━━━━━━━━━━━━━━━━━
+Submitted by User ID: {submitted_by_user_id}
+Submitted by: {submitted_by_email}
+Package: {package_name}
+"""
+        
+        # Send via SMTP
+        return EmailService._send_smtp_email(
+            to_emails=to_emails,
+            subject=subject,
+            body=body,
+            cc_emails=cc_emails,
+            is_html=False
+        )
 
     @staticmethod
     def send_enterprise_inquiry_confirmation(
@@ -168,25 +241,29 @@ class EmailService:
     ) -> bool:
         """Send confirmation email to user who submitted inquiry"""
         
-        logger.info(f"📧 MOCK EMAIL - Enterprise Inquiry Confirmation")
-        logger.info(f"   To: {to_email}")
-        logger.info(f"   Subject: Thank You for Your Interest in OYI Drive Enterprise")
-        logger.info(f"   ")
-        logger.info(f"   Dear {contact_name},")
-        logger.info(f"   ")
-        logger.info(f"   Thank you for your interest in OYI Drive Enterprise package for {company_name}.")
-        logger.info(f"   ")
-        logger.info(f"   Our sales team has received your inquiry and will review your requirements.")
-        logger.info(f"   We'll get back to you within 24 hours at {to_email}.")
-        logger.info(f"   ")
-        logger.info(f"   For urgent inquiries, you can reach us at:")
-        logger.info(f"   Email: sales@sics.co.za")
-        logger.info(f"   ")
-        logger.info(f"   Best regards,")
-        logger.info(f"   OYI Drive Sales Team")
-        logger.info(f"   ✅ Confirmation email logged (mock mode)")
+        subject = "Thank You for Your Interest in OYI Drive Enterprise"
         
-        return True
+        body = f"""Dear {contact_name},
+
+Thank you for your interest in OYI Drive Enterprise package for {company_name}.
+
+Our sales team has received your inquiry and will review your requirements.
+We'll get back to you within 24 hours at {to_email}.
+
+For urgent inquiries, you can reach us at:
+Email: sales@sics.co.za
+
+Best regards,
+OYI Drive Sales Team
+"""
+        
+        # Send via SMTP
+        return EmailService._send_smtp_email(
+            to_emails=[to_email],
+            subject=subject,
+            body=body,
+            is_html=False
+        )
 
 # Create a global instance of MockEmailService for system emails
 # (verification, password reset, invitations)
