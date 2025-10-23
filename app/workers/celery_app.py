@@ -72,6 +72,11 @@ celery_app.conf.beat_schedule = {
         'task': 'app.workers.campaign_tasks.update_campaign_statistics',
         'schedule': crontab(minute=0),  # Every hour
     },
+    # Check campaign completion every 2 minutes
+    'check-campaign-completion': {
+        'task': 'app.workers.campaign_tasks.check_campaign_completion',
+        'schedule': crontab(minute='*/2'),  # Every 2 minutes
+    },
     # Clean up completed tasks daily at 3 AM
     'cleanup-completed-tasks': {
         'task': 'app.workers.email_automation_tasks.cleanup_completed_tasks',

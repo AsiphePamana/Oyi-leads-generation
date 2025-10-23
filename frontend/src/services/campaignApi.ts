@@ -162,6 +162,16 @@ export const campaignApi = {
   // Send test email
   sendTestEmail: (campaignId: number, testEmail: string) =>
     api.post(`/campaigns/${campaignId}/test`, { test_email: testEmail }),
+
+  // Start campaign (alias for sendCampaign)
+  startCampaign: (id: number) =>
+    api.post<{ message: string; status: string }>(`/campaigns/${id}/actions`, { action: 'start' }),
+
+  // Get quota info (stub - returns mock data)
+  getQuotaInfo: (organizationId: number) => 
+    Promise.resolve({
+      campaigns: { current: 0, limit: 100, exceeded: false }
+    }),
 };
 
 export default campaignApi;

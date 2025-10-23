@@ -4,9 +4,11 @@ from typing import Dict, Any, List
 from datetime import datetime, timezone, timedelta
 import json
 import logging
+import redis
 
 from app.core.celery_app import celery_app
 from app.core.database import get_db
+from app.core.config import settings
 from app.models.campaign import Campaign, CampaignStatus, CampaignType
 from app.models.email_template import EmailTemplate
 from app.models.email_send import EmailSend, EmailStatus
@@ -18,6 +20,31 @@ from app.workers.email_tasks import send_campaign_batch
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+def send_websocket_notification(user_id: int, notification_data: dict):
+    """
+    Send real-time notification to user via WebSocket using Redis pub/sub
+    
+    Args:
+        user_id: User ID to send notification to
+        notification_data: Notification data dictionary
+    """
+    try:
+        redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
+        channel = f"notifications:user:{user_id}"
+        
+        # Add timestamp if not present
+        if "timestamp" not in notification_data:
+            notification_data["timestamp"] = datetime.utcnow().isoformat()
+        
+        # Publish to Redis
+        redis_client.publish(channel, json.dumps(notification_data))
+        redis_client.close()
+        
+        logger.debug(f"Sent WebSocket notification to user {user_id}: {notification_data.get('type')}")
+    except Exception as e:
+        logger.error(f"Error sending WebSocket notification: {e}")
 
 
 @celery_app.task(bind=True, queue='campaigns')
@@ -107,6 +134,19 @@ def start_campaign(self, campaign_id: int) -> Dict[str, Any]:
         
         logger.info(f"Campaign {campaign_id} started with {len(target_leads)} recipients in {len(batches)} batches")
         
+        # Send real-time notification to user
+        send_websocket_notification(
+            user_id=campaign.created_by_id,
+            notification_data={
+                "type": "campaign_started",
+                "campaign_id": campaign.id,
+                "campaign_name": campaign.name,
+                "total_recipients": len(target_leads),
+                "total_batches": len(batches),
+                "message": f"Campaign '{campaign.name}' has started sending to {len(target_leads)} recipients"
+            }
+        )
+        
         return {
             "success": True,
             "campaign_id": campaign_id,
@@ -153,6 +193,19 @@ def pause_campaign(campaign_id: int) -> Dict[str, Any]:
         # This would require storing task IDs and using celery_app.control.revoke()
         
         logger.info(f"Campaign {campaign_id} paused")
+        
+        # Send pause notification to user
+        send_websocket_notification(
+            user_id=campaign.created_by_id,
+            notification_data={
+                "type": "campaign_paused",
+                "campaign_id": campaign.id,
+                "campaign_name": campaign.name,
+                "emails_sent": campaign.emails_sent,
+                "total_recipients": campaign.total_recipients,
+                "message": f"Campaign '{campaign.name}' has been paused"
+            }
+        )
         
         return {"success": True, "campaign_id": campaign_id}
         
@@ -218,6 +271,19 @@ def resume_campaign(campaign_id: int) -> Dict[str, Any]:
             )
         
         logger.info(f"Campaign {campaign_id} resumed with {len(pending_sends)} pending emails")
+        
+        # Send resume notification to user
+        send_websocket_notification(
+            user_id=campaign.created_by_id,
+            notification_data={
+                "type": "campaign_resumed",
+                "campaign_id": campaign.id,
+                "campaign_name": campaign.name,
+                "pending_emails": len(pending_sends),
+                "batches_queued": len(batches),
+                "message": f"Campaign '{campaign.name}' has been resumed with {len(pending_sends)} remaining emails"
+            }
+        )
         
         return {
             "success": True,
@@ -317,6 +383,22 @@ def check_campaign_completion() -> Dict[str, Any]:
                 campaign.completed_at = datetime.now(timezone.utc)
                 campaign.calculate_rates()
                 completed_count += 1
+                
+                # Send completion notification to user
+                send_websocket_notification(
+                    user_id=campaign.created_by_id,
+                    notification_data={
+                        "type": "campaign_completed",
+                        "campaign_id": campaign.id,
+                        "campaign_name": campaign.name,
+                        "total_sent": campaign.emails_sent,
+                        "total_opened": campaign.emails_opened,
+                        "total_clicked": campaign.emails_clicked,
+                        "open_rate": round(campaign.open_rate, 2),
+                        "click_rate": round(campaign.click_rate, 2),
+                        "message": f"Campaign '{campaign.name}' has completed! {campaign.emails_sent} emails sent."
+                    }
+                )
         
         db.commit()
         
@@ -471,9 +553,15 @@ def update_campaign_statistics() -> Dict[str, Any]:
         for campaign in campaigns:
             try:
                 # Get email send statistics
+                # Count all emails that have been sent (not just status=SENT, but also DELIVERED, OPENED, CLICKED)
                 total_sent = db.query(EmailSend).filter(
                     EmailSend.campaign_id == campaign.id,
-                    EmailSend.status == EmailStatus.SENT
+                    EmailSend.status.in_([
+                        EmailStatus.SENT,
+                        EmailStatus.DELIVERED,
+                        EmailStatus.OPENED,
+                        EmailStatus.CLICKED
+                    ])
                 ).count()
                 
                 total_opened = db.query(EmailSend).filter(
@@ -483,7 +571,7 @@ def update_campaign_statistics() -> Dict[str, Any]:
                 
                 total_clicked = db.query(EmailSend).filter(
                     EmailSend.campaign_id == campaign.id,
-                    EmailSend.clicked_at.isnot(None)
+                    EmailSend.first_clicked_at.isnot(None)
                 ).count()
                 
                 total_bounced = db.query(EmailSend).filter(

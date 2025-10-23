@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 from app.api.v1 import (
     auth, organizations, teams, users, invitations, leads, lead_sources, 
-    lead_notes, import_leads, analytics, email_templates, campaigns, email_tracking, email_config, lead_scraping, ai, followups, meetings, admin, super_admin, lead_generation, packages, api_usage, trials, super_admin_invites, team_management, package_requests, settings, lead_scraping_v2, ai_emails
+    lead_notes, import_leads, analytics, email_templates, campaigns, email_tracking, email_config, lead_scraping, ai, followups, meetings, admin, super_admin, lead_generation, packages, api_usage, trials, super_admin_invites, team_management, package_requests, settings, lead_scraping_v2, ai_emails, websocket
 )
 
 api_router = APIRouter()
@@ -54,3 +54,6 @@ api_router.include_router(lead_scraping_v2.router, tags=["lead-scraping-v2"])
 
 # AI Email Generation
 api_router.include_router(ai_emails.router, tags=["ai-emails"])
+
+# WebSocket for Real-time Notifications
+api_router.include_router(websocket.router, tags=["websocket"])

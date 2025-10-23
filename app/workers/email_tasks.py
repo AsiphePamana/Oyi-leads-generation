@@ -4,9 +4,12 @@ from typing import Dict, Any, List
 from datetime import datetime, timezone
 import asyncio
 import logging
+import redis
+import json
 
 from app.core.celery_app import celery_app
 from app.core.database import get_db
+from app.core.config import settings
 from app.services.email_service import EmailService
 from app.models.email_send import EmailSend, EmailStatus
 from app.models.email_event import EmailEvent, EventType
@@ -19,6 +22,31 @@ from app.models.organization import Organization
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+def send_websocket_notification(user_id: int, notification_data: dict):
+    """
+    Send real-time notification to user via WebSocket using Redis pub/sub
+    
+    Args:
+        user_id: User ID to send notification to
+        notification_data: Notification data dictionary
+    """
+    try:
+        redis_client = redis.from_url(settings.REDIS_URL, decode_responses=True)
+        channel = f"notifications:user:{user_id}"
+        
+        # Add timestamp if not present
+        if "timestamp" not in notification_data:
+            notification_data["timestamp"] = datetime.utcnow().isoformat()
+        
+        # Publish to Redis
+        redis_client.publish(channel, json.dumps(notification_data))
+        redis_client.close()
+        
+        logger.debug(f"Sent WebSocket notification to user {user_id}: {notification_data.get('type')}")
+    except Exception as e:
+        logger.error(f"Error sending WebSocket notification: {e}")
 
 
 @celery_app.task(bind=True, max_retries=3, default_retry_delay=60)
@@ -108,6 +136,22 @@ def send_single_email(self, email_send_id: int) -> Dict[str, Any]:
             
             # Update campaign statistics
             campaign.emails_sent += 1
+            
+            # Send real-time progress update to user
+            percentage = (campaign.emails_sent / campaign.total_recipients * 100) if campaign.total_recipients > 0 else 0
+            send_websocket_notification(
+                user_id=campaign.created_by_id,
+                notification_data={
+                    "type": "campaign_progress",
+                    "campaign_id": campaign.id,
+                    "campaign_name": campaign.name,
+                    "sent": campaign.emails_sent,
+                    "total": campaign.total_recipients,
+                    "percentage": round(percentage, 2),
+                    "recipient_email": email_send.recipient_email,
+                    "message": f"Sent {campaign.emails_sent}/{campaign.total_recipients} emails"
+                }
+            )
             
             # Schedule follow-ups automatically
             from app.models.followup import FollowUp, FollowUpStatus, FollowUpType

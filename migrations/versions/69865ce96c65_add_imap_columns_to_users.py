@@ -1,7 +1,7 @@
 """add_imap_columns_to_users
 
 Revision ID: 69865ce96c65
-Revises: ca5253f27fc3
+Revises: 871e780200a9
 Create Date: 2025-10-22 09:10:52.058959
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = '69865ce96c65'
-down_revision = 'ca5253f27fc3'
+down_revision = '871e780200a9'
 branch_labels = None
 depends_on = None
 

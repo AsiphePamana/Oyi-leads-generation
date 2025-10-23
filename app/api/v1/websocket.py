@@ -10,7 +10,7 @@ import json
 import redis.asyncio as aioredis
 
 from app.core.websocket_manager import manager
-from app.core.security import get_current_user_ws
+from app.core.security import get_current_user
 from app.core.config import settings
 from app.models.user import User
 
@@ -38,45 +38,57 @@ async def websocket_endpoint(
     
     # Authenticate user
     try:
-        # TODO: Implement token validation
-        # For now, accept connection (add auth in production)
-        if not token:
-            logger.warning(f"WebSocket connection without token: user_id={user_id}")
-            # await websocket.close(code=1008, reason="Authentication required")
-            # return
+        # Accept connection with or without token (TODO: add proper validation in production)
+        if token:
+            logger.info(f"WebSocket connection WITH token: user_id={user_id}")
+        else:
+            logger.warning(f"WebSocket connection WITHOUT token: user_id={user_id}")
         
         # Connect to WebSocket
         await manager.connect(websocket, user_id)
         
+        # Send connection confirmation
+        await websocket.send_json({
+            "type": "connection_established",
+            "message": "Connected to notification server",
+            "user_id": user_id
+        })
+        
+        logger.info(f"Connection established for user {user_id}, keeping alive...")
+        
+        # TEMPORARY: Skip Redis for now to test basic WebSocket
         # Create Redis subscriber for this user
-        redis_sub = await aioredis.from_url(
-            settings.REDIS_URL,
-            decode_responses=True
-        )
+        # redis_sub = await aioredis.from_url(
+        #     settings.REDIS_URL,
+        #     decode_responses=True
+        # )
+        # 
+        # pubsub = redis_sub.pubsub()
+        # channel = f"notifications:user:{user_id}"
+        # await pubsub.subscribe(channel)
+        # 
+        # logger.info(f"Subscribed to Redis channel: {channel}")
         
-        pubsub = redis_sub.pubsub()
-        channel = f"notifications:user:{user_id}"
-        await pubsub.subscribe(channel)
-        
-        logger.info(f"Subscribed to Redis channel: {channel}")
-        
-        # Create tasks for receiving messages
-        async def redis_listener():
-            """Listen for messages from Redis pub/sub"""
-            try:
-                async for message in pubsub.listen():
-                    if message["type"] == "message":
-                        try:
-                            notification = json.loads(message["data"])
-                            await manager.send_to_user(notification, user_id)
-                        except json.JSONDecodeError as e:
-                            logger.error(f"Invalid JSON in Redis message: {e}")
-            except Exception as e:
-                logger.error(f"Error in Redis listener: {e}")
+        # TEMPORARY: Comment out Redis listener
+        # async def redis_listener():
+        #     """Listen for messages from Redis pub/sub"""
+        #     try:
+        #         logger.info(f"Redis listener started for user {user_id}")
+        #         async for message in pubsub.listen():
+        #             if message["type"] == "message":
+        #                 try:
+        #                     notification = json.loads(message["data"])
+        #                     await manager.send_to_user(notification, user_id)
+        #                 except json.JSONDecodeError as e:
+        #                     logger.error(f"Invalid JSON in Redis message: {e}")
+        #         logger.warning(f"Redis listener exited for user {user_id}")
+        #     except Exception as e:
+        #         logger.error(f"Error in Redis listener for user {user_id}: {e}", exc_info=True)
         
         async def websocket_receiver():
             """Receive messages from WebSocket client"""
             try:
+                logger.info(f"WebSocket receiver started for user {user_id}")
                 while True:
                     data = await websocket.receive_text()
                     
@@ -108,24 +120,24 @@ async def websocket_endpoint(
                         logger.error(f"Invalid JSON from client: {data}")
             
             except WebSocketDisconnect:
-                logger.info(f"WebSocket disconnected: user_id={user_id}")
+                logger.info(f"WebSocket receiver: client disconnected for user_id={user_id}")
             except Exception as e:
-                logger.error(f"Error in WebSocket receiver: {e}")
+                logger.error(f"Error in WebSocket receiver for user {user_id}: {e}", exc_info=True)
         
-        # Run both listeners concurrently
+        # TEMPORARY: Run only websocket_receiver (no Redis)
         try:
-            await asyncio.gather(
-                redis_listener(),
-                websocket_receiver()
-            )
+            logger.info(f"Starting WebSocket receiver for user {user_id}")
+            await websocket_receiver()
+            logger.warning(f"WebSocket receiver completed for user {user_id} - connection closing")
         except Exception as e:
-            logger.error(f"Error in WebSocket handlers: {e}")
+            logger.error(f"Error in WebSocket handler for user {user_id}: {e}", exc_info=True)
         finally:
             # Cleanup
-            await pubsub.unsubscribe(channel)
-            await pubsub.close()
-            await redis_sub.close()
+            # await pubsub.unsubscribe(channel)
+            # await pubsub.close()
+            # await redis_sub.close()
             manager.disconnect(websocket)
+            logger.info(f"Cleanup completed for user {user_id}")
     
     except WebSocketDisconnect:
         manager.disconnect(websocket)
@@ -149,7 +161,7 @@ async def get_websocket_stats():
 @router.post("/ws/broadcast")
 async def broadcast_message(
     message: dict,
-    current_user: User = Depends(get_current_user_ws)
+    current_user: User = Depends(get_current_user)
 ):
     """
     Broadcast message to all connected users (admin only)
@@ -177,7 +189,7 @@ async def broadcast_message(
 async def send_to_user(
     user_id: int,
     message: dict,
-    current_user: User = Depends(get_current_user_ws)
+    current_user: User = Depends(get_current_user)
 ):
     """
     Send message to specific user (admin only)
@@ -214,9 +226,9 @@ async def ping_connections():
             logger.error(f"Error pinging connections: {e}")
 
 
-# Start ping task on startup
-@router.on_event("startup")
-async def startup_event():
-    """Start background tasks"""
-    asyncio.create_task(ping_connections())
-    logger.info("WebSocket ping task started")
+# DISABLED: WebSocket replaced with simple polling on frontend
+# @router.on_event("startup")
+# async def startup_event():
+#     """Start background tasks"""
+#     asyncio.create_task(ping_connections())
+#     logger.info("WebSocket ping task started")

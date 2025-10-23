@@ -6,7 +6,7 @@ import { Button } from '../components/ui/Button';
 import { useAuth } from '../contexts/AuthContext';
 import { usersAPI, organizationsAPI, Organization } from '../lib/api';
 import { leadApi, LeadStats, Lead } from '../services/leadApi';
-import { Building2, Users, Mail, UserPlus, TrendingUp, Target, Star, DollarSign } from 'lucide-react';
+import { Building2, Users, Mail, UserPlus, TrendingUp, Target, Star, DollarSign, RefreshCw } from 'lucide-react';
 
 interface DashboardStats {
   organizationCount: number;
@@ -28,6 +28,8 @@ export const Dashboard: React.FC = () => {
   });
   const [loading, setLoading] = useState(true);
   const [activeOrganization, setActiveOrganization] = useState<Organization | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+  const [isPolling, setIsPolling] = useState(false);
 
   // Redirect Super Admins to Super Admin Dashboard
   useEffect(() => {
@@ -36,49 +38,74 @@ export const Dashboard: React.FC = () => {
     }
   }, [user, navigate]);
 
-  useEffect(() => {
-    const fetchDashboardData = async () => {
-      // Check if user is authenticated
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      if (!token) {
-        console.log('No token found, skipping dashboard data fetch');
-        setLoading(false);
-        return;
+  const fetchDashboardData = async (silent = false) => {
+    // Check if user is authenticated
+    const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+    if (!token) {
+      console.log('No token found, skipping dashboard data fetch');
+      if (!silent) setLoading(false);
+      return;
+    }
+
+    try {
+      if (!silent) setLoading(true);
+      setIsPolling(true);
+      const [profileResponse, orgsResponse, leadStatsResponse, recentLeadsResponse] = await Promise.all([
+        usersAPI.getProfile(),
+        organizationsAPI.list(),
+        leadApi.getLeadStats().catch(() => ({ data: null })),
+        leadApi.getLeads({ limit: 5, sort_by: 'created_at', sort_order: 'desc' }).catch(() => ({ data: { leads: [] } }))
+      ]);
+
+      const profile = profileResponse.data;
+      const organizations = orgsResponse.data;
+      const leadStats = leadStatsResponse.data;
+      const recentLeads = recentLeadsResponse.data.leads || [];
+
+      setStats({
+        organizationCount: profile.organization_count || 0,
+        teamCount: profile.team_count || 0,
+        organizations,
+        leadStats,
+        recentLeads
+      });
+      setLastUpdated(new Date());
+      
+      // Set active organization to first one
+      if (organizations && organizations.length > 0) {
+        setActiveOrganization(organizations[0]);
       }
+    } catch (error) {
+      console.error('Failed to fetch dashboard data:', error);
+    } finally {
+      if (!silent) setLoading(false);
+      setIsPolling(false);
+    }
+  };
 
-      try {
-        const [profileResponse, orgsResponse, leadStatsResponse, recentLeadsResponse] = await Promise.all([
-          usersAPI.getProfile(),
-          organizationsAPI.list(),
-          leadApi.getLeadStats().catch(() => ({ data: null })),
-          leadApi.getLeads({ limit: 5, sort_by: 'created_at', sort_order: 'desc' }).catch(() => ({ data: { leads: [] } }))
-        ]);
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
 
-        const profile = profileResponse.data;
-        const organizations = orgsResponse.data;
-        const leadStats = leadStatsResponse.data;
-        const recentLeads = recentLeadsResponse.data.leads || [];
-
-        setStats({
-          organizationCount: profile.organization_count || 0,
-          teamCount: profile.team_count || 0,
-          organizations,
-          leadStats,
-          recentLeads
-        });
-        
-        // Set active organization to first one
-        if (organizations && organizations.length > 0) {
-          setActiveOrganization(organizations[0]);
-        }
-      } catch (error) {
-        console.error('Failed to fetch dashboard data:', error);
-      } finally {
-        setLoading(false);
+  // Polling logic - Dashboard updates every 30 seconds
+  useEffect(() => {
+    const intervalId = setInterval(() => {
+      fetchDashboardData(true); // Silent polling
+    }, 30000); // 30 seconds
+    
+    // Stop polling when tab is not visible
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        clearInterval(intervalId);
       }
     };
-
-    fetchDashboardData();
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    
+    return () => {
+      clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   if (loading) {
@@ -107,7 +134,23 @@ export const Dashboard: React.FC = () => {
               Here's what's happening with your lead generation activities.
             </p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex gap-3 items-center">
+            {/* Last Updated Indicator */}
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full text-sm bg-blue-50 text-blue-700 mr-2">
+              <RefreshCw className={`h-3.5 w-3.5 ${isPolling ? 'animate-spin' : ''}`} />
+              <span className="text-xs">
+                Updated {Math.floor((Date.now() - lastUpdated.getTime()) / 1000)}s ago
+              </span>
+            </div>
+            <Button 
+              variant="outline"
+              size="sm"
+              onClick={() => fetchDashboardData()}
+              disabled={isPolling}
+            >
+              <RefreshCw className={`h-4 w-4 mr-2 ${isPolling ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
             <Button 
               variant="outline"
               onClick={() => window.location.href = 'mailto:sales@sics.co.za'}

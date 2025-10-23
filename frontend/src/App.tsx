@@ -19,6 +19,7 @@ import { ManualLeadEntry } from './pages/ManualLeadEntry';
 import { LeadGeneration } from './pages/LeadGeneration';
 import { Templates } from './pages/Templates';
 import { Campaigns } from './pages/Campaigns';
+import CampaignsEnhanced from './pages/CampaignsEnhanced';
 import { FollowUps } from './pages/FollowUps';
 import { Meetings } from './pages/Meetings';
 import { TeamManagement } from './pages/TeamManagement';
@@ -192,7 +193,7 @@ function App() {
             path="/campaigns"
             element={
               <ProtectedRoute requiresPackage={true}>
-                <Campaigns />
+                <CampaignsEnhanced />
               </ProtectedRoute>
             }
           />
