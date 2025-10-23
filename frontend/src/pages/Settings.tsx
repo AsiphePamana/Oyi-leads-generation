@@ -3,7 +3,7 @@ import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { 
-  Mail, User, Bell, Shield, Loader2, Check, AlertCircle, Send, Building2, Eye, EyeOff 
+  Mail, User, Bell, Shield, Loader2, Check, AlertCircle, Send, Building2, Eye, EyeOff, Save 
 } from 'lucide-react';
 
 export const Settings: React.FC = () => {
@@ -759,6 +759,20 @@ export const Settings: React.FC = () => {
                         <strong>Note:</strong> You can use the same credentials as SMTP if you're using the same email account. The system will check your inbox every 15 minutes for new replies.
                       </p>
                     </div>
+
+                    <Button onClick={saveSMTP} disabled={saving} className="w-full md:w-auto">
+                      {saving ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Saving...
+                        </>
+                      ) : (
+                        <>
+                          <Save className="h-4 w-4 mr-2" />
+                          Save IMAP Configuration
+                        </>
+                      )}
+                    </Button>
                   </CardContent>
                 </Card>
 
