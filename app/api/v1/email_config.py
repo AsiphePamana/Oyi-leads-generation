@@ -5,7 +5,7 @@ from datetime import datetime
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.user import User, UserRole
-from app.services.email_service import email_service
+from app.services.email_service import EmailService
 from app.services.rate_limit_service import rate_limit_service
 from app.workers.email_tasks import test_email_configuration
 
@@ -23,6 +23,15 @@ async def test_email_configuration_endpoint(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Insufficient permissions to test email configuration"
+        )
+    
+    # Create EmailService with current user's SMTP settings
+    try:
+        email_service = EmailService(user=current_user)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
         )
     
     # Test email configuration

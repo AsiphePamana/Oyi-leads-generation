@@ -16,6 +16,7 @@ from app.schemas.campaign import (
     CampaignList, CampaignStats, CampaignPreview, CampaignAction
 )
 from app.services.rate_limit_service import rate_limit_service
+from app.services.quota_service import QuotaService, QuotaExceededError
 from app.workers.campaign_tasks import start_campaign, pause_campaign, resume_campaign, cancel_campaign
 
 router = APIRouter()
@@ -28,6 +29,22 @@ async def create_campaign(
     current_user: User = Depends(get_current_user)
 ):
     """Create a new email campaign"""
+    
+    # Check campaign quota before creating
+    quota_service = QuotaService(db)
+    try:
+        quota_service.check_campaign_quota(current_user, campaign_data.organization_id)
+    except QuotaExceededError as e:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "message": e.message,
+                "quota_type": e.quota_type,
+                "current": e.current,
+                "limit": e.limit,
+                "upgrade_required": True
+            }
+        )
     
     # Verify organization access
     organization = db.query(Organization).filter(Organization.id == campaign_data.organization_id).first()
@@ -72,6 +89,17 @@ async def create_campaign(
     
     if target_leads_count == 0 and not campaign_data.lead_filters:
         raise HTTPException(status_code=400, detail="Campaign must have target leads or lead filters")
+    
+    # Check if user has SMTP settings configured (REQUIRED)
+    if not (current_user.smtp_host and current_user.smtp_username and current_user.smtp_password):
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": "SMTP configuration required. Please configure your SMTP settings before creating campaigns.",
+                "error_code": "SMTP_NOT_CONFIGURED",
+                "action_required": "Go to Profile Settings > Email Configuration to set up your SMTP server."
+            }
+        )
     
     # Check rate limits for the organization
     rate_check = rate_limit_service.check_rate_limit(f"org_{campaign_data.organization_id}")
@@ -127,12 +155,15 @@ async def get_campaigns(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Get campaigns with filtering and pagination"""
+    """Get campaigns with filtering and pagination - filtered by user role"""
+    from app.core.permissions import filter_by_user_access
     
-    # Base query
-    query = db.query(Campaign).filter(
-        Campaign.organization_id == organization_id
-    )
+    # Base query with role-based filtering
+    # - SUPER_ADMIN: sees all campaigns
+    # - ADMIN: sees all campaigns in their organization
+    # - MEMBER: sees only their own campaigns
+    query = db.query(Campaign)
+    query = filter_by_user_access(query, Campaign, current_user, organization_id)
     
     # Apply filters
     if status:
@@ -168,6 +199,25 @@ async def get_campaigns(
         per_page=per_page,
         pages=pages
     )
+
+
+@router.get("/quotas")
+async def get_campaign_quotas(
+    organization_id: int = Query(..., description="Organization ID"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get quota information for campaigns and other features"""
+    quota_service = QuotaService(db)
+    
+    try:
+        quota_summary = quota_service.get_quota_summary(current_user, organization_id)
+        return quota_summary
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Error fetching quota information: {str(e)}"
+        )
 
 
 @router.get("/{campaign_id}", response_model=CampaignResponse)

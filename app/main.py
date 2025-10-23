@@ -11,20 +11,23 @@ app = FastAPI(
     redoc_url="/redoc"
 )
 
-# CORS middleware
+# CORS middleware - Allow specific origins (cannot use "*" with credentials)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:3000",
         "http://localhost:3001",
+        "http://localhost:3002",
         "http://127.0.0.1:3000",
         "http://127.0.0.1:3001",
+        "http://127.0.0.1:3002",
+        "http://192.168.0.122:3000",  # Your network IP
         "http://192.168.0.183:3000",
-        "http://192.168.0.183:3001",
-    ],  # Explicitly allow frontend origins
+    ],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["*"],  # Allow all HTTP methods (GET, POST, PUT, DELETE, OPTIONS, etc.)
+    allow_headers=["*"],  # Allow all headers (Content-Type, Authorization, etc.)
+    expose_headers=["*"],  # Expose all headers to the frontend
 )
 
 @app.get("/")

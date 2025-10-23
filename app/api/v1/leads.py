@@ -14,6 +14,7 @@ from app.schemas.lead import (
     LeadFilters, BulkLeadUpdate, LeadStats, LeadListResponse
 )
 from app.services.lead_service import LeadService
+from app.services.quota_service import QuotaService, QuotaExceededError
 
 router = APIRouter()
 
@@ -39,6 +40,22 @@ def create_lead(
     - **team_id**: Team assignment (optional)
     - **assigned_to_user_id**: User assignment (optional)
     """
+    # Check lead generation quota before creating
+    quota_service = QuotaService(db)
+    try:
+        quota_service.check_lead_generation_quota(current_user, lead_data.organization_id, leads_to_generate=1)
+    except QuotaExceededError as e:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "message": e.message,
+                "quota_type": e.quota_type,
+                "current": e.current,
+                "limit": e.limit,
+                "upgrade_required": True
+            }
+        )
+    
     lead = LeadService.create_lead(db, lead_data, current_user)
     return lead
 

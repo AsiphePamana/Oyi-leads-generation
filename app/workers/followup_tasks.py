@@ -118,7 +118,6 @@ def send_followup_email(self, email_send_id: int, followup_number: int):
     logger.info(f"Sending follow-up #{followup_number} for email_send {email_send_id}")
     
     db = self.db
-    email_service = EmailService()
     
     try:
         # Get original email send
@@ -139,6 +138,15 @@ def send_followup_email(self, email_send_id: int, followup_number: int):
         if not campaign or not lead:
             logger.error(f"Campaign or lead not found for email_send {email_send_id}")
             return {"success": False, "error": "Campaign or lead not found"}
+        
+        # Get user who created the campaign (for SMTP settings)
+        user = db.query(User).filter(User.id == campaign.created_by_id).first()
+        if not user:
+            logger.error(f"User not found for campaign {campaign.id}")
+            return {"success": False, "error": "User not found"}
+        
+        # Create EmailService with user's SMTP settings
+        email_service = EmailService(user=user)
         
         # Generate follow-up content
         if followup_number == 1:

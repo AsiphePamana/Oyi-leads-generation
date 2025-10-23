@@ -177,3 +177,52 @@ def enforce_quota(quota_type: str, amount: int = 1):
             return await func(*args, current_user=current_user, **kwargs)
         return wrapper
     return decorator
+
+
+def filter_by_user_access(query, model, current_user: User, organization_id: int = None):
+    """
+    Filter query based on user role and data access
+    
+    Rules:
+    - SUPER_ADMIN: Can see all data across all organizations
+    - ADMIN: Can see all data within their organization(s)
+    - MEMBER: Can only see their own data (created_by_id = user.id)
+    
+    Args:
+        query: SQLAlchemy query object
+        model: Model class being queried (Campaign, Lead, etc.)
+        current_user: Current authenticated user
+        organization_id: Optional organization ID to filter by
+    
+    Returns:
+        Filtered query
+    """
+    # Super admin can see everything
+    if is_super_admin(current_user):
+        if organization_id:
+            query = query.filter(model.organization_id == organization_id)
+        return query
+    
+    # Admin can see all data in their organization
+    if is_admin(current_user):
+        if organization_id:
+            query = query.filter(model.organization_id == organization_id)
+        else:
+            # Filter by user's organizations
+            org_ids = [uo.organization_id for uo in current_user.user_organizations]
+            query = query.filter(model.organization_id.in_(org_ids))
+        return query
+    
+    # Member can only see their own data
+    if organization_id:
+        query = query.filter(model.organization_id == organization_id)
+    else:
+        # Filter by user's organizations
+        org_ids = [uo.organization_id for uo in current_user.user_organizations]
+        query = query.filter(model.organization_id.in_(org_ids))
+    
+    # Filter by created_by_id
+    if hasattr(model, 'created_by_id'):
+        query = query.filter(model.created_by_id == current_user.id)
+    
+    return query

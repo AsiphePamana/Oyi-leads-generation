@@ -108,10 +108,25 @@ class EmailService:
         
         return True
 
-# Create a global instance
+# Create a global instance of MockEmailService for system emails
+# (verification, password reset, invitations)
 email_service = EmailService()
 
-# Convenience function for backward compatibility
-def send_email(to_email: str, subject: str, body: str, from_email: Optional[str] = None) -> bool:
-    """Send email using the email service"""
-    return email_service.send_email(to_email, subject, body, from_email)
+# Convenience function for backward compatibility (DEPRECATED - requires user)
+def send_email(to_email: str, subject: str, body: str, from_email: Optional[str] = None, user=None) -> bool:
+    """
+    Send email using the email service (DEPRECATED)
+    
+    NOTE: This function is deprecated. Use EmailService(user=user).send_email_sync() instead.
+    Each user must have their own SMTP settings configured.
+    """
+    if not user:
+        raise ValueError("User with SMTP settings is required to send emails")
+    
+    email_service = EmailService(user=user)
+    return email_service.send_email_sync(
+        to_email=to_email,
+        to_name="",
+        subject=subject,
+        text_content=body
+    )["success"]

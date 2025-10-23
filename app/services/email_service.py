@@ -25,16 +25,37 @@ from app.models.organization import Organization
 class EmailService:
     """Service for sending and tracking emails"""
     
-    def __init__(self):
-        self.smtp_host = settings.SMTP_HOST
-        self.smtp_port = settings.SMTP_PORT
-        self.smtp_username = settings.SMTP_USERNAME
-        self.smtp_password = settings.SMTP_PASSWORD
-        self.smtp_use_tls = settings.SMTP_USE_TLS
-        self.smtp_use_ssl = settings.SMTP_USE_SSL
-        self.from_name = settings.EMAIL_FROM_NAME
-        self.from_address = settings.EMAIL_FROM_ADDRESS or settings.SMTP_USERNAME
-        self.reply_to = settings.EMAIL_REPLY_TO or self.from_address
+    def __init__(self, user: Optional[User] = None):
+        """Initialize EmailService with user-specific SMTP settings (REQUIRED)
+        
+        Args:
+            user: User object with SMTP settings. MUST have SMTP configured.
+        
+        Raises:
+            ValueError: If user is None or doesn't have SMTP settings configured
+        """
+        # REQUIRE user-specific SMTP settings - NO GLOBAL FALLBACK
+        if not user:
+            raise ValueError("User is required for sending emails. Each user must configure their own SMTP settings.")
+        
+        if not (user.smtp_host and user.smtp_username and user.smtp_password):
+            raise ValueError(
+                f"User {user.email} must configure SMTP settings before sending emails. "
+                "Please go to Profile Settings > Email Configuration to set up your SMTP server."
+            )
+        
+        # Use ONLY user's SMTP settings
+        self.smtp_host = user.smtp_host
+        self.smtp_port = user.smtp_port or 587
+        self.smtp_username = user.smtp_username
+        self.smtp_password = user.smtp_password
+        self.smtp_use_tls = user.smtp_use_tls if user.smtp_use_tls is not None else True
+        self.smtp_use_ssl = user.smtp_use_ssl if user.smtp_use_ssl is not None else False
+        self.from_name = user.first_name or user.email
+        self.from_address = user.email
+        self.reply_to = user.email
+        self.is_user_smtp = True
+        
         self.tracking_domain = settings.EMAIL_TRACKING_DOMAIN
         self.tracking_enabled = settings.EMAIL_TRACKING_ENABLED
     
@@ -433,5 +454,6 @@ class EmailService:
         return html_content
 
 
-# Global email service instance
-email_service = EmailService()
+# NOTE: EmailService now requires a user parameter with SMTP settings
+# No global instance can be created. Create instances per-user:
+# email_service = EmailService(user=current_user)

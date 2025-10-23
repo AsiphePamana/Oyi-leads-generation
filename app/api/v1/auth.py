@@ -89,13 +89,18 @@ def login_user(user_credentials: UserLogin, db: Session = Depends(get_db)):
         "token_type": "bearer"
     }
 
+
 @router.get("/me")
-def get_current_user_info(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Get current user information with package status."""
+def get_current_user_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Get current authenticated user information with package status
     
+    This endpoint is called by the frontend after login to verify authentication
+    and get user profile data including package information.
+    """
     # Get user's organization and package info
     user_org = db.query(UserOrganization).filter(
-        UserOrganization.user_id == current_user.id
+        UserOrganization.user_id == current_user.id,
+        UserOrganization.is_active == True
     ).first()
     
     package_info = None
@@ -116,24 +121,10 @@ def get_current_user_info(current_user: User = Depends(get_current_user), db: Se
                     "id": package.id,
                     "name": package.name,
                     "display_name": package.display_name,
-                    "is_trial": package.is_trial,
-                    "features": {
-                        "google_maps_scraping": package.allow_google_maps,
-                        "linkedin_scraping": package.allow_linkedin,
-                        "facebook_scraping": package.allow_facebook,
-                        "ai_email_generation": package.ai_email_generation,
-                        "ai_response_analysis": package.ai_response_analysis,
-                        "ai_lead_scoring": package.ai_lead_scoring
-                    },
-                    "quotas": {
-                        "lead_generation_limit": package.lead_generation_limit,
-                        "email_sending_limit": package.email_sending_limit,
-                        "team_members_limit": package.team_members_limit,
-                        "campaigns_limit": package.campaigns_limit
-                    }
+                    "is_trial": package.is_trial
                 }
     
-    # Check for pending package requests (check for ALL users, not just those with orgs)
+    # Check for pending package requests
     from app.models.package_request import PackageRequest, RequestStatus
     pending_request = db.query(PackageRequest).filter(
         PackageRequest.user_id == current_user.id,
@@ -155,9 +146,12 @@ def get_current_user_info(current_user: User = Depends(get_current_user), db: Se
         "first_name": current_user.first_name,
         "last_name": current_user.last_name,
         "company_name": current_user.company_name,
-        "role": current_user.role,
+        "role": current_user.role.value if hasattr(current_user.role, 'value') else str(current_user.role),
         "is_active": current_user.is_active,
-        "is_superuser": current_user.role == "super_admin",  # Check if role is super_admin
+        "is_email_verified": current_user.is_email_verified,
+        "created_at": current_user.created_at.isoformat() if current_user.created_at else None,
+        "updated_at": current_user.updated_at.isoformat() if current_user.updated_at else None,
+        "is_superuser": current_user.role == "super_admin",
         "has_approved_package": has_approved_package,
         "package": package_info,
         "pending_package_request": pending_package_request,

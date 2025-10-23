@@ -17,6 +17,7 @@ from app.schemas.invitation import (
     InvitationAccept,
     InvitationListResponse
 )
+from app.services.quota_service import QuotaService, QuotaExceededError
 
 router = APIRouter()
 
@@ -27,6 +28,22 @@ def invite_to_organization(
     current_user: User = Depends(get_current_user)
 ):
     """Invite a user to join an organization"""
+    
+    # Check team member quota before inviting
+    quota_service = QuotaService(db)
+    try:
+        quota_service.check_team_member_quota(current_user, invitation.organization_id)
+    except QuotaExceededError as e:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "message": e.message,
+                "quota_type": e.quota_type,
+                "current": e.current,
+                "limit": e.limit,
+                "upgrade_required": True
+            }
+        )
     
     # Check if current user can invite to this organization
     user_org = db.query(UserOrganization).filter(

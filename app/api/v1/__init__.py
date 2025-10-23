@@ -9,6 +9,7 @@ from .lead_sources import router as lead_sources_router
 from .lead_notes import router as lead_notes_router
 from .campaigns import router as campaigns_router
 from .email_templates import router as email_templates_router
+from .admin_quotas import router as admin_quotas_router
 
 api_router = APIRouter()
 
@@ -22,3 +23,4 @@ api_router.include_router(lead_sources_router, prefix="/lead-sources", tags=["le
 api_router.include_router(lead_notes_router, prefix="/lead-notes", tags=["lead-notes"])
 api_router.include_router(campaigns_router, prefix="/campaigns", tags=["campaigns"])
 api_router.include_router(email_templates_router, prefix="/templates", tags=["templates"])
+api_router.include_router(admin_quotas_router, prefix="/admin", tags=["admin-quotas"])

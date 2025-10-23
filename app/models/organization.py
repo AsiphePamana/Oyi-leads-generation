@@ -27,6 +27,12 @@ class Organization(Base):
     lead_generation_limit = Column(Integer, default=1000)
     email_sending_limit = Column(Integer, default=1000)
     
+    # Quota usage tracking
+    email_quota_used = Column(Integer, default=0, nullable=False)
+    lead_quota_used = Column(Integer, default=0, nullable=False)
+    ai_quota_used = Column(Integer, default=0, nullable=False)
+    scraping_quota_used = Column(Integer, default=0, nullable=False)
+    
     # Relationships
     package = relationship("Package", foreign_keys=[package_id])
     user_organizations = relationship("UserOrganization", back_populates="organization")

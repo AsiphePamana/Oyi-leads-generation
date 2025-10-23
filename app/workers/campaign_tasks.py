@@ -20,7 +20,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-@celery_app.task(bind=True)
+@celery_app.task(bind=True, queue='campaigns')
 def start_campaign(self, campaign_id: int) -> Dict[str, Any]:
     """
     Start a campaign by creating email send records and queuing batch tasks

@@ -7,7 +7,7 @@ import logging
 
 from app.core.celery_app import celery_app
 from app.core.database import get_db
-from app.services.email_service import email_service
+from app.services.email_service import EmailService
 from app.models.email_send import EmailSend, EmailStatus
 from app.models.email_event import EmailEvent, EventType
 from app.models.campaign import Campaign, CampaignStatus
@@ -59,10 +59,18 @@ def send_single_email(self, email_send_id: int) -> Dict[str, Any]:
         lead = db.query(Lead).filter(Lead.id == email_send.lead_id).first()
         user = db.query(User).filter(User.id == campaign.created_by_id).first()
         organization = db.query(Organization).filter(Organization.id == campaign.organization_id).first()
-        template = db.query(EmailTemplate).filter(EmailTemplate.id == campaign.email_template_id).first()
         
-        if not all([campaign, lead, user, organization, template]):
+        # Template is optional - campaign might use direct content
+        template = None
+        if campaign.email_template_id:
+            template = db.query(EmailTemplate).filter(EmailTemplate.id == campaign.email_template_id).first()
+        
+        if not all([campaign, lead, user, organization]):
             raise Exception("Missing required data for email sending")
+        
+        # Create user-specific EmailService instance
+        # This will use the user's SMTP settings if configured, otherwise global settings
+        email_service = EmailService(user=user)
         
         # Prepare template variables
         variables = email_service.prepare_email_variables(lead, user, organization, email_send)
@@ -72,8 +80,7 @@ def send_single_email(self, email_send_id: int) -> Dict[str, Any]:
         rendered_html = email_service.render_template_content(email_send.html_content or "", variables) if email_send.html_content else None
         rendered_text = email_service.render_template_content(email_send.text_content or "", variables) if email_send.text_content else None
         
-        # Send email synchronously (Celery tasks should be sync)
-        # Use the campaign creator's email as reply-to
+        # Send email synchronously using user's SMTP settings
         result = email_service.send_email_sync(
             to_email=email_send.recipient_email,
             to_name=email_send.recipient_name or lead.full_name,
@@ -209,43 +216,29 @@ def send_campaign_batch(self, campaign_id: int, email_send_ids: List[int]) -> Di
         results = {
             "campaign_id": campaign_id,
             "batch_size": len(email_send_ids),
-            "successful": 0,
-            "failed": 0,
+            "queued": 0,
             "errors": []
         }
         
-        # Process each email in the batch
+        # Process each email in the batch - queue them asynchronously
         for email_send_id in email_send_ids:
             try:
-                # Queue individual email task
-                task_result = send_single_email.delay(email_send_id)
-                
-                # Wait for result (with timeout)
-                result = task_result.get(timeout=30)
-                
-                if result.get("success"):
-                    results["successful"] += 1
-                else:
-                    results["failed"] += 1
-                    results["errors"].append({
-                        "email_send_id": email_send_id,
-                        "error": result.get("error", "Unknown error")
-                    })
+                # Queue individual email task (fire and forget - don't wait for result)
+                send_single_email.delay(email_send_id)
+                results["queued"] += 1
                     
             except Exception as e:
-                results["failed"] += 1
                 results["errors"].append({
                     "email_send_id": email_send_id,
                     "error": str(e)
                 })
-                logger.error(f"Error processing email {email_send_id}: {str(e)}")
+                logger.error(f"Error queuing email {email_send_id}: {str(e)}")
         
-        # Update campaign statistics
-        campaign.emails_delivered += results["successful"]  # Assume delivered for now
-        campaign.calculate_rates()
+        # Note: Campaign statistics will be updated by individual email tasks
+        # when emails are actually sent
         db.commit()
         
-        logger.info(f"Batch completed for campaign {campaign_id}: {results['successful']} successful, {results['failed']} failed")
+        logger.info(f"Batch queued for campaign {campaign_id}: {results['queued']} emails queued, {len(results['errors'])} errors")
         
         return results
         
