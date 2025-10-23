@@ -92,7 +92,10 @@ export const CampaignAnalytics: React.FC<CampaignAnalyticsProps> = ({
       
       if (sendsResponse.ok) {
         const sendsData = await sendsResponse.json();
+        console.log('[CampaignAnalytics] Email sends response:', sendsData);
         setEmailSends(sendsData.email_sends || []);
+      } else {
+        console.error('[CampaignAnalytics] Failed to fetch email sends:', sendsResponse.status, await sendsResponse.text());
       }
       
     } catch (error) {

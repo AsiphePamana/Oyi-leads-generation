@@ -28,7 +28,15 @@ import {
 } from 'lucide-react';
 
 interface QuotaInfo {
-  campaigns: { current: number; limit: number; exceeded: boolean };
+  has_package: boolean;
+  package: any;
+  quotas: {
+    campaigns: { current: number; limit: number; remaining: number; exceeded: boolean };
+    leads: { current: number; limit: number; remaining: number; exceeded: boolean };
+    emails: { current: number; limit: number; remaining: number; exceeded: boolean };
+    team_members: { current: number; limit: number; remaining: number; exceeded: boolean };
+  };
+  features: any;
 }
 
 interface CampaignProgress {
@@ -216,6 +224,58 @@ export const CampaignsEnhanced: React.FC = () => {
     }
   };
 
+  const handleDeleteCampaign = async (campaignId: number) => {
+    if (!window.confirm('Are you sure you want to delete this campaign? This action cannot be undone.')) {
+      return;
+    }
+    try {
+      await campaignApi.deleteCampaign(campaignId);
+      showSuccess('Campaign deleted successfully');
+      fetchCampaigns();
+    } catch (err: any) {
+      showError(err.message || 'Failed to delete campaign');
+    }
+  };
+
+  const handleCreateCampaign = async (campaignData: any) => {
+    if (!organizationId) {
+      showError('Organization ID is required');
+      return;
+    }
+
+    try {
+      const payload = {
+        name: campaignData.name,
+        subject: campaignData.subject,
+        body: campaignData.body,
+        organization_id: organizationId,
+        target_lead_ids: JSON.stringify(campaignData.selectedLeads),
+        email_template_id: campaignData.templateId,
+        send_immediately: campaignData.sendImmediately || false,
+        scheduled_at: campaignData.scheduledAt,
+      };
+
+      const response = await campaignApi.createCampaign(payload);
+      showSuccess('Campaign created successfully!');
+      
+      // If send immediately, start the campaign
+      if (campaignData.sendImmediately && response.data.id) {
+        try {
+          await campaignApi.startCampaign(response.data.id);
+          showSuccess('Campaign started!');
+        } catch (err: any) {
+          showError('Campaign created but failed to start: ' + (err.message || 'Unknown error'));
+        }
+      }
+      
+      setShowCreateWizard(false);
+      setPreSelectedLeads([]);
+      fetchCampaigns();
+    } catch (err: any) {
+      showError(err.message || 'Failed to create campaign');
+    }
+  };
+
   const calculateOpenRate = (campaign: Campaign): string => {
     if (!campaign.emails_sent || campaign.emails_sent === 0) return '0.0';
     return ((campaign.emails_opened || 0) / campaign.emails_sent * 100).toFixed(1);
@@ -260,17 +320,25 @@ export const CampaignsEnhanced: React.FC = () => {
         </div>
 
         {/* Quota Warning */}
-        {quotaInfo?.campaigns.exceeded && (
+        {quotaInfo?.quotas?.campaigns?.exceeded && (
           <Card className="border-orange-200 bg-orange-50">
             <CardContent className="pt-4">
               <div className="flex items-start gap-3">
-                <AlertCircle className="h-5 w-5 text-orange-600 flex-shrink-0 mt-0.5" />
+                <AlertCircle className="h-5 w-5 text-orange-600" />
                 <div>
                   <h4 className="font-semibold text-orange-900">Campaign Limit Reached</h4>
                   <p className="text-sm text-orange-700 mt-1">
-                    You've reached your campaign limit ({quotaInfo.campaigns.current}/{quotaInfo.campaigns.limit}). 
+                    You've reached your campaign limit ({quotaInfo.quotas.campaigns.current}/{quotaInfo.quotas.campaigns.limit}). 
                     Upgrade your plan to create more campaigns.
                   </p>
+                  <Button 
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => window.location.href = '/packages'}
+                  >
+                    View Upgrade Options
+                  </Button>
                 </div>
               </div>
             </CardContent>
@@ -434,6 +502,15 @@ export const CampaignsEnhanced: React.FC = () => {
                                 <Edit className="h-4 w-4" />
                               </Button>
                               <Button 
+                                variant="outline" 
+                                size="sm"
+                                title="Delete campaign"
+                                onClick={() => handleDeleteCampaign(campaign.id)}
+                                className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                              <Button 
                                 variant="default" 
                                 size="sm"
                                 onClick={() => handleSendCampaign(campaign.id)}
@@ -442,6 +519,17 @@ export const CampaignsEnhanced: React.FC = () => {
                                 Send
                               </Button>
                             </>
+                          )}
+                          {(campaign.status === 'completed' || campaign.status === 'cancelled') && (
+                            <Button 
+                              variant="outline" 
+                              size="sm"
+                              title="Delete campaign"
+                              onClick={() => handleDeleteCampaign(campaign.id)}
+                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
                           )}
                           {(campaign.status === 'sending' || campaign.status === 'running') && (
                             <Button 
@@ -527,12 +615,7 @@ export const CampaignsEnhanced: React.FC = () => {
                   setShowCreateWizard(false);
                   setPreSelectedLeads([]);
                 }}
-                onSave={() => {
-                  setShowCreateWizard(false);
-                  setPreSelectedLeads([]);
-                  fetchCampaigns();
-                  showSuccess('Campaign created successfully!');
-                }}
+                onSave={handleCreateCampaign}
               />
             </div>
           </div>

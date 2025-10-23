@@ -167,11 +167,20 @@ export const campaignApi = {
   startCampaign: (id: number) =>
     api.post<{ message: string; status: string }>(`/campaigns/${id}/actions`, { action: 'start' }),
 
-  // Get quota info (stub - returns mock data)
+  // Get quota info
   getQuotaInfo: (organizationId: number) => 
-    Promise.resolve({
-      campaigns: { current: 0, limit: 100, exceeded: false }
-    }),
+    api.get<{
+      has_package: boolean;
+      package: any;
+      quotas: {
+        campaigns: { current: number; limit: number; remaining: number; exceeded: boolean };
+        leads: { current: number; limit: number; remaining: number; exceeded: boolean };
+        emails: { current: number; limit: number; remaining: number; exceeded: boolean };
+        team_members: { current: number; limit: number; remaining: number; exceeded: boolean };
+      };
+      features: any;
+    }>(`/campaigns/quotas?organization_id=${organizationId}`)
+      .then(response => response.data),
 };
 
 export default campaignApi;
