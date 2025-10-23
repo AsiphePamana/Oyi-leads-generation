@@ -4,6 +4,7 @@ import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Check, Zap, Crown, Rocket, Loader2, Clock } from 'lucide-react';
+import { ContactSalesForm } from '../components/forms/ContactSalesForm';
 
 interface PackageData {
   id: number;
@@ -50,6 +51,8 @@ export const Packages: React.FC = () => {
   const [requesting, setRequesting] = useState<number | null>(null);
   const [pendingRequests, setPendingRequests] = useState<PackageRequest[]>([]);
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
+  const [showContactSales, setShowContactSales] = useState(false);
+  const [contactSalesPackage, setContactSalesPackage] = useState('');
 
   useEffect(() => {
     fetchPackages();
@@ -238,18 +241,27 @@ export const Packages: React.FC = () => {
                   <CardDescription className="mt-2">{pkg.description}</CardDescription>
                   
                   <div className="mt-4">
-                    <div className="flex items-baseline">
-                      <span className="text-4xl font-bold text-gray-900">
-                        ${price}
-                      </span>
-                      <span className="text-gray-600 ml-2">
-                        /{billingCycle === 'monthly' ? 'month' : 'year'}
-                      </span>
-                    </div>
-                    {billingCycle === 'yearly' && (
-                      <p className="text-sm text-green-600 mt-1">
-                        Save ${(pkg.price_monthly * 12 - pkg.price_yearly).toFixed(2)} per year
-                      </p>
+                    {pkg.name.toLowerCase().includes('enterprise') ? (
+                      <div>
+                        <div className="text-2xl font-bold text-gray-900">Custom Pricing</div>
+                        <p className="text-sm text-gray-600 mt-1">Contact sales for pricing</p>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-baseline">
+                          <span className="text-4xl font-bold text-gray-900">
+                            ${price}
+                          </span>
+                          <span className="text-gray-600 ml-2">
+                            /{billingCycle === 'monthly' ? 'month' : 'year'}
+                          </span>
+                        </div>
+                        {billingCycle === 'yearly' && (
+                          <p className="text-sm text-green-600 mt-1">
+                            Save ${(pkg.price_monthly * 12 - pkg.price_yearly).toFixed(2)} per year
+                          </p>
+                        )}
+                      </>
                     )}
                   </div>
                 </CardHeader>
@@ -346,6 +358,16 @@ export const Packages: React.FC = () => {
                           <Check className="h-4 w-4 mr-2" />
                           Approved
                         </Button>
+                      ) : pkg.name.toLowerCase().includes('enterprise') ? (
+                        <Button
+                          className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
+                          onClick={() => {
+                            setContactSalesPackage(pkg.display_name);
+                            setShowContactSales(true);
+                          }}
+                        >
+                          Contact Sales
+                        </Button>
                       ) : (
                         <Button
                           className="w-full bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
@@ -376,12 +398,25 @@ export const Packages: React.FC = () => {
         <div className="text-center mt-12">
           <p className="text-gray-600">
             Need help choosing? {' '}
-            <a href="mailto:support@oyileadgen.com" className="text-blue-600 hover:underline font-medium">
+            <button
+              onClick={() => {
+                setContactSalesPackage('Enterprise');
+                setShowContactSales(true);
+              }}
+              className="text-blue-600 hover:underline font-medium"
+            >
               Contact our sales team
-            </a>
+            </button>
           </p>
         </div>
       </div>
+
+      {/* Contact Sales Modal */}
+      <ContactSalesForm
+        isOpen={showContactSales}
+        onClose={() => setShowContactSales(false)}
+        packageName={contactSalesPackage}
+      />
     </DashboardLayout>
   );
 };

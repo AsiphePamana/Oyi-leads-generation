@@ -67,27 +67,26 @@ class EmailService:
     
     @staticmethod
     def send_team_invitation(
-        email: str, 
-        token: str, 
-        team_name: str,
-        organization_name: str,
+        to_email: str,
+        first_name: str,
         invited_by_name: str,
-        role: str,
+        organization_name: str,
+        invitation_link: str,
         message: Optional[str] = None
     ) -> bool:
         """Send team invitation email"""
-        invitation_url = f"http://localhost:3000/accept-invitation?token={token}"
         
-        # Mock email sending
+        # Mock email sending (in production, use real email service)
         logger.info(f"📧 MOCK EMAIL - Team Invitation")
-        logger.info(f"   To: {email}")
-        logger.info(f"   Subject: Invitation to join {team_name} team")
-        logger.info(f"   Organization: {organization_name}")
+        logger.info(f"   To: {to_email}")
+        logger.info(f"   Subject: You've been invited to join {organization_name}")
+        logger.info(f"   Recipient: {first_name}")
         logger.info(f"   Invited by: {invited_by_name}")
-        logger.info(f"   Role: {role}")
-        logger.info(f"   Invitation URL: {invitation_url}")
+        logger.info(f"   Organization: {organization_name}")
+        logger.info(f"   Invitation URL: {invitation_link}")
         if message:
-            logger.info(f"   Message: {message}")
+            logger.info(f"   Personal Message: {message}")
+        logger.info(f"   ✅ Email logged (mock mode)")
         
         return True
 
@@ -105,6 +104,87 @@ class EmailService:
         logger.info(f"   From: {from_email or 'noreply@oyileads.com'}")
         logger.info(f"   Subject: {subject}")
         logger.info(f"   Body: {body[:100]}...")
+        
+        return True
+
+    @staticmethod
+    def send_enterprise_inquiry(
+        to_emails: list,
+        cc_emails: list,
+        package_name: str,
+        company_name: str,
+        industry: str,
+        company_size: str,
+        team_members: str,
+        lead_volume: str,
+        email_volume: str,
+        contact_name: str,
+        contact_email: str,
+        phone: Optional[str],
+        additional_requirements: Optional[str],
+        submitted_by_user_id: int,
+        submitted_by_email: str
+    ) -> bool:
+        """Send enterprise inquiry email to sales team"""
+        
+        logger.info(f"📧 MOCK EMAIL - Enterprise Inquiry")
+        logger.info(f"   To: {', '.join(to_emails)}")
+        logger.info(f"   CC: {', '.join(cc_emails)}")
+        logger.info(f"   Subject: Enterprise Package Inquiry - {company_name}")
+        logger.info(f"")
+        logger.info(f"   COMPANY INFORMATION:")
+        logger.info(f"   ━━━━━━━━━━━━━━━━━━━━━")
+        logger.info(f"   Company Name: {company_name}")
+        logger.info(f"   Industry: {industry}")
+        logger.info(f"   Company Size: {company_size}")
+        logger.info(f"")
+        logger.info(f"   USAGE REQUIREMENTS:")
+        logger.info(f"   ━━━━━━━━━━━━━━━━━━━━━")
+        logger.info(f"   Sales/Marketing Team Members: {team_members}")
+        logger.info(f"   Current Lead Volume: {lead_volume} per month")
+        logger.info(f"   Expected Email Volume: {email_volume} per month")
+        logger.info(f"")
+        logger.info(f"   CONTACT DETAILS:")
+        logger.info(f"   ━━━━━━━━━━━━━━━━━━━━━")
+        logger.info(f"   Name: {contact_name}")
+        logger.info(f"   Email: {contact_email}")
+        logger.info(f"   Phone: {phone or 'Not provided'}")
+        logger.info(f"")
+        if additional_requirements:
+            logger.info(f"   Additional Requirements:")
+            logger.info(f"   {additional_requirements}")
+            logger.info(f"")
+        logger.info(f"   Submitted by User ID: {submitted_by_user_id}")
+        logger.info(f"   Submitted by Email: {submitted_by_email}")
+        logger.info(f"   ✅ Email logged (mock mode)")
+        
+        return True
+
+    @staticmethod
+    def send_enterprise_inquiry_confirmation(
+        to_email: str,
+        contact_name: str,
+        company_name: str
+    ) -> bool:
+        """Send confirmation email to user who submitted inquiry"""
+        
+        logger.info(f"📧 MOCK EMAIL - Enterprise Inquiry Confirmation")
+        logger.info(f"   To: {to_email}")
+        logger.info(f"   Subject: Thank You for Your Interest in OYI Drive Enterprise")
+        logger.info(f"   ")
+        logger.info(f"   Dear {contact_name},")
+        logger.info(f"   ")
+        logger.info(f"   Thank you for your interest in OYI Drive Enterprise package for {company_name}.")
+        logger.info(f"   ")
+        logger.info(f"   Our sales team has received your inquiry and will review your requirements.")
+        logger.info(f"   We'll get back to you within 24 hours at {to_email}.")
+        logger.info(f"   ")
+        logger.info(f"   For urgent inquiries, you can reach us at:")
+        logger.info(f"   Email: sales@sics.co.za")
+        logger.info(f"   ")
+        logger.info(f"   Best regards,")
+        logger.info(f"   OYI Drive Sales Team")
+        logger.info(f"   ✅ Confirmation email logged (mock mode)")
         
         return True
 

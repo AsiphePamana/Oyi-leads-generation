@@ -109,7 +109,7 @@ function App() {
       <div className="container">
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-            <h1>🚀 Oyi Lead Generator Dashboard</h1>
+            <h1>🚀 OYI Drive Dashboard</h1>
             <button className="btn btn-outline" onClick={handleLogout}>
               Logout
             </button>
@@ -161,7 +161,7 @@ function App() {
     <div className="container">
       <div className="card" style={{ maxWidth: '400px', margin: '50px auto' }}>
         <div className="text-center mb-4">
-          <h1>🚀 Oyi Lead Generator</h1>
+          <h1>🚀 OYI Drive</h1>
           <p>{currentView === 'login' ? 'Sign in to your account' : 'Create your account'}</p>
         </div>
 

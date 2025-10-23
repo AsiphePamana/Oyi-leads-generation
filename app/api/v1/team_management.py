@@ -17,11 +17,13 @@ from io import StringIO, BytesIO
 
 from app.core.database import get_db
 from app.core.permissions import get_current_user
+from app.core.email import email_service
 from app.models.user import User, UserRole
 from app.models.organization import Organization
 from app.models.associations import UserOrganization, OrganizationRole
 from app.models.invitation import Invitation, InvitationType, InvitationStatus
 from app.models.package import Package
+import re
 
 router = APIRouter()
 
@@ -30,9 +32,15 @@ class TeamMemberInviteRequest(BaseModel):
     """Request to invite a team member"""
     email: EmailStr
     organization_id: int
-    first_name: Optional[str] = None
-    last_name: Optional[str] = None
+    first_name: str  # Made required
+    last_name: str   # Made required
     message: Optional[str] = None
+    
+    @classmethod
+    def validate_email_format(cls, email: str) -> bool:
+        """Additional email validation"""
+        pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+        return re.match(pattern, email) is not None
 
 
 class TeamMemberStats(BaseModel):
@@ -235,7 +243,29 @@ async def invite_team_member(
     db.commit()
     db.refresh(invitation)
     
-    invitation_link = f"http://localhost:3000/accept-invite?token={token}"
+    # Generate invitation link
+    base_url = "http://localhost:3000"  # TODO: Get from config
+    invitation_link = f"{base_url}/accept-invite?token={token}"
+    
+    # Send invitation email
+    email_sent = False
+    email_error = None
+    
+    try:
+        email_service.send_team_invitation(
+            to_email=request.email,
+            first_name=request.first_name or "there",
+            invited_by_name=f"{current_user.first_name} {current_user.last_name}",
+            organization_name=org.name,
+            invitation_link=invitation_link,
+            message=request.message
+        )
+        email_sent = True
+    except Exception as e:
+        # Log error but don't fail the request
+        # The invitation is saved, they can resend later
+        email_error = str(e)
+        print(f"⚠️  Failed to send invitation email: {e}")
     
     return {
         "success": True,
@@ -252,7 +282,9 @@ async def invite_team_member(
             "current_members": current_count,
             "limit": team_members_limit,
             "remaining_slots": team_members_limit - current_count - 1  # -1 for pending invite
-        }
+        },
+        "email_sent": email_sent,
+        "email_error": email_error
     }
 
 

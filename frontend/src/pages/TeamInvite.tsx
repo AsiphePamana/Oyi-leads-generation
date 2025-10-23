@@ -78,8 +78,28 @@ export const TeamInvite: React.FC = () => {
       });
 
       console.log('[TeamInvite] Response status:', response.status);
-      const data = await response.json();
-      console.log('[TeamInvite] Response data:', data);
+      
+      // Get response text first, then try to parse as JSON
+      const responseText = await response.text();
+      console.log('[TeamInvite] Response text:', responseText);
+      
+      let data;
+      try {
+        data = JSON.parse(responseText);
+        console.log('[TeamInvite] Response data:', data);
+      } catch (jsonError) {
+        console.error('[TeamInvite] Failed to parse response as JSON:', jsonError);
+        
+        if (response.status >= 500) {
+          setError(`Server error occurred: ${responseText.substring(0, 100)}`);
+          setLoading(false);
+          return;
+        }
+        
+        setError('Unexpected response from server.');
+        setLoading(false);
+        return;
+      }
 
       if (response.ok) {
         setSuccess(true);
@@ -93,18 +113,84 @@ export const TeamInvite: React.FC = () => {
           window.location.href = '/team';
         }, 2000);
       } else {
-        // Handle error response
-        const errorMessage = typeof data.detail === 'string' 
-          ? data.detail 
-          : data.detail?.message || JSON.stringify(data.detail) || 'Failed to send invitation';
+        // Handle different error types with specific messages
+        let errorMessage = 'Failed to send invitation';
+        
+        if (response.status === 403) {
+          if (typeof data.detail === 'string' && data.detail.includes('organization owners')) {
+            errorMessage = "You don't have permission to invite team members. Only organization owners and admins can invite members.";
+          } else if (typeof data.detail === 'string' && data.detail.includes('access to this organization')) {
+            errorMessage = "You don't have access to this organization.";
+          } else {
+            errorMessage = 'Permission denied: ' + (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail));
+          }
+        } else if (response.status === 400) {
+          if (typeof data.detail === 'string') {
+            if (data.detail.includes('already a member')) {
+              errorMessage = 'This email is already a member of your organization.';
+            } else if (data.detail.includes('Pending invitation')) {
+              errorMessage = 'This person already has a pending invitation. Please wait for them to accept or cancel the existing invitation.';
+            } else if (data.detail.includes('Team member limit reached')) {
+              errorMessage = data.detail; // Show the full limit message
+            } else {
+              errorMessage = data.detail;
+            }
+          } else {
+            errorMessage = 'Invalid request: ' + JSON.stringify(data.detail);
+          }
+        } else if (response.status === 401) {
+          errorMessage = 'Your session has expired. Please log in again.';
+          setTimeout(() => window.location.href = '/login', 2000);
+        } else if (response.status === 404) {
+          errorMessage = 'Organization not found. Please refresh the page.';
+        } else if (response.status >= 500) {
+          errorMessage = 'Server error. Please try again later or contact support.';
+        } else {
+          errorMessage = typeof data.detail === 'string' 
+            ? data.detail 
+            : data.detail?.message || JSON.stringify(data.detail) || 'Failed to send invitation';
+        }
+        
         setError(errorMessage);
-        console.error('API Error Response:', data);
+        console.error('[TeamInvite] API Error Response:', {
+          status: response.status,
+          data: data,
+          message: errorMessage
+        });
       }
-    } catch (error) {
-      console.error('Error sending invitation:', error);
-      setError('An error occurred. Please try again. Check console for details.');
+    } catch (error: any) {
+      console.error('[TeamInvite] Network error:', error);
+      
+      // Handle network errors
+      if (error.name === 'TypeError' && error.message.includes('fetch')) {
+        setError('Unable to connect to server. Please check your internet connection and try again.');
+      } else if (error.message) {
+        setError(`Network error: ${error.message}`);
+      } else {
+        setError('An unexpected error occurred. Please try again.');
+      }
     } finally {
       setLoading(false);
+    }
+  };
+  
+  // Add field-level validation
+  const handleEmailBlur = (e: React.FocusEvent<HTMLInputElement>) => {
+    const email = e.target.value;
+    const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    
+    if (email && !emailPattern.test(email)) {
+      setError('Please enter a valid email address');
+    } else if (error && error.includes('valid email')) {
+      setError(''); // Clear email validation error
+    }
+  };
+  
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    // Clear error when user starts typing
+    if (error) {
+      setError('');
     }
   };
 

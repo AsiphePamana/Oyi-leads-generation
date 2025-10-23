@@ -69,7 +69,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
       {/* Sidebar */}
       <div className="fixed inset-y-0 left-0 z-50 w-64 bg-gradient-sidebar shadow-2xl">
         <div className="flex h-16 items-center justify-center border-b border-purple-600/30">
-          <h1 className="text-xl font-bold text-white">Oyi Lead Generator</h1>
+          <h1 className="text-xl font-bold text-white">OYI Drive</h1>
         </div>
         
         <nav className="mt-8 px-4">
