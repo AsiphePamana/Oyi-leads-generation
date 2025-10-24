@@ -9,14 +9,17 @@ from typing import Optional
 from pydantic import BaseModel, EmailStr
 from datetime import datetime, timezone, timedelta
 import secrets
+import logging
 
 from app.core.database import get_db
 from app.core.permissions import require_super_admin
 from app.core.security import get_password_hash
+from app.core.email import EmailService
 from app.models.user import User, UserRole
 from app.models.invitation import Invitation, InvitationType, InvitationStatus
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class SuperAdminInviteRequest(BaseModel):
@@ -113,12 +116,26 @@ async def invite_super_admin(
         print(f"Full traceback: {error_detail}")
         raise HTTPException(status_code=500, detail=f"Error creating invitation: {str(e)}")
     
-    # In production, send email here
+    # Send invitation email via SMTP
     invitation_link = f"http://localhost:3000/accept-super-admin-invite?token={token}"
+    
+    email_sent = EmailService.send_super_admin_invitation(
+        to_email=request.email,
+        invitation_link=invitation_link,
+        invited_by_name=f"{current_user.first_name} {current_user.last_name}" if current_user.first_name else current_user.email,
+        first_name=request.first_name,
+        last_name=request.last_name
+    )
+    
+    if email_sent:
+        logger.info(f"✅ Super Admin invitation email sent to {request.email}")
+    else:
+        logger.warning(f"⚠️ Super Admin invitation created but email failed to send to {request.email}")
     
     return {
         "success": True,
         "message": f"Super Admin invitation sent to {request.email}",
+        "email_sent": email_sent,
         "invitation": {
             "id": invitation.id,
             "email": request.email,

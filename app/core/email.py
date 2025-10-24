@@ -166,6 +166,68 @@ class EmailService:
         logger.info(f"   Body: {body[:100]}...")
         
         return True
+    
+    @staticmethod
+    def send_super_admin_invitation(
+        to_email: str,
+        invitation_link: str,
+        invited_by_name: str,
+        first_name: Optional[str] = None,
+        last_name: Optional[str] = None
+    ) -> bool:
+        """Send Super Admin invitation email via SMTP"""
+        
+        recipient_name = first_name or to_email.split('@')[0]
+        
+        subject = "Invitation to Become a Super Admin - OYI Drive"
+        
+        body = f"""Dear {recipient_name},
+
+You have been invited to become a Super Admin for OYI Drive Lead Generation Platform.
+
+═══════════════════════════════════════════════
+
+INVITATION DETAILS:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Invited by: {invited_by_name}
+Role: Super Administrator
+Access Level: Full System Access
+
+WHAT IS A SUPER ADMIN?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+As a Super Admin, you will have:
+✓ Full access to the platform
+✓ Ability to manage all organizations
+✓ Control over system settings
+✓ User management capabilities
+✓ Access to analytics and reports
+
+ACCEPT YOUR INVITATION:
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Click the link below to accept this invitation and set your password:
+
+{invitation_link}
+
+⏰ This invitation will expire in 7 days.
+
+═══════════════════════════════════════════════
+
+If you did not expect this invitation or have any questions, 
+please contact {invited_by_name}.
+
+Best regards,
+OYI Drive Team
+
+═══════════════════════════════════════════════
+This is an automated message. Please do not reply to this email.
+"""
+        
+        return EmailService._send_smtp_email(
+            to_emails=[to_email],
+            subject=subject,
+            body=body,
+            is_html=False
+        )
 
     @staticmethod
     def send_enterprise_inquiry(

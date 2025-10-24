@@ -24,7 +24,7 @@ class ExtendTrialRequest(BaseModel):
 
 @router.get("/trials/expiring")
 async def get_expiring_trials(
-    days: int = 3,
+    days: int = 30,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_super_admin)
 ):
@@ -36,15 +36,18 @@ async def get_expiring_trials(
     for org in expiring_orgs:
         trial_info = trial_service.check_trial_expiration(db, org)
         results.append({
-            "organization_id": org.id,
-            "organization_name": org.name,
-            "days_remaining": trial_info["days_remaining"],
-            "trial_end_date": trial_info["trial_end_date"]
+            "id": org.id,
+            "name": org.name,
+            "trial_start_date": org.trial_start_date.isoformat() if org.trial_start_date else None,
+            "trial_end_date": org.trial_end_date.isoformat() if org.trial_end_date else None,
+            "days_remaining": trial_info.get("days_remaining", 0),
+            "is_trial_expired": org.is_trial_expired,
+            "package_name": org.package.display_name if org.package else "Trial"
         })
     
     return {
         "success": True,
-        "expiring_trials": results,
+        "organizations": results,
         "count": len(results)
     }
 
@@ -126,11 +129,116 @@ async def get_trial_stats(
     # Get expiring soon (3 days)
     expiring_soon = len(trial_service.get_expiring_trials(db, 3))
     
+    # Calculate conversion rate
+    total_trials = db.query(Organization).filter(
+        Organization.trial_start_date.isnot(None)
+    ).count()
+    
+    # Converted = organizations that had trial and now have paid package
+    converted = db.query(Organization).filter(
+        Organization.trial_start_date.isnot(None),
+        Organization.package_id.isnot(None),
+        Organization.is_trial_expired == False
+    ).count()
+    
+    conversion_rate = round((converted / total_trials * 100), 1) if total_trials > 0 else 0
+    
     return {
         "success": True,
-        "stats": {
-            "active_trials": active_trials,
-            "expired_trials": expired_trials,
-            "expiring_soon_3_days": expiring_soon
-        }
+        "active_trials": active_trials,
+        "expired_trials": expired_trials,
+        "expiring_soon": expiring_soon,
+        "total_conversions": converted,
+        "conversion_rate": conversion_rate
+    }
+
+
+@router.get("/trials/active")
+async def get_active_trials(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin)
+):
+    """Get list of all active trial organizations (Super Admin only)"""
+    
+    organizations = db.query(Organization).filter(
+        Organization.trial_end_date.isnot(None),
+        Organization.is_trial_expired == False
+    ).all()
+    
+    results = []
+    for org in organizations:
+        trial_info = trial_service.check_trial_expiration(db, org)
+        results.append({
+            "id": org.id,
+            "name": org.name,
+            "trial_start_date": org.trial_start_date.isoformat() if org.trial_start_date else None,
+            "trial_end_date": org.trial_end_date.isoformat() if org.trial_end_date else None,
+            "days_remaining": trial_info.get("days_remaining", 0),
+            "is_trial_expired": org.is_trial_expired,
+            "package_name": org.package.display_name if org.package else "Trial"
+        })
+    
+    return {
+        "success": True,
+        "organizations": results,
+        "count": len(results)
+    }
+
+
+@router.get("/trials/expired")
+async def get_expired_trials(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin)
+):
+    """Get list of expired trial organizations (Super Admin only)"""
+    
+    organizations = db.query(Organization).filter(
+        Organization.is_trial_expired == True
+    ).order_by(Organization.trial_end_date.desc()).all()
+    
+    results = []
+    for org in organizations:
+        trial_info = trial_service.check_trial_expiration(db, org)
+        results.append({
+            "id": org.id,
+            "name": org.name,
+            "trial_start_date": org.trial_start_date.isoformat() if org.trial_start_date else None,
+            "trial_end_date": org.trial_end_date.isoformat() if org.trial_end_date else None,
+            "days_remaining": trial_info.get("days_remaining", 0),
+            "is_trial_expired": org.is_trial_expired,
+            "package_name": org.package.display_name if org.package else "Expired"
+        })
+    
+    return {
+        "success": True,
+        "organizations": results,
+        "count": len(results)
+    }
+
+
+@router.post("/trials/extend/{org_id}")
+async def extend_trial_by_id(
+    org_id: int,
+    extension_days: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin)
+):
+    """Extend trial period for organization by ID (Super Admin only)"""
+    
+    if extension_days <= 0:
+        raise HTTPException(status_code=400, detail="Extension days must be positive")
+    
+    if extension_days > 90:
+        raise HTTPException(status_code=400, detail="Cannot extend trial by more than 90 days at once")
+    
+    result = trial_service.extend_trial(db, org_id, extension_days)
+    
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("error"))
+    
+    return {
+        "success": True,
+        "message": f"Trial extended by {extension_days} days",
+        "organization_id": org_id,
+        "new_end_date": result.get("new_end_date")
     }

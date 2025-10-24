@@ -46,6 +46,8 @@ class Package(Base):
     allow_webhooks = Column(Boolean, default=False)
     allow_custom_integrations = Column(Boolean, default=False)
     priority_support = Column(Boolean, default=False)
+    dedicated_account_manager = Column(Boolean, default=False)
+    white_label_options = Column(Boolean, default=False)
     
     # Additional features stored as JSON
     features = Column(JSON, default=dict)
@@ -89,7 +91,9 @@ class Package(Base):
                 "api_access": self.allow_api_access,
                 "webhooks": self.allow_webhooks,
                 "custom_integrations": self.allow_custom_integrations,
-                "priority_support": self.priority_support
+                "priority_support": self.priority_support,
+                "dedicated_account_manager": self.dedicated_account_manager,
+                "white_label_options": self.white_label_options
             },
             "is_active": self.is_active,
             "is_default": self.is_default,

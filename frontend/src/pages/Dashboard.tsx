@@ -177,7 +177,18 @@ export const Dashboard: React.FC = () => {
                 <Building2 className="h-6 w-6 text-indigo-600" />
                 <div>
                   <p className="text-sm text-gray-600">Active Organization</p>
-                  <p className="text-lg font-semibold text-gray-900">{activeOrganization.name}</p>
+                  <div className="flex items-center gap-3">
+                    <p className="text-lg font-semibold text-gray-900">{activeOrganization.name}</p>
+                    {activeOrganization.is_trial && activeOrganization.trial_days_remaining !== undefined && (
+                      <span className={`px-3 py-1 rounded-full text-sm font-semibold ${
+                        activeOrganization.trial_days_remaining <= 3 ? 'bg-red-100 text-red-700' :
+                        activeOrganization.trial_days_remaining <= 7 ? 'bg-orange-100 text-orange-700' :
+                        'bg-blue-100 text-blue-700'
+                      }`}>
+                        🎁 Free Trial: {activeOrganization.trial_days_remaining} {activeOrganization.trial_days_remaining === 1 ? 'day' : 'days'} left
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
               {stats.organizations.length > 1 && (

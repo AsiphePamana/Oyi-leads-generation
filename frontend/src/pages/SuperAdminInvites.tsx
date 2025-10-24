@@ -42,10 +42,10 @@ export const SuperAdminInvites: React.FC = () => {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
       
       const [adminsResponse, invitesResponse] = await Promise.all([
-        fetch('http://localhost:8000/api/v1/super-admin/super-admins', {
+        fetch('/api/v1/super-admin/super-admins', {
           headers: { 'Authorization': `Bearer ${token}` }
         }),
-        fetch('http://localhost:8000/api/v1/super-admin/super-admin-invitations', {
+        fetch('/api/v1/super-admin/super-admin-invitations', {
           headers: { 'Authorization': `Bearer ${token}` }
         })
       ]);
@@ -69,7 +69,7 @@ export const SuperAdminInvites: React.FC = () => {
   const sendInvite = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/super-admin/invite-super-admin', {
+      const response = await fetch('/api/v1/super-admin/invite-super-admin', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -104,7 +104,7 @@ export const SuperAdminInvites: React.FC = () => {
 
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/super-admin/revoke-super-admin', {
+      const response = await fetch('/api/v1/super-admin/revoke-super-admin', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -130,7 +130,7 @@ export const SuperAdminInvites: React.FC = () => {
 
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch(`http://localhost:8000/api/v1/super-admin/cancel-invitation/${inviteId}`, {
+      const response = await fetch(`/api/v1/super-admin/cancel-invitation/${inviteId}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });

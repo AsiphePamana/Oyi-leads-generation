@@ -51,6 +51,8 @@ class PackageCreate(BaseModel):
     allow_webhooks: bool = False
     allow_custom_integrations: bool = False
     priority_support: bool = False
+    dedicated_account_manager: bool = False
+    white_label_options: bool = False
     
     is_default: bool = False
 
@@ -82,6 +84,8 @@ class PackageUpdate(BaseModel):
     allow_webhooks: Optional[bool] = None
     allow_custom_integrations: Optional[bool] = None
     priority_support: Optional[bool] = None
+    dedicated_account_manager: Optional[bool] = None
+    white_label_options: Optional[bool] = None
     
     is_active: Optional[bool] = None
     is_default: Optional[bool] = None
@@ -156,6 +160,8 @@ async def create_package(
         allow_webhooks=package_data.allow_webhooks,
         allow_custom_integrations=package_data.allow_custom_integrations,
         priority_support=package_data.priority_support,
+        dedicated_account_manager=package_data.dedicated_account_manager,
+        white_label_options=package_data.white_label_options,
         is_default=package_data.is_default
     )
     
