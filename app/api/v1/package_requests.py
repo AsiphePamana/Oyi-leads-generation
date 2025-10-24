@@ -21,6 +21,7 @@ from app.models.package import Package
 from app.models.package_request import PackageRequest, RequestStatus
 from app.models.organization import Organization
 from app.models.associations import UserOrganization
+from app.services.package_request_workflow_service import PackageRequestWorkflowService
 
 router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)
@@ -64,70 +65,35 @@ async def list_packages_for_users(
 async def create_package_request(
     request_data: PackageRequestCreate,
     background_tasks: BackgroundTasks,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Submit a package access request"""
+    """Submit a package access request (Enhanced with token-based workflow)"""
     
-    # Verify package exists and is active
-    package = db.query(Package).filter(
-        and_(
-            Package.id == request_data.package_id,
-            Package.is_active == True
-        )
-    ).first()
+    # Get client info for audit
+    client_ip = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
     
-    if not package:
-        raise HTTPException(
-            status_code=404,
-            detail="Package not found or not available"
-        )
-    
-    # Check if user already has a pending or approved request for this package
-    existing_request = db.query(PackageRequest).filter(
-        and_(
-            PackageRequest.user_id == current_user.id,
-            PackageRequest.package_id == request_data.package_id,
-            PackageRequest.status.in_(['pending', 'approved'])
-        )
-    ).first()
-    
-    if existing_request:
-        if existing_request.status == 'pending':
-            raise HTTPException(
-                status_code=400,
-                detail="You already have a pending request for this package"
-            )
-        elif existing_request.status == 'approved':
-            raise HTTPException(
-                status_code=400,
-                detail="You already have access to this package"
-            )
-    
-    # Create new request
-    package_request = PackageRequest(
+    # Use enhanced workflow service
+    result = PackageRequestWorkflowService.create_request(
+        db=db,
         user_id=current_user.id,
         package_id=request_data.package_id,
-        status=RequestStatus.PENDING
+        ip_address=client_ip,
+        user_agent=user_agent
     )
     
-    db.add(package_request)
-    db.commit()
-    db.refresh(package_request)
-    
-    # Send notification email to super admins (background task)
-    background_tasks.add_task(
-        notify_super_admins_new_request,
-        db,
-        package_request.id,
-        current_user.email,
-        package.display_name
-    )
+    if not result["success"]:
+        raise HTTPException(
+            status_code=400,
+            detail=result.get("error", "Failed to create request")
+        )
     
     return {
         "success": True,
-        "message": "Package request submitted successfully. Waiting for admin approval.",
-        "request": package_request.to_dict()
+        "message": "Package request submitted successfully. Notifications sent to admins.",
+        "request_id": result["request_id"]
     }
 
 
@@ -185,14 +151,115 @@ async def list_all_package_requests(
     }
 
 
+# ============================================
+# TOKEN-BASED APPROVE/DECLINE (EMAIL LINKS)
+# ============================================
+
+@router.get("/package-requests/{request_id}/approve/{token}")
+async def approve_via_token(
+    request_id: int,
+    token: str,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    """
+    Approve package request via email link (no login required)
+    Validates token and prevents duplicate approvals
+    """
+    # Get client info
+    client_ip = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+    
+    # Get package request to find approver
+    package_request = db.query(PackageRequest).filter(PackageRequest.id == request_id).first()
+    if not package_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    
+    # For token-based approval, we need to determine which admin clicked
+    # We'll use the first Super Admin for now (in production, embed admin ID in token)
+    approver = db.query(User).filter(User.role == "super_admin").first()
+    if not approver:
+        raise HTTPException(status_code=500, detail="No Super Admin found")
+    
+    # Use workflow service
+    result = PackageRequestWorkflowService.approve_request(
+        db=db,
+        request_id=request_id,
+        approver_id=approver.id,
+        token=token,
+        ip_address=client_ip,
+        user_agent=user_agent
+    )
+    
+    if not result["success"]:
+        raise HTTPException(status_code=400, detail=result.get("error"))
+    
+    return {
+        "success": True,
+        "message": "Package request approved successfully!",
+        "request_id": request_id
+    }
+
+
+@router.post("/package-requests/{request_id}/decline/{token}")
+async def decline_via_token(
+    request_id: int,
+    token: str,
+    request: Request,
+    reason: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Decline package request via email link (no login required)
+    """
+    # Get client info
+    client_ip = request.client.host if request.client else None
+    user_agent = request.headers.get("user-agent")
+    
+    # Get package request
+    package_request = db.query(PackageRequest).filter(PackageRequest.id == request_id).first()
+    if not package_request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    
+    # Determine decliner
+    decliner = db.query(User).filter(User.role == "super_admin").first()
+    if not decliner:
+        raise HTTPException(status_code=500, detail="No Super Admin found")
+    
+    # Use workflow service
+    result = PackageRequestWorkflowService.decline_request(
+        db=db,
+        request_id=request_id,
+        decliner_id=decliner.id,
+        token=token,
+        reason=reason,
+        ip_address=client_ip,
+        user_agent=user_agent
+    )
+    
+    if not result["success"]:
+        raise HTTPException(status_code=400, detail=result.get("error"))
+    
+    return {
+        "success": True,
+        "message": "Package request declined",
+        "request_id": request_id
+    }
+
+
+# ============================================
+# DASHBOARD-BASED APPROVE/DECLINE (LOGGED IN)
+# ============================================
+
 @router.post("/super-admin/package-requests/{request_id}/approve")
 async def approve_package_request(
     request_id: int,
     background_tasks: BackgroundTasks,
+    http_request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_super_admin)
 ):
-    """Approve a package request (Super Admin only)"""
+    """Approve a package request from dashboard (Super Admin only)"""
     
     # Get the request
     package_request = db.query(PackageRequest).filter(PackageRequest.id == request_id).first()

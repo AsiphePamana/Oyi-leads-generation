@@ -17,6 +17,10 @@ from .meeting import Meeting, MeetingStatus, MeetingType
 from .ai_request import AIRequest, AIRequestType, AIRequestStatus, AIGeneratedContent, LeadScore
 from .scraping_job import ScrapingJob, ScrapedLead, ScrapingQuota, ScrapingSource, ScrapingStatus
 from .package import Package
+from .package_request import PackageRequest, RequestStatus
+from .notification import Notification
+from .email_queue import EmailQueue
+from .package_request_audit import PackageRequestAuditLog
 from .api_usage import APIUsageLog, APIQuota, APINotification, APIProvider, UsageStatus
 
 __all__ = [
@@ -40,5 +44,9 @@ __all__ = [
     "AIRequest", "AIRequestType", "AIRequestStatus", "AIGeneratedContent", "LeadScore",
     "ScrapingJob", "ScrapedLead", "ScrapingQuota", "ScrapingSource", "ScrapingStatus",
     "Package",
+    "PackageRequest", "RequestStatus",
+    "Notification",
+    "EmailQueue",
+    "PackageRequestAuditLog",
     "APIUsageLog", "APIQuota", "APINotification", "APIProvider", "UsageStatus"
 ]

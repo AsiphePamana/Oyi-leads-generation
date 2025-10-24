@@ -217,24 +217,51 @@ export const Packages: React.FC = () => {
             const isRequesting = requesting === pkg.id;
             const hasPendingRequest = isPending(pkg.id);
 
+            // Collect all features into an array for multi-column layout
+            const features: string[] = [];
+            
+            // Scraping Platforms
+            if (pkg.scraping_platforms.google_maps) features.push('Google Maps Scraping');
+            if (pkg.scraping_platforms.linkedin) features.push('LinkedIn Scraping');
+            if (pkg.scraping_platforms.facebook) features.push('Facebook Scraping');
+            
+            // Quotas
+            features.push(`${pkg.quotas.lead_generation_limit.toLocaleString()} Leads/month`);
+            features.push(`${pkg.quotas.email_sending_limit.toLocaleString()} Emails/month`);
+            features.push(`${pkg.quotas.team_members_limit} Team Members`);
+            features.push(`${pkg.quotas.campaigns_limit} Campaigns`);
+            
+            // AI Features
+            if (pkg.ai_features.email_generation) features.push('AI Email Generation');
+            if (pkg.ai_features.response_analysis) features.push('AI Response Analysis');
+            if (pkg.ai_features.lead_scoring) features.push('AI Lead Scoring');
+            
+            // Advanced Features
+            if (pkg.advanced_features?.priority_support) features.push('Priority Support');
+            if (pkg.advanced_features?.api_access) features.push('API Access');
+            if (pkg.advanced_features?.webhooks) features.push('Webhooks');
+            if (pkg.advanced_features?.custom_integrations) features.push('Custom Integrations');
+            if (pkg.advanced_features?.dedicated_account_manager) features.push('Dedicated Account Manager');
+            if (pkg.advanced_features?.white_label_options) features.push('White-label Options');
+
             return (
               <Card
                 key={pkg.id}
-                className={`relative hover:shadow-xl transition-shadow ${
+                className={`relative hover:shadow-xl transition-shadow flex flex-col h-[600px] ${
                   pkg.name.toLowerCase().includes('pro')
                     ? 'border-2 border-blue-500 shadow-lg'
                     : ''
                 }`}
               >
                 {pkg.name.toLowerCase().includes('pro') && (
-                  <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
+                  <div className="absolute -top-4 left-1/2 transform -translate-x-1/2 z-10">
                     <span className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-4 py-1 rounded-full text-sm font-semibold">
                       Most Popular
                     </span>
                   </div>
                 )}
 
-                <CardHeader>
+                <CardHeader className="flex-shrink-0">
                   <div className="flex items-center justify-between mb-4">
                     <div className="bg-gradient-to-br from-blue-500 to-purple-600 p-3 rounded-lg">
                       <Icon className="h-6 w-6 text-white" />
@@ -274,119 +301,25 @@ export const Packages: React.FC = () => {
                   </div>
                 </CardHeader>
 
-                <CardContent>
-                  <div className="space-y-4">
-                    {/* Features List */}
-                    <div className="space-y-3">
-                      <h4 className="font-semibold text-gray-900">Features:</h4>
+                <CardContent className="flex-1 flex flex-col overflow-hidden">
+                  <div className="flex-1 flex flex-col min-h-0">
+                    {/* Features List - Multi-column Grid */}
+                    <div className="overflow-y-auto pb-1">
+                      <h4 className="font-semibold text-gray-900 mb-2">Features:</h4>
                       
-                      {/* Scraping Platforms */}
-                      {pkg.scraping_platforms.google_maps && (
-                        <div className="flex items-start gap-2">
-                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                          <span className="text-sm text-gray-700">Google Maps Scraping</span>
-                        </div>
-                      )}
-                      {pkg.scraping_platforms.linkedin && (
-                        <div className="flex items-start gap-2">
-                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                          <span className="text-sm text-gray-700">LinkedIn Scraping</span>
-                        </div>
-                      )}
-                      {pkg.scraping_platforms.facebook && (
-                        <div className="flex items-start gap-2">
-                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                          <span className="text-sm text-gray-700">Facebook Scraping</span>
-                        </div>
-                      )}
-
-                      {/* Quotas */}
-                      <div className="flex items-start gap-2">
-                        <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                        <span className="text-sm text-gray-700">
-                          {pkg.quotas.lead_generation_limit.toLocaleString()} Leads/month
-                        </span>
+                      {/* 2-Column Grid Layout for features */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
+                        {features.map((feature, index) => (
+                          <div key={index} className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-green-600 flex-shrink-0 mt-0.5" />
+                            <span className="text-sm text-gray-700 leading-tight">{feature}</span>
+                          </div>
+                        ))}
                       </div>
-                      <div className="flex items-start gap-2">
-                        <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                        <span className="text-sm text-gray-700">
-                          {pkg.quotas.email_sending_limit.toLocaleString()} Emails/month
-                        </span>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                        <span className="text-sm text-gray-700">
-                          {pkg.quotas.team_members_limit} Team Members
-                        </span>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                        <span className="text-sm text-gray-700">
-                          {pkg.quotas.campaigns_limit} Campaigns
-                        </span>
-                      </div>
-
-                      {/* AI Features */}
-                      {pkg.ai_features.email_generation && (
-                        <div className="flex items-start gap-2">
-                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                          <span className="text-sm text-gray-700">AI Email Generation</span>
-                        </div>
-                      )}
-                      {pkg.ai_features.response_analysis && (
-                        <div className="flex items-start gap-2">
-                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                          <span className="text-sm text-gray-700">AI Response Analysis</span>
-                        </div>
-                      )}
-                      {pkg.ai_features.lead_scoring && (
-                        <div className="flex items-start gap-2">
-                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                          <span className="text-sm text-gray-700">AI Lead Scoring</span>
-                        </div>
-                      )}
-
-                      {/* Advanced Features */}
-                      {pkg.advanced_features?.priority_support && (
-                        <div className="flex items-start gap-2">
-                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                          <span className="text-sm text-gray-700">Priority Support</span>
-                        </div>
-                      )}
-                      {pkg.advanced_features?.api_access && (
-                        <div className="flex items-start gap-2">
-                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                          <span className="text-sm text-gray-700">API Access</span>
-                        </div>
-                      )}
-                      {pkg.advanced_features?.webhooks && (
-                        <div className="flex items-start gap-2">
-                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                          <span className="text-sm text-gray-700">Webhooks</span>
-                        </div>
-                      )}
-                      {pkg.advanced_features?.custom_integrations && (
-                        <div className="flex items-start gap-2">
-                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                          <span className="text-sm text-gray-700">Custom Integrations</span>
-                        </div>
-                      )}
-                      {pkg.advanced_features?.dedicated_account_manager && (
-                        <div className="flex items-start gap-2">
-                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                          <span className="text-sm text-gray-700">Dedicated Account Manager</span>
-                        </div>
-                      )}
-                      {pkg.advanced_features?.white_label_options && (
-                        <div className="flex items-start gap-2">
-                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
-                          <span className="text-sm text-gray-700">White-label Options</span>
-                        </div>
-                      )}
                     </div>
 
                     {/* Action Button */}
-                    <div className="pt-4">
+                    <div className="pt-3 flex-shrink-0">
                       {request?.status === 'pending' ? (
                         <Button
                           className="w-full"

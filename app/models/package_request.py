@@ -1,9 +1,10 @@
 """
 Package Request Model
 Users request access to packages, Super Admin approves/rejects
+Enhanced with token-based approval, audit tracking, and notifications
 """
 
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Enum as SQLEnum
+from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Enum as SQLEnum
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.core.database import Base
@@ -32,6 +33,24 @@ class PackageRequest(Base):
     requested_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
     reviewed_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    
+    # Token-based approval (NEW)
+    approval_token = Column(String(255), unique=True, nullable=True, index=True)  # Secure token for email approve/decline
+    token_expires_at = Column(DateTime(timezone=True), nullable=True)  # Token expiry (72 hours default)
+    
+    # Audit trail (NEW)
+    request_ip = Column(String(45), nullable=True)  # IP address when request was created
+    request_user_agent = Column(String(500), nullable=True)  # User agent when created
+    approved_ip = Column(String(45), nullable=True)  # IP address when approved/declined
+    approved_user_agent = Column(String(500), nullable=True)  # User agent when approved/declined
+    approver_smtp_used = Column(String(255), nullable=True)  # Which admin's SMTP was used for approval email
+    
+    # Rejection details (NEW)
+    rejection_reason = Column(Text, nullable=True)  # Reason for rejection (if declined)
+    
+    # Notification tracking (NEW)
+    user_notified_at = Column(DateTime(timezone=True), nullable=True)  # When user was notified (acknowledgment)
+    admins_notified_at = Column(DateTime(timezone=True), nullable=True)  # When admins were notified
     
     # Relationships
     user = relationship("User", foreign_keys=[user_id], backref="package_requests")
