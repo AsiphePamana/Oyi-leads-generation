@@ -11,6 +11,8 @@ from .campaigns import router as campaigns_router
 from .email_templates import router as email_templates_router
 from .admin_quotas import router as admin_quotas_router
 from .websocket import router as websocket_router
+from .notifications import router as notifications_router
+from .package_requests import router as package_requests_router
 
 api_router = APIRouter()
 
@@ -26,3 +28,5 @@ api_router.include_router(campaigns_router, prefix="/campaigns", tags=["campaign
 api_router.include_router(email_templates_router, prefix="/templates", tags=["templates"])
 api_router.include_router(admin_quotas_router, prefix="/admin", tags=["admin-quotas"])
 api_router.include_router(websocket_router, tags=["websocket"])
+api_router.include_router(notifications_router, tags=["notifications"])
+api_router.include_router(package_requests_router, tags=["package-requests"])

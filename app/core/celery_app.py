@@ -9,7 +9,8 @@ celery_app = Celery(
     include=[
         "app.workers.email_tasks",
         "app.workers.campaign_tasks",
-        "app.workers.scraping_tasks"
+        "app.workers.scraping_tasks",
+        "app.workers.email_queue_tasks"
     ]
 )
 

@@ -160,3 +160,170 @@ class PackageRequestWorkflowService:
         db.commit()
         request.admins_notified_at = datetime.now(timezone.utc)
         db.commit()
+    
+    @staticmethod
+    def approve_request(
+        db: Session,
+        request_id: int,
+        approver_id: int,
+        token: str,
+        ip_address: Optional[str] = None,
+        user_agent: Optional[str] = None
+    ) -> dict:
+        """Approve package request with concurrency control"""
+        try:
+            is_valid, message = TokenService.validate_token(token, request_id)
+            if not is_valid:
+                return {"success": False, "error": f"Invalid token: {message}"}
+            
+            request = db.query(PackageRequest).filter(
+                PackageRequest.id == request_id
+            ).with_for_update().first()
+            
+            if not request:
+                return {"success": False, "error": "Request not found"}
+            
+            if request.status != RequestStatus.PENDING:
+                existing_reviewer = db.query(User).filter(User.id == request.reviewed_by).first()
+                return {
+                    "success": False,
+                    "error": f"Request already {request.status.value}",
+                    "reviewed_by": existing_reviewer.email if existing_reviewer else "Unknown"
+                }
+            
+            approver = db.query(User).filter(User.id == approver_id).first()
+            user = db.query(User).filter(User.id == request.user_id).first()
+            package = db.query(Package).filter(Package.id == request.package_id).first()
+            
+            if not all([approver, user, package]):
+                return {"success": False, "error": "Required data not found"}
+            
+            request.status = RequestStatus.APPROVED
+            request.reviewed_by = approver_id
+            request.reviewed_at = datetime.now(timezone.utc)
+            request.approved_ip = ip_address
+            request.approved_user_agent = user_agent
+            request.approver_smtp_used = approver.email
+            db.commit()
+            
+            audit = PackageRequestAuditLog(
+                request_id=request_id,
+                action="approved",
+                performed_by=approver_id,
+                details={"approver": approver.email, "package": package.display_name},
+                ip_address=ip_address,
+                user_agent=user_agent
+            )
+            db.add(audit)
+            db.commit()
+            
+            logger.info(f"✅ Request #{request_id} approved by {approver.email}")
+            
+            PackageRequestWorkflowService._send_approval_email(db, request, user, package, approver)
+            PackageRequestWorkflowService._notify_other_admins_approved(db, request, approver, user, package)
+            
+            return {"success": True, "message": "Request approved successfully", "request_id": request_id}
+            
+        except Exception as e:
+            db.rollback()
+            logger.error(f"Error approving request: {e}")
+            return {"success": False, "error": str(e)}
+    
+    @staticmethod
+    def decline_request(
+        db: Session,
+        request_id: int,
+        decliner_id: int,
+        token: str,
+        reason: Optional[str] = None,
+        ip_address: Optional[str] = None,
+        user_agent: Optional[str] = None
+    ) -> dict:
+        """Decline package request"""
+        try:
+            is_valid, message = TokenService.validate_token(token, request_id)
+            if not is_valid:
+                return {"success": False, "error": f"Invalid token: {message}"}
+            
+            request = db.query(PackageRequest).filter(
+                PackageRequest.id == request_id
+            ).with_for_update().first()
+            
+            if not request:
+                return {"success": False, "error": "Request not found"}
+            
+            if request.status != RequestStatus.PENDING:
+                return {"success": False, "error": f"Request already {request.status.value}"}
+            
+            decliner = db.query(User).filter(User.id == decliner_id).first()
+            user = db.query(User).filter(User.id == request.user_id).first()
+            package = db.query(Package).filter(Package.id == request.package_id).first()
+            
+            if not all([decliner, user, package]):
+                return {"success": False, "error": "Required data not found"}
+            
+            request.status = RequestStatus.REJECTED
+            request.reviewed_by = decliner_id
+            request.reviewed_at = datetime.now(timezone.utc)
+            request.rejection_reason = reason
+            request.approved_ip = ip_address
+            request.approved_user_agent = user_agent
+            db.commit()
+            
+            audit = PackageRequestAuditLog(
+                request_id=request_id,
+                action="declined",
+                performed_by=decliner_id,
+                details={"decliner": decliner.email, "reason": reason},
+                ip_address=ip_address,
+                user_agent=user_agent
+            )
+            db.add(audit)
+            db.commit()
+            
+            logger.info(f"❌ Request #{request_id} declined by {decliner.email}")
+            
+            PackageRequestWorkflowService._send_decline_email(db, request, user, package, reason)
+            PackageRequestWorkflowService._notify_other_admins_declined(db, request, decliner, user, package)
+            
+            return {"success": True, "message": "Request declined", "request_id": request_id}
+            
+        except Exception as e:
+            db.rollback()
+            logger.error(f"Error declining request: {e}")
+            return {"success": False, "error": str(e)}
+    
+    @staticmethod
+    def _send_approval_email(db: Session, request: PackageRequest, user: User, package: Package, approver: User):
+        """Send approval confirmation to user"""
+        subject = f"Your {package.display_name} request is approved! 🎉"
+        body = f"Hello {user.first_name},\n\nYour request for {package.display_name} has been approved by {approver.first_name}.\n\nBest regards,\n{approver.first_name}"
+        EnhancedEmailService.queue_email(db=db, to_email=user.email, subject=subject, body=body, smtp_user_id=approver.id, priority=1)
+    
+    @staticmethod
+    def _send_decline_email(db: Session, request: PackageRequest, user: User, package: Package, reason: Optional[str]):
+        """Send decline notification to user"""
+        subject = f"Package Request Update: {package.display_name}"
+        body = f"Hello {user.first_name},\n\nYour request for {package.display_name} was declined.\n"
+        if reason:
+            body += f"\nReason: {reason}\n"
+        body += "\nContact sales@sics.co.za for more information.\n\nBest regards,\nOyi Sales"
+        EnhancedEmailService.queue_email(db=db, to_email=user.email, subject=subject, body=body, use_system_smtp=True, priority=2)
+    
+    @staticmethod
+    def _notify_other_admins_approved(db: Session, request: PackageRequest, approver: User, user: User, package: Package):
+        """Notify other admins that request was approved"""
+        admins = db.query(User).filter(User.role == "super_admin", User.is_active == True, User.id != approver.id).all()
+        for admin in admins:
+            subject = f"Package request #{request.id} was approved"
+            body = f"FYI: Request from {user.email} for {package.display_name} was approved by {approver.email}.\n\nNo action needed."
+            EnhancedEmailService.queue_email(db=db, to_email=admin.email, subject=subject, body=body, use_system_smtp=True, priority=5)
+    
+    @staticmethod
+    def _notify_other_admins_declined(db: Session, request: PackageRequest, decliner: User, user: User, package: Package):
+        """Notify other admins that request was declined"""
+        admins = db.query(User).filter(User.role == "super_admin", User.is_active == True, User.id != decliner.id).all()
+        for admin in admins:
+            subject = f"Package request #{request.id} was declined"
+            body = f"FYI: Request from {user.email} for {package.display_name} was declined by {decliner.email}."
+            EnhancedEmailService.queue_email(db=db, to_email=admin.email, subject=subject, body=body, use_system_smtp=True, priority=5)

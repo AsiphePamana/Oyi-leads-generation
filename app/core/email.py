@@ -74,32 +74,125 @@ class EmailService:
     
     @staticmethod
     def send_verification_email(email: str, token: str, user_name: Optional[str] = None) -> bool:
-        """Send email verification email"""
+        """Send email verification email using dedicated verification SMTP"""
         verification_url = f"http://localhost:3000/verify-email?token={token}"
         
-        # Mock email sending - in production, use real email service
-        logger.info(f"📧 MOCK EMAIL - Email Verification")
-        logger.info(f"   To: {email}")
-        logger.info(f"   Subject: Verify your email address")
-        logger.info(f"   Verification URL: {verification_url}")
+        recipient_name = user_name or email.split('@')[0]
+        subject = "Verify Your Email Address - OYI Drive"
         
-        # In production, implement actual email sending here
-        # Example with SendGrid, AWS SES, or SMTP
+        body = f"""Hello {recipient_name},
+
+Welcome to OYI Drive Lead Generation Platform!
+
+Please verify your email address by clicking the link below:
+
+{verification_url}
+
+This link will expire in 24 hours.
+
+If you did not create an account, please ignore this email.
+
+Best regards,
+OYI Drive Team
+
+═══════════════════════════════════════════════
+This is an automated message. Please do not reply to this email.
+"""
         
-        return True
+        # Use system SMTP credentials (admin@sics.co.za)
+        VERIFICATION_SMTP_HOST = "mail.sics.co.za"
+        VERIFICATION_SMTP_PORT = 587
+        VERIFICATION_SMTP_USERNAME = "admin@sics.co.za"
+        VERIFICATION_SMTP_PASSWORD = "Oyintando@33"
+        VERIFICATION_USE_TLS = True
+        
+        try:
+            # Create email message
+            msg = MIMEMultipart()
+            msg['From'] = f"OYI Drive <{VERIFICATION_SMTP_USERNAME}>"
+            msg['To'] = email
+            msg['Subject'] = subject
+            
+            # Attach body
+            msg.attach(MIMEText(body, 'plain'))
+            
+            # Send via dedicated verification SMTP
+            with smtplib.SMTP(VERIFICATION_SMTP_HOST, VERIFICATION_SMTP_PORT, timeout=30) as server:
+                if VERIFICATION_USE_TLS:
+                    server.starttls()
+                server.login(VERIFICATION_SMTP_USERNAME, VERIFICATION_SMTP_PASSWORD)
+                server.sendmail(VERIFICATION_SMTP_USERNAME, [email], msg.as_string())
+            
+            logger.info(f"✅ Verification email sent successfully to {email}")
+            return True
+            
+        except smtplib.SMTPAuthenticationError as e:
+            logger.error(f"❌ Verification email authentication failed: {e}")
+            return False
+        except Exception as e:
+            logger.error(f"❌ Failed to send verification email to {email}: {e}")
+            return False
     
     @staticmethod
     def send_password_reset_email(email: str, token: str, user_name: Optional[str] = None) -> bool:
-        """Send password reset email"""
+        """Send password reset email using dedicated system SMTP"""
         reset_url = f"http://localhost:3000/reset-password?token={token}"
         
-        # Mock email sending
-        logger.info(f"📧 MOCK EMAIL - Password Reset")
-        logger.info(f"   To: {email}")
-        logger.info(f"   Subject: Reset your password")
-        logger.info(f"   Reset URL: {reset_url}")
+        recipient_name = user_name or email.split('@')[0]
+        subject = "Reset Your Password - OYI Drive"
         
-        return True
+        body = f"""Hello {recipient_name},
+
+We received a request to reset your password for your OYI Drive account.
+
+Click the link below to reset your password:
+
+{reset_url}
+
+This link will expire in 24 hours.
+
+If you did not request a password reset, please ignore this email and your password will remain unchanged.
+
+Best regards,
+OYI Drive Team
+
+═══════════════════════════════════════════════
+This is an automated message. Please do not reply to this email.
+"""
+        
+        # Use system SMTP credentials (admin@sics.co.za)
+        SYSTEM_SMTP_HOST = "mail.sics.co.za"
+        SYSTEM_SMTP_PORT = 587
+        SYSTEM_SMTP_USERNAME = "admin@sics.co.za"
+        SYSTEM_SMTP_PASSWORD = "Oyintando@33"
+        SYSTEM_USE_TLS = True
+        
+        try:
+            # Create email message
+            msg = MIMEMultipart()
+            msg['From'] = f"OYI Drive <{SYSTEM_SMTP_USERNAME}>"
+            msg['To'] = email
+            msg['Subject'] = subject
+            
+            # Attach body
+            msg.attach(MIMEText(body, 'plain'))
+            
+            # Send via system SMTP
+            with smtplib.SMTP(SYSTEM_SMTP_HOST, SYSTEM_SMTP_PORT, timeout=30) as server:
+                if SYSTEM_USE_TLS:
+                    server.starttls()
+                server.login(SYSTEM_SMTP_USERNAME, SYSTEM_SMTP_PASSWORD)
+                server.sendmail(SYSTEM_SMTP_USERNAME, [email], msg.as_string())
+            
+            logger.info(f"✅ Password reset email sent successfully to {email}")
+            return True
+            
+        except smtplib.SMTPAuthenticationError as e:
+            logger.error(f"❌ Password reset email authentication failed: {e}")
+            return False
+        except Exception as e:
+            logger.error(f"❌ Failed to send password reset email to {email}: {e}")
+            return False
     
     @staticmethod
     def send_organization_invitation(

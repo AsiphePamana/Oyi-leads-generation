@@ -91,11 +91,12 @@ class EnhancedEmailService:
         subject: str,
         body: str,
         html_body: Optional[str] = None,
-        from_address: str = "sales@sics.co.za",
-        from_name: str = "Oyi Sales Team"
+        from_address: str = "admin@sics.co.za",
+        from_name: str = "Oyi Drive"
     ) -> bool:
         """
-        Send email using system SMTP configuration
+        Send email using dedicated system SMTP (admin@sics.co.za)
+        Used for: Package requests, notifications, system emails
         
         Args:
             to_email: Recipient email
@@ -108,13 +109,14 @@ class EnhancedEmailService:
         Returns:
             True if sent successfully, False otherwise
         """
+        # Use system SMTP credentials (admin@sics.co.za)
+        SYSTEM_SMTP_HOST = "mail.sics.co.za"
+        SYSTEM_SMTP_PORT = 587
+        SYSTEM_SMTP_USERNAME = "admin@sics.co.za"
+        SYSTEM_SMTP_PASSWORD = "Oyintando@33"
+        SYSTEM_USE_TLS = True
+        
         try:
-            # Check system SMTP configured
-            if not settings.SMTP_HOST or not settings.SMTP_USERNAME or not settings.SMTP_PASSWORD:
-                logger.warning("System SMTP not configured. Email will only be logged.")
-                logger.info(f"📧 MOCK EMAIL: {subject} to {to_email}")
-                return False
-            
             # Create message
             msg = MIMEMultipart('alternative')
             msg['Subject'] = subject
@@ -126,21 +128,19 @@ class EnhancedEmailService:
             if html_body:
                 msg.attach(MIMEText(html_body, 'html'))
             
-            # Send
-            if settings.SMTP_USE_SSL:
-                server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=30)
-            else:
-                server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=30)
-                if settings.SMTP_USE_TLS:
+            # Send via dedicated system SMTP
+            with smtplib.SMTP(SYSTEM_SMTP_HOST, SYSTEM_SMTP_PORT, timeout=30) as server:
+                if SYSTEM_USE_TLS:
                     server.starttls()
-            
-            server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-            server.send_message(msg)
-            server.quit()
+                server.login(SYSTEM_SMTP_USERNAME, SYSTEM_SMTP_PASSWORD)
+                server.send_message(msg)
             
             logger.info(f"✅ Email sent via system SMTP to {to_email}")
             return True
             
+        except smtplib.SMTPAuthenticationError as e:
+            logger.error(f"❌ System SMTP authentication failed: {e}")
+            return False
         except Exception as e:
             logger.error(f"❌ System email sending failed: {e}")
             return False
