@@ -31,6 +31,14 @@ interface PackageData {
     response_analysis: boolean;
     lead_scoring: boolean;
   };
+  advanced_features: {
+    api_access: boolean;
+    webhooks: boolean;
+    custom_integrations: boolean;
+    priority_support: boolean;
+    dedicated_account_manager: boolean;
+    white_label_options: boolean;
+  };
   is_active: boolean;
 }
 
@@ -335,6 +343,44 @@ export const Packages: React.FC = () => {
                         <div className="flex items-start gap-2">
                           <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
                           <span className="text-sm text-gray-700">AI Lead Scoring</span>
+                        </div>
+                      )}
+
+                      {/* Advanced Features */}
+                      {pkg.advanced_features?.priority_support && (
+                        <div className="flex items-start gap-2">
+                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+                          <span className="text-sm text-gray-700">Priority Support</span>
+                        </div>
+                      )}
+                      {pkg.advanced_features?.api_access && (
+                        <div className="flex items-start gap-2">
+                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+                          <span className="text-sm text-gray-700">API Access</span>
+                        </div>
+                      )}
+                      {pkg.advanced_features?.webhooks && (
+                        <div className="flex items-start gap-2">
+                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+                          <span className="text-sm text-gray-700">Webhooks</span>
+                        </div>
+                      )}
+                      {pkg.advanced_features?.custom_integrations && (
+                        <div className="flex items-start gap-2">
+                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+                          <span className="text-sm text-gray-700">Custom Integrations</span>
+                        </div>
+                      )}
+                      {pkg.advanced_features?.dedicated_account_manager && (
+                        <div className="flex items-start gap-2">
+                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+                          <span className="text-sm text-gray-700">Dedicated Account Manager</span>
+                        </div>
+                      )}
+                      {pkg.advanced_features?.white_label_options && (
+                        <div className="flex items-start gap-2">
+                          <Check className="h-5 w-5 text-green-600 flex-shrink-0 mt-0.5" />
+                          <span className="text-sm text-gray-700">White-label Options</span>
                         </div>
                       )}
                     </div>
