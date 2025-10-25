@@ -14,6 +14,7 @@ from app.models.package_request_audit import PackageRequestAuditLog
 from app.models.notification import Notification
 from app.services.token_service import TokenService
 from app.services.enhanced_email_service import EnhancedEmailService
+from app.core.config import settings
 import logging
 
 logger = logging.getLogger(__name__)
@@ -127,8 +128,7 @@ class PackageRequestWorkflowService:
             User.is_active == True
         ).all()
         
-        base_url = "http://localhost:3000"
-        approve_url = f"{base_url}/confirm-action/{request.id}/approve/{request.approval_token}"
+        approve_url = f"{settings.FRONTEND_URL}/confirm-action/{request.id}/approve/{request.approval_token}"
         
         for admin in admins:
             # In-app notification

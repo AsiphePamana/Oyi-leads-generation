@@ -111,7 +111,7 @@ def invite_to_organization(
     db.commit()
     db.refresh(db_invitation)
     
-    # Send invitation email
+    # Send invitation email using sender's personal SMTP
     invited_by_name = f"{current_user.first_name} {current_user.last_name}".strip() or current_user.email
     email_service.send_organization_invitation(
         email=invitation.email,
@@ -119,7 +119,8 @@ def invite_to_organization(
         organization_name=organization.name,
         invited_by_name=invited_by_name,
         role=invitation.role.value,
-        message=invitation.message
+        message=invitation.message,
+        sender_user=current_user  # Use sender's SMTP
     )
     
     return db_invitation

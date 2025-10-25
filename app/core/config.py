@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     EMAIL_RATE_LIMIT_PER_HOUR: int = int(os.getenv("EMAIL_RATE_LIMIT_PER_HOUR", "500"))
     EMAIL_RATE_LIMIT_PER_DAY: int = int(os.getenv("EMAIL_RATE_LIMIT_PER_DAY", "2000"))
     
+    # Frontend URL (for email links)
+    FRONTEND_URL: str = os.getenv("FRONTEND_URL", "http://localhost:3000")
+    
     # Email Tracking
     EMAIL_TRACKING_DOMAIN: str = os.getenv("EMAIL_TRACKING_DOMAIN", "localhost:8000")
     EMAIL_TRACKING_ENABLED: bool = os.getenv("EMAIL_TRACKING_ENABLED", "true").lower() == "true"

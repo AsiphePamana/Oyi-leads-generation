@@ -7,8 +7,11 @@ import logging
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from typing import Optional, List
+from typing import Optional, List, TYPE_CHECKING
 from app.core.config import settings
+
+if TYPE_CHECKING:
+    from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +78,7 @@ class EmailService:
     @staticmethod
     def send_verification_email(email: str, token: str, user_name: Optional[str] = None) -> bool:
         """Send email verification email using dedicated verification SMTP"""
-        verification_url = f"http://localhost:3000/verify-email?token={token}"
+        verification_url = f"{settings.FRONTEND_URL}/verify-email?token={token}"
         
         recipient_name = user_name or email.split('@')[0]
         subject = "Verify Your Email Address - OYI Drive"
@@ -136,7 +139,7 @@ This is an automated message. Please do not reply to this email.
     @staticmethod
     def send_password_reset_email(email: str, token: str, user_name: Optional[str] = None) -> bool:
         """Send password reset email using dedicated system SMTP"""
-        reset_url = f"http://localhost:3000/reset-password?token={token}"
+        reset_url = f"{settings.FRONTEND_URL}/reset-password?token={token}"
         
         recipient_name = user_name or email.split('@')[0]
         subject = "Reset Your Password - OYI Drive"
@@ -201,22 +204,51 @@ This is an automated message. Please do not reply to this email.
         organization_name: str,
         invited_by_name: str,
         role: str,
-        message: Optional[str] = None
+        message: Optional[str] = None,
+        sender_user: Optional["User"] = None
     ) -> bool:
-        """Send organization invitation email"""
-        invitation_url = f"http://localhost:3000/accept-invitation?token={token}"
+        """Send organization invitation email using sender's SMTP"""
+        from app.services.enhanced_email_service import EnhancedEmailService
         
-        # Mock email sending
-        logger.info(f"📧 MOCK EMAIL - Organization Invitation")
-        logger.info(f"   To: {email}")
-        logger.info(f"   Subject: Invitation to join {organization_name}")
-        logger.info(f"   Invited by: {invited_by_name}")
-        logger.info(f"   Role: {role}")
-        logger.info(f"   Invitation URL: {invitation_url}")
-        if message:
-            logger.info(f"   Message: {message}")
+        invitation_url = f"{settings.FRONTEND_URL}/accept-invitation?token={token}"
         
-        return True
+        subject = f"Invitation to join {organization_name}"
+        
+        body = f"""Hello,
+
+{invited_by_name} has invited you to join {organization_name} on OYI Drive.
+
+Your Role: {role}
+
+{f'Personal Message:\n{message}\n\n' if message else ''}To accept this invitation, click the link below:
+
+{invitation_url}
+
+This invitation will expire in 7 days.
+
+Best regards,
+OYI Drive Team
+"""
+        
+        # If sender_user provided, use their SMTP; otherwise use system SMTP
+        if sender_user and sender_user.smtp_host:
+            # Use sender's personal SMTP
+            success = EnhancedEmailService.send_with_user_smtp(
+                user=sender_user,
+                to_email=email,
+                subject=subject,
+                body=body
+            )
+            if success:
+                logger.info(f"✅ Invitation sent to {email} from {sender_user.email}'s SMTP")
+            return success
+        else:
+            # Fallback to system SMTP
+            return EnhancedEmailService.send_with_system_smtp(
+                to_email=email,
+                subject=subject,
+                body=body
+            )
     
     @staticmethod
     def send_team_invitation(
