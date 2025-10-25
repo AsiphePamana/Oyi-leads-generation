@@ -333,7 +333,7 @@ async def seed_default_packages(
             "price_yearly": 0.0,
             "is_trial": True,
             "trial_duration_days": 14,
-            "allow_google_maps": True,  # ✅ ENABLED - Google Maps on Free Trial
+            "allow_google_maps": True,  #  ENABLED - Google Maps on Free Trial
             "allow_linkedin": False,
             "allow_facebook": False,
             "lead_generation_limit": 100,  # Super Admin can adjust this
@@ -351,9 +351,9 @@ async def seed_default_packages(
             "description": "Perfect for small businesses with Google Maps & Facebook scraping",
             "price_monthly": 49.0,
             "price_yearly": 490.0,
-            "allow_google_maps": True,  # ✅ ENABLED - Google Maps on Basic
+            "allow_google_maps": True,  #  ENABLED - Google Maps on Basic
             "allow_linkedin": False,
-            "allow_facebook": True,  # ✅ ENABLED - Facebook on Basic
+            "allow_facebook": True,  #  ENABLED - Facebook on Basic
             "lead_generation_limit": 1000,  # Super Admin can adjust this
             "email_sending_limit": 2000,
             "team_members_limit": 3,

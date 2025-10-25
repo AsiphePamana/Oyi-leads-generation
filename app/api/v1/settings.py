@@ -174,7 +174,7 @@ async def test_smtp_connection(
         html_body = f"""
         <html>
             <body style="font-family: Arial, sans-serif; padding: 20px;">
-                <h2 style="color: #4F46E5;">✅ SMTP Configuration Test Successful!</h2>
+                <h2 style="color: #4F46E5;"> SMTP Configuration Test Successful!</h2>
                 <p>Your email configuration is working correctly.</p>
                 <p><strong>Configuration Details:</strong></p>
                 <ul>
@@ -211,7 +211,7 @@ async def test_smtp_connection(
         
         return {
             "success": True,
-            "message": f"✅ Test email sent successfully to {request.test_email}! Check your inbox."
+            "message": f" Test email sent successfully to {request.test_email}! Check your inbox."
         }
         
     except smtplib.SMTPAuthenticationError as e:

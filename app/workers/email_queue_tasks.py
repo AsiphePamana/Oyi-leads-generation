@@ -22,12 +22,12 @@ def process_email_queue_task(self, max_emails: int = 50) -> Dict[str, Any]:
     db = SessionLocal()
     
     try:
-        logger.info(f"📧 Processing email queue (max: {max_emails})...")
+        logger.info(f" Processing email queue (max: {max_emails})...")
         
         # Process the queue
         stats = EnhancedEmailService.process_email_queue(db, max_emails=max_emails)
         
-        logger.info(f"✅ Email queue processed: {stats}")
+        logger.info(f" Email queue processed: {stats}")
         
         return {
             "success": True,
@@ -35,7 +35,7 @@ def process_email_queue_task(self, max_emails: int = 50) -> Dict[str, Any]:
         }
         
     except Exception as e:
-        logger.error(f"❌ Error processing email queue: {e}")
+        logger.error(f" Error processing email queue: {e}")
         # Retry the task
         raise self.retry(exc=e, countdown=60)
         
@@ -55,4 +55,4 @@ def setup_periodic_email_queue_processing(sender, **kwargs):
         name='process-email-queue-every-30s'
     )
     
-    logger.info("✅ Periodic email queue processing task registered (every 30 seconds)")
+    logger.info(" Periodic email queue processing task registered (every 30 seconds)")

@@ -78,13 +78,13 @@ class APIUsageService:
             # Determine notification type
             if usage_pct >= 100:
                 notification_type = "exceeded"
-                message = f"🚨 CRITICAL: {quota.provider.value} API quota exceeded! ({usage_pct:.1f}%)"
+                message = f" CRITICAL: {quota.provider.value} API quota exceeded! ({usage_pct:.1f}%)"
             elif usage_pct >= 90:
                 notification_type = "critical"
-                message = f"⚠️ WARNING: {quota.provider.value} API usage at {usage_pct:.1f}%. Upgrade needed soon!"
+                message = f"️ WARNING: {quota.provider.value} API usage at {usage_pct:.1f}%. Upgrade needed soon!"
             else:
                 notification_type = "warning"
-                message = f"📊 NOTICE: {quota.provider.value} API usage at {usage_pct:.1f}%"
+                message = f" NOTICE: {quota.provider.value} API usage at {usage_pct:.1f}%"
             
             notification = APINotification(
                 provider=quota.provider,

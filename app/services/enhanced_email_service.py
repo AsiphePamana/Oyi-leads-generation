@@ -82,17 +82,17 @@ class EnhancedEmailService:
             server.send_message(msg)
             server.quit()
             
-            logger.info(f"✅ Email sent via {user.email}'s SMTP to {to_email}")
+            logger.info(f" Email sent via {user.email}'s SMTP to {to_email}")
             return True
             
         except smtplib.SMTPAuthenticationError as e:
-            logger.error(f"❌ SMTP authentication failed for {user.email}: {e}")
+            logger.error(f" SMTP authentication failed for {user.email}: {e}")
             return False
         except smtplib.SMTPException as e:
-            logger.error(f"❌ SMTP error for {user.email}: {e}")
+            logger.error(f" SMTP error for {user.email}: {e}")
             return False
         except Exception as e:
-            logger.error(f"❌ Email sending failed for {user.email}: {e}")
+            logger.error(f" Email sending failed for {user.email}: {e}")
             return False
     
     @staticmethod
@@ -149,14 +149,14 @@ class EnhancedEmailService:
                 server.login(SYSTEM_SMTP_USERNAME, SYSTEM_SMTP_PASSWORD)
                 server.send_message(msg)
             
-            logger.info(f"✅ Email sent via system SMTP to {to_email}")
+            logger.info(f" Email sent via system SMTP to {to_email}")
             return True
             
         except smtplib.SMTPAuthenticationError as e:
-            logger.error(f"❌ System SMTP authentication failed: {e}")
+            logger.error(f" System SMTP authentication failed: {e}")
             return False
         except Exception as e:
-            logger.error(f"❌ System email sending failed: {e}")
+            logger.error(f" System email sending failed: {e}")
             return False
     
     @staticmethod
@@ -204,7 +204,7 @@ class EnhancedEmailService:
         db.commit()
         db.refresh(email_queue)
         
-        logger.info(f"📬 Email queued (ID: {email_queue.id}) to {to_email}")
+        logger.info(f" Email queued (ID: {email_queue.id}) to {to_email}")
         return email_queue
     
     @staticmethod
@@ -296,5 +296,5 @@ class EnhancedEmailService:
                 db.commit()
                 stats["failed"] += 1
         
-        logger.info(f"📊 Queue processing complete: {stats}")
+        logger.info(f" Queue processing complete: {stats}")
         return stats

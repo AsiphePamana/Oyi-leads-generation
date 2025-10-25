@@ -31,7 +31,7 @@ class EmailService:
         # Check if SMTP is configured
         if not settings.SMTP_HOST or not settings.SMTP_USERNAME or not settings.SMTP_PASSWORD:
             logger.warning("SMTP not configured. Email will only be logged to console.")
-            logger.info(f"📧 MOCK EMAIL (SMTP not configured)")
+            logger.info(f" MOCK EMAIL (SMTP not configured)")
             logger.info(f"   To: {', '.join(to_emails)}")
             if cc_emails:
                 logger.info(f"   CC: {', '.join(cc_emails)}")
@@ -66,11 +66,11 @@ class EmailService:
                     server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
                     server.sendmail(settings.SMTP_USERNAME, all_recipients, msg.as_string())
             
-            logger.info(f"✅ Email sent successfully to {', '.join(to_emails)}")
+            logger.info(f" Email sent successfully to {', '.join(to_emails)}")
             return True
             
         except Exception as e:
-            logger.error(f"❌ Failed to send email: {str(e)}")
+            logger.error(f" Failed to send email: {str(e)}")
             logger.error(f"   To: {', '.join(to_emails)}")
             logger.error(f"   Subject: {subject}")
             return False
@@ -126,14 +126,14 @@ This is an automated message. Please do not reply to this email.
                 server.login(VERIFICATION_SMTP_USERNAME, VERIFICATION_SMTP_PASSWORD)
                 server.sendmail(VERIFICATION_SMTP_USERNAME, [email], msg.as_string())
             
-            logger.info(f"✅ Verification email sent successfully to {email}")
+            logger.info(f" Verification email sent successfully to {email}")
             return True
             
         except smtplib.SMTPAuthenticationError as e:
-            logger.error(f"❌ Verification email authentication failed: {e}")
+            logger.error(f" Verification email authentication failed: {e}")
             return False
         except Exception as e:
-            logger.error(f"❌ Failed to send verification email to {email}: {e}")
+            logger.error(f" Failed to send verification email to {email}: {e}")
             return False
     
     @staticmethod
@@ -187,14 +187,14 @@ This is an automated message. Please do not reply to this email.
                 server.login(SYSTEM_SMTP_USERNAME, SYSTEM_SMTP_PASSWORD)
                 server.sendmail(SYSTEM_SMTP_USERNAME, [email], msg.as_string())
             
-            logger.info(f"✅ Password reset email sent successfully to {email}")
+            logger.info(f" Password reset email sent successfully to {email}")
             return True
             
         except smtplib.SMTPAuthenticationError as e:
-            logger.error(f"❌ Password reset email authentication failed: {e}")
+            logger.error(f" Password reset email authentication failed: {e}")
             return False
         except Exception as e:
-            logger.error(f"❌ Failed to send password reset email to {email}: {e}")
+            logger.error(f" Failed to send password reset email to {email}: {e}")
             return False
     
     @staticmethod
@@ -240,7 +240,7 @@ OYI Drive Team
                 body=body
             )
             if success:
-                logger.info(f"✅ Invitation sent to {email} from {sender_user.email}'s SMTP")
+                logger.info(f" Invitation sent to {email} from {sender_user.email}'s SMTP")
             return success
         else:
             # Fallback to system SMTP
@@ -262,7 +262,7 @@ OYI Drive Team
         """Send team invitation email"""
         
         # Mock email sending (in production, use real email service)
-        logger.info(f"📧 MOCK EMAIL - Team Invitation")
+        logger.info(f" MOCK EMAIL - Team Invitation")
         logger.info(f"   To: {to_email}")
         logger.info(f"   Subject: You've been invited to join {organization_name}")
         logger.info(f"   Recipient: {first_name}")
@@ -271,7 +271,7 @@ OYI Drive Team
         logger.info(f"   Invitation URL: {invitation_link}")
         if message:
             logger.info(f"   Personal Message: {message}")
-        logger.info(f"   ✅ Email logged (mock mode)")
+        logger.info(f"    Email logged (mock mode)")
         
         return True
 
@@ -284,7 +284,7 @@ OYI Drive Team
     ) -> bool:
         """Send a generic email"""
         # Mock email sending
-        logger.info(f"📧 MOCK EMAIL - Generic Email")
+        logger.info(f" MOCK EMAIL - Generic Email")
         logger.info(f"   To: {to_email}")
         logger.info(f"   From: {from_email or 'noreply@oyileads.com'}")
         logger.info(f"   Subject: {subject}")
@@ -321,11 +321,11 @@ Access Level: Full System Access
 WHAT IS A SUPER ADMIN?
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 As a Super Admin, you will have:
-✓ Full access to the platform
-✓ Ability to manage all organizations
-✓ Control over system settings
-✓ User management capabilities
-✓ Access to analytics and reports
+ Full access to the platform
+ Ability to manage all organizations
+ Control over system settings
+ User management capabilities
+ Access to analytics and reports
 
 ACCEPT YOUR INVITATION:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

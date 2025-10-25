@@ -72,7 +72,7 @@ def admin_notification_html(admin_name: str, user_name: str, user_email: str, co
     <html>
     <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto;">
         <div style="background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%); padding: 30px;">
-            <h1 style="color: white; margin: 0;">⚠️ ACTION REQUIRED</h1>
+            <h1 style="color: white; margin: 0;">️ ACTION REQUIRED</h1>
             <p style="color: #fecaca; margin: 10px 0 0 0;">New Package Request</p>
         </div>
         
@@ -81,7 +81,7 @@ def admin_notification_html(admin_name: str, user_name: str, user_email: str, co
             <p>A new package request requires your review:</p>
             
             <div style="background: #fef2f2; border-left: 4px solid #dc2626; padding: 20px; margin: 20px 0; border-radius: 4px;">
-                <h3 style="margin-top: 0; color: #dc2626;">👤 User Details</h3>
+                <h3 style="margin-top: 0; color: #dc2626;"> User Details</h3>
                 <table style="width: 100%;">
                     <tr>
                         <td style="padding: 8px 0; width: 120px;"><strong>Name:</strong></td>
@@ -99,7 +99,7 @@ def admin_notification_html(admin_name: str, user_name: str, user_email: str, co
             </div>
             
             <div style="background: #eff6ff; border-left: 4px solid #3b82f6; padding: 20px; margin: 20px 0; border-radius: 4px;">
-                <h3 style="margin-top: 0; color: #3b82f6;">📦 Package Details</h3>
+                <h3 style="margin-top: 0; color: #3b82f6;"> Package Details</h3>
                 <table style="width: 100%;">
                     <tr>
                         <td style="padding: 8px 0; width: 120px;"><strong>Package:</strong></td>
@@ -113,17 +113,17 @@ def admin_notification_html(admin_name: str, user_name: str, user_email: str, co
             </div>
             
             <div style="background: white; padding: 20px; margin: 20px 0; border-radius: 4px; border: 1px solid #e5e7eb;">
-                <h3 style="margin-top: 0;">📋 Request Info</h3>
+                <h3 style="margin-top: 0;"> Request Info</h3>
                 <p style="margin: 8px 0;"><strong>Request ID:</strong> #{request_id}</p>
                 <p style="margin: 8px 0;"><strong>Submitted:</strong> {timestamp}</p>
             </div>
             
             <div style="margin: 30px 0; text-align: center;">
                 <a href="{approve_url}" style="background: #10b981; color: white; padding: 15px 30px; text-decoration: none; border-radius: 8px; display: inline-block; margin: 5px; font-weight: bold;">
-                    ✓ Approve Package
+                     Approve Package
                 </a>
                 <a href="{decline_url}" style="background: #ef4444; color: white; padding: 15px 30px; text-decoration: none; border-radius: 8px; display: inline-block; margin: 5px; font-weight: bold;">
-                    ✗ Decline Request
+                     Decline Request
                 </a>
             </div>
             
@@ -143,13 +143,13 @@ def admin_notification_html(admin_name: str, user_name: str, user_email: str, co
 def approval_confirmation_html(user_name: str, package_name: str, price: float, 
                                admin_name: str, admin_email: str, features: list) -> str:
     """Approval confirmation email HTML"""
-    features_html = "".join([f"<li style='margin: 8px 0;'>✓ {feature}</li>" for feature in features])
+    features_html = "".join([f"<li style='margin: 8px 0;'> {feature}</li>" for feature in features])
     
     return f"""
     <html>
     <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto;">
         <div style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); padding: 40px; text-align: center;">
-            <div style="font-size: 60px; margin-bottom: 10px;">🎉</div>
+            <div style="font-size: 60px; margin-bottom: 10px;"></div>
             <h1 style="color: white; margin: 0;">Request Approved!</h1>
         </div>
         
@@ -158,14 +158,14 @@ def approval_confirmation_html(user_name: str, package_name: str, price: float,
             <p style="font-size: 18px; color: #10b981;"><strong>Great news! Your package request has been approved.</strong></p>
             
             <div style="background: #d1fae5; border-left: 4px solid #10b981; padding: 20px; margin: 20px 0; border-radius: 4px;">
-                <h3 style="margin-top: 0; color: #059669;">📦 Package Activated</h3>
+                <h3 style="margin-top: 0; color: #059669;"> Package Activated</h3>
                 <p style="margin: 8px 0;"><strong>Package:</strong> {package_name}</p>
                 <p style="margin: 8px 0;"><strong>Price:</strong> ${price}/month</p>
                 <p style="margin: 8px 0;"><strong>Approved by:</strong> {admin_name}</p>
             </div>
             
             <div style="background: white; padding: 20px; margin: 20px 0; border-radius: 4px; border: 1px solid #e5e7eb;">
-                <h3 style="margin-top: 0;">🎁 You Now Have Access To:</h3>
+                <h3 style="margin-top: 0;"> You Now Have Access To:</h3>
                 <ul style="list-style: none; padding: 0; margin: 0;">
                     {features_html}
                 </ul>
@@ -173,7 +173,7 @@ def approval_confirmation_html(user_name: str, package_name: str, price: float,
             
             <div style="text-align: center; margin: 30px 0;">
                 <a href="http://localhost:3000/dashboard" style="background: #667eea; color: white; padding: 15px 40px; text-decoration: none; border-radius: 8px; display: inline-block; font-weight: bold; font-size: 16px;">
-                    🚀 Access Dashboard
+                     Access Dashboard
                 </a>
             </div>
             

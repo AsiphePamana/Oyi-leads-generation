@@ -69,7 +69,7 @@ class PasswordEncryption:
             encrypted_bytes = fernet.encrypt(plain_password.encode())
             return encrypted_bytes.decode()
         except Exception as e:
-            logger.error(f"❌ Password encryption failed: {e}")
+            logger.error(f" Password encryption failed: {e}")
             # In case of encryption failure, return empty to prevent storing plain text
             return ""
     
@@ -92,7 +92,7 @@ class PasswordEncryption:
             decrypted_bytes = fernet.decrypt(encrypted_password.encode())
             return decrypted_bytes.decode()
         except Exception as e:
-            logger.error(f"❌ Password decryption failed: {e}")
+            logger.error(f" Password decryption failed: {e}")
             # If decryption fails, might be a plain text password (migration case)
             # Return empty to be safe
             return ""

@@ -217,7 +217,7 @@ class PackageRequestWorkflowService:
             db.add(audit)
             db.commit()
             
-            logger.info(f"✅ Request #{request_id} approved by {approver.email}")
+            logger.info(f" Request #{request_id} approved by {approver.email}")
             
             PackageRequestWorkflowService._send_approval_email(db, request, user, package, approver)
             PackageRequestWorkflowService._notify_other_admins_approved(db, request, approver, user, package)
@@ -281,7 +281,7 @@ class PackageRequestWorkflowService:
             db.add(audit)
             db.commit()
             
-            logger.info(f"❌ Request #{request_id} declined by {decliner.email}")
+            logger.info(f" Request #{request_id} declined by {decliner.email}")
             
             PackageRequestWorkflowService._send_decline_email(db, request, user, package, reason)
             PackageRequestWorkflowService._notify_other_admins_declined(db, request, decliner, user, package)
@@ -296,7 +296,7 @@ class PackageRequestWorkflowService:
     @staticmethod
     def _send_approval_email(db: Session, request: PackageRequest, user: User, package: Package, approver: User):
         """Send approval confirmation to user"""
-        subject = f"Your {package.display_name} request is approved! 🎉"
+        subject = f"Your {package.display_name} request is approved! "
         body = f"Hello {user.first_name},\n\nYour request for {package.display_name} has been approved by {approver.first_name}.\n\nBest regards,\n{approver.first_name}"
         EnhancedEmailService.queue_email(db=db, to_email=user.email, subject=subject, body=body, smtp_user_id=approver.id, priority=1)
     

@@ -156,7 +156,7 @@ async def unsubscribe_email(
     </head>
     <body>
         <div class="container">
-            <h1 class="success">✓ Successfully Unsubscribed</h1>
+            <h1 class="success"> Successfully Unsubscribed</h1>
             <p>You have been successfully unsubscribed from our email list.</p>
             <p>You will no longer receive emails from this campaign.</p>
             <p>If you have any questions, please contact our support team.</p>

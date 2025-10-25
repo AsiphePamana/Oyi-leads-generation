@@ -67,7 +67,7 @@ class NotificationHelperService:
         db.commit()
         db.refresh(notification)
         
-        logger.info(f"📬 Notification created for user {user_id}: {title}")
+        logger.info(f" Notification created for user {user_id}: {title}")
         return notification
     
     @staticmethod
@@ -107,7 +107,7 @@ class NotificationHelperService:
             )
             count += 1
         
-        logger.info(f"📢 {count} Super Admins notified: {title}")
+        logger.info(f" {count} Super Admins notified: {title}")
         return count
     
     @staticmethod
@@ -138,7 +138,7 @@ class NotificationHelperService:
         db.commit()
         
         if updated > 0:
-            logger.info(f"✓ Marked {updated} notifications as read for user {user_id}")
+            logger.info(f" Marked {updated} notifications as read for user {user_id}")
         
         return updated
     
@@ -168,6 +168,6 @@ class NotificationHelperService:
         db.commit()
         
         if deleted > 0:
-            logger.info(f"🗑️  Deleted {deleted} expired notifications")
+            logger.info(f"️  Deleted {deleted} expired notifications")
         
         return deleted

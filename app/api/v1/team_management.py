@@ -265,7 +265,7 @@ async def invite_team_member(
         # Log error but don't fail the request
         # The invitation is saved, they can resend later
         email_error = str(e)
-        print(f"⚠️  Failed to send invitation email: {e}")
+        print(f"️  Failed to send invitation email: {e}")
     
     return {
         "success": True,
