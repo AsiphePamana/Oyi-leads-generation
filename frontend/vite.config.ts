@@ -22,7 +22,13 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: 'build',
-    sourcemap: true,
+    outDir: 'dist',
+    sourcemap: false, // Disable for production
+    minify: 'terser',
+    terserOptions: {
+      compress: {
+        drop_console: true, // Remove console.logs in production
+      },
+    },
   },
 })
