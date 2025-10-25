@@ -33,7 +33,7 @@ export const useWebSocket = (
   const [lastNotification, setLastNotification] = useState<WebSocketNotification | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectAttemptsRef = useRef(0);
-  const reconnectTimeoutRef = useRef<NodeJS.Timeout>();
+  const reconnectTimeoutRef = useRef<number | null>(null);
 
   const connect = useCallback(() => {
     if (!userId || !token) {
@@ -44,7 +44,8 @@ export const useWebSocket = (
     try {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const host = window.location.hostname;
-      const port = import.meta.env.VITE_API_PORT || '8000';
+      // Use same port as current page for WebSocket in production
+      const port = window.location.port || '8000';
       const wsUrl = `${protocol}//${host}:${port}/api/v1/ws/${userId}?token=${token}`;
 
       console.log('[WebSocket] Connecting to:', wsUrl);
@@ -88,7 +89,7 @@ export const useWebSocket = (
             `[WebSocket] Reconnecting... (Attempt ${reconnectAttemptsRef.current}/${maxReconnectAttempts})`
           );
           
-          reconnectTimeoutRef.current = setTimeout(() => {
+          reconnectTimeoutRef.current = window.setTimeout(() => {
             connect();
           }, reconnectInterval);
         } else {
@@ -104,7 +105,7 @@ export const useWebSocket = (
 
   const disconnect = useCallback(() => {
     if (reconnectTimeoutRef.current) {
-      clearTimeout(reconnectTimeoutRef.current);
+      window.clearTimeout(reconnectTimeoutRef.current);
     }
 
     if (wsRef.current) {
