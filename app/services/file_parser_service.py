@@ -1,5 +1,5 @@
 import pandas as pd
-import PyPDF2
+from pypdf import PdfReader  # PyPDF2 was renamed to pypdf in v3+
 import pdfplumber
 import chardet
 import re
@@ -174,7 +174,7 @@ class FileParserService:
             if text_content.strip():
                 return FileParserService._parse_pdf_text(text_content)
             
-            # Fallback to PyPDF2 if pdfplumber fails
+            # Fallback to pypdf if pdfplumber fails
             return FileParserService._parse_pdf_fallback(content)
             
         except Exception as e:
@@ -278,9 +278,9 @@ class FileParserService:
     
     @staticmethod
     def _parse_pdf_fallback(content: bytes) -> Tuple[List[Dict[str, Any]], List[str]]:
-        """Fallback PDF parsing using PyPDF2"""
+        """Fallback PDF parsing using pypdf"""
         try:
-            pdf_reader = PyPDF2.PdfReader(BytesIO(content))
+            pdf_reader = PdfReader(BytesIO(content))
             text_content = ""
             
             for page in pdf_reader.pages:
