@@ -25,6 +25,7 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: false, // Disable for production
     minify: 'terser',
+    chunkSizeWarningLimit: 1000, // Increase limit to 1000kb (default is 500kb)
     terserOptions: {
       compress: {
         drop_console: true, // Remove console.logs in production
