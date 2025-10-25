@@ -1,19 +1,16 @@
 # Render Blueprint for OYI Lead Generator
 # Multi-service deployment configuration
 
-services:
-  # PostgreSQL Database
-  - type: pserv
-    name: oyi-postgres
-    env: docker
+# Databases are defined separately from services
+databases:
+  - name: oyi-postgres
+    databaseName: oyi_leads
+    user: oyi_user
     plan: starter  # $7/month - upgrade to standard for production
     region: oregon
-    databases:
-      - name: oyi-db
-        databaseName: oyi_leads
-        user: oyi_user
-        ipAllowList: []  # Allow all IPs
+    ipAllowList: []  # Allow all IPs
 
+services:
   # Redis Cache
   - type: redis
     name: oyi-redis
