@@ -6,7 +6,7 @@ databases:
   - name: oyi-postgres
     databaseName: oyi_leads
     user: oyi_user
-    plan: starter  # $7/month (256MB RAM, 1GB storage)
+    plan: basic  # $7/month (NEW 2025 plan name - was 'starter')
     region: oregon
     ipAllowList: []  # Allow all IPs
 
