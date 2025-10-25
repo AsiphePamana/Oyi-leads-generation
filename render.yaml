@@ -6,7 +6,7 @@ databases:
   - name: oyi-postgres
     databaseName: oyi_leads
     user: oyi_user
-    plan: basic  # $7/month (NEW 2025 plan name - was 'starter')
+    plan: free  # Free tier - can upgrade to paid plan after deployment via dashboard
     region: oregon
     ipAllowList: []  # Allow all IPs
 
