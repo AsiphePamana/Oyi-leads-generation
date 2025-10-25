@@ -2,11 +2,11 @@
 Contact and Enterprise Inquiry API endpoints
 """
 
-from fastapi import APIRouter, HTTPException
-from app.schemas.contact import ContactFormRequest
+from fastapi import APIRouter, HTTPException, Depends
+from sqlalchemy.orm import Session
 from app.core.email import email_service
 from app.core.config import settings
-from pydantic import EmailStr
+from pydantic import BaseModel, EmailStr
 from typing import Optional
 from datetime import datetime
 

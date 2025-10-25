@@ -81,6 +81,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       // Cast to our User type which includes package fields
       setUser(response.data as any);
       console.log('[AuthContext] refreshUser: User state updated');
+      return response.data; // Return user data for immediate use
     } catch (error) {
       console.error('[AuthContext] Failed to get user:', error);
       console.error('[AuthContext] Error details:', error);
@@ -88,6 +89,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       localStorage.removeItem('token');
       setUser(null);
       console.log('[AuthContext] Tokens removed, user set to null');
+      throw error; // Re-throw to handle in login
     }
   };
 

@@ -14,7 +14,14 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   const { user, loading } = useAuth();
   const location = useLocation();
 
+  console.log('[ProtectedRoute] Current state:', { 
+    loading, 
+    hasUser: !!user, 
+    path: location.pathname 
+  });
+
   if (loading) {
+    console.log('[ProtectedRoute] Still loading, showing spinner');
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -27,8 +34,11 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   if (!user) {
     // Redirect to login page with return url
+    console.log('[ProtectedRoute] No user found, redirecting to login');
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
+  
+  console.log('[ProtectedRoute] User authenticated:', user.email);
 
   // @ts-ignore - Check if user is super admin
   const isSuperAdmin = user.is_superuser ?? false;

@@ -18,11 +18,18 @@ export const LoginForm: React.FC = () => {
     setError('');
 
     try {
+      console.log('[LoginForm] Starting login...');
       await login(email, password);
-      // Don't navigate immediately - let ProtectedRoute handle the redirect
-      // based on user's package status
+      console.log('[LoginForm] Login completed successfully');
+      
+      // Add small delay to ensure state is updated before navigation
+      await new Promise(resolve => setTimeout(resolve, 100));
+      
+      // Navigate to packages - ProtectedRoute will handle redirects based on user status
+      console.log('[LoginForm] Navigating to /packages');
       navigate('/packages');
     } catch (err: any) {
+      console.error('[LoginForm] Login failed:', err);
       setError(err.response?.data?.detail || 'Login failed. Please try again.');
     } finally {
       setLoading(false);
