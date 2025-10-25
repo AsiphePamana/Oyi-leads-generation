@@ -13,8 +13,9 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
 from app.core.database import get_db
-from app.core.permissions import get_current_user
+from app.core.security import get_current_user
 from app.models.user import User
+from app.core.encryption import encrypt_password
 
 router = APIRouter()
 
@@ -110,8 +111,9 @@ async def update_smtp_config(
     
     # Only update password if provided and not masked
     if config.smtp_password and config.smtp_password != "********":
-        # Strip whitespace and store exactly as provided
-        current_user.smtp_password = config.smtp_password.strip()
+        # Strip whitespace and encrypt before storing
+        plain_password = config.smtp_password.strip()
+        current_user.smtp_password = encrypt_password(plain_password)
     
     current_user.smtp_use_tls = config.smtp_use_tls
     current_user.smtp_use_ssl = config.smtp_use_ssl

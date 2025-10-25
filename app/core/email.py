@@ -102,12 +102,12 @@ OYI Drive Team
 This is an automated message. Please do not reply to this email.
 """
         
-        # Use system SMTP credentials (admin@sics.co.za)
-        VERIFICATION_SMTP_HOST = "mail.sics.co.za"
-        VERIFICATION_SMTP_PORT = 587
-        VERIFICATION_SMTP_USERNAME = "admin@sics.co.za"
-        VERIFICATION_SMTP_PASSWORD = "Oyintando@33"
-        VERIFICATION_USE_TLS = True
+        # Use system SMTP credentials from config
+        VERIFICATION_SMTP_HOST = settings.SYSTEM_SMTP_HOST
+        VERIFICATION_SMTP_PORT = settings.SYSTEM_SMTP_PORT
+        VERIFICATION_SMTP_USERNAME = settings.SYSTEM_SMTP_USERNAME
+        VERIFICATION_SMTP_PASSWORD = settings.SYSTEM_SMTP_PASSWORD
+        VERIFICATION_USE_TLS = settings.SYSTEM_SMTP_USE_TLS
         
         try:
             # Create email message
@@ -163,12 +163,12 @@ OYI Drive Team
 This is an automated message. Please do not reply to this email.
 """
         
-        # Use system SMTP credentials (admin@sics.co.za)
-        SYSTEM_SMTP_HOST = "mail.sics.co.za"
-        SYSTEM_SMTP_PORT = 587
-        SYSTEM_SMTP_USERNAME = "admin@sics.co.za"
-        SYSTEM_SMTP_PASSWORD = "Oyintando@33"
-        SYSTEM_USE_TLS = True
+        # Use system SMTP credentials from config
+        SYSTEM_SMTP_HOST = settings.SYSTEM_SMTP_HOST
+        SYSTEM_SMTP_PORT = settings.SYSTEM_SMTP_PORT
+        SYSTEM_SMTP_USERNAME = settings.SYSTEM_SMTP_USERNAME
+        SYSTEM_SMTP_PASSWORD = settings.SYSTEM_SMTP_PASSWORD
+        SYSTEM_USE_TLS = settings.SYSTEM_SMTP_USE_TLS
         
         try:
             # Create email message
@@ -438,7 +438,7 @@ Our sales team has received your inquiry and will review your requirements.
 We'll get back to you within 24 hours at {to_email}.
 
 For urgent inquiries, you can reach us at:
-Email: sales@sics.co.za
+Email: {settings.SALES_CONTACT_EMAIL}
 
 Best regards,
 OYI Drive Sales Team

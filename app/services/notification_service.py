@@ -5,10 +5,11 @@ Handles real-time notifications via WebSocket and Redis pub/sub
 
 from typing import Optional, Dict, Any
 from sqlalchemy.orm import Session
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.models.package import Package
-from app.models.package_request import PackageRequest
-from app.core.email import send_email
+from app.models.notification import Notification
+from app.core.config import settings
+from sqlalchemy.orm import Session
 import logging
 import json
 import redis
@@ -109,10 +110,9 @@ Oyi Lead Generation Platform
                 return
             
             subject = f"Package Request Approved: {package.display_name}"
-            body = f"""
-Hello {user.first_name or 'User'},
+            body = f"""Hello {user.first_name},
 
-Great news! Your package request has been approved.
+Your request for the {package.display_name} package has been approved!
 
 Package: {package.display_name}
 Price: ${package.price_monthly}/month
@@ -123,11 +123,10 @@ Features:
 
 Your account has been upgraded and you can now access all the features of this package.
 
-If you have any questions, please contact our sales team at sales@sics.co.za
+If you have any questions, please contact our sales team at {settings.SALES_CONTACT_EMAIL}
 
 Best regards,
-Oyi Lead Generation Platform
-            """
+Oyi Lead Generation Platform"""
             
             await send_email(
                 to_email=user.email,
@@ -172,13 +171,12 @@ Unfortunately, we are unable to approve your request at this time.
             if reason:
                 body += f"\nReason: {reason}\n"
             
-            body += """
+            body += f"""
 
-If you have any questions or would like to discuss this further, please contact our sales team at sales@sics.co.za
+If you have any questions or would like to discuss this further, please contact our sales team at {settings.SALES_CONTACT_EMAIL}
 
 Best regards,
-Oyi Lead Generation Platform
-            """
+Oyi Lead Generation Platform"""
             
             await send_email(
                 to_email=user.email,

@@ -2,15 +2,16 @@
 Contact and Enterprise Inquiry API endpoints
 """
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
-from pydantic import BaseModel, EmailStr
+from fastapi import APIRouter, HTTPException
+from app.schemas.contact import ContactFormRequest
+from app.core.email import email_service
+from app.core.config import settings
+from pydantic import EmailStr
 from typing import Optional
 from datetime import datetime
 
 from app.core.database import get_db
 from app.core.permissions import get_current_user
-from app.core.email import email_service
 from app.models.user import User
 
 router = APIRouter()
@@ -43,11 +44,11 @@ async def submit_enterprise_inquiry(
     """
     
     try:
-        # Send email to sales team
+        # Send email to sales team (from config)
         email_sent = email_service.send_enterprise_inquiry(
-            # Sales team emails
-            to_emails=["sales@sics.co.za"],
-            cc_emails=["asiphe.pamana@sics.co.za", "lawrence@sics.co.za"],
+            # Sales team emails from config
+            to_emails=[settings.SALES_EMAIL],
+            cc_emails=settings.admin_notification_emails_list,
             
             # Form data
             package_name=request.package_name,
@@ -70,7 +71,7 @@ async def submit_enterprise_inquiry(
         if not email_sent:
             raise HTTPException(
                 status_code=500,
-                detail="Failed to send inquiry email. Please try again or contact sales@sics.co.za directly."
+                detail=f"Failed to send inquiry email. Please try again or contact {settings.SALES_CONTACT_EMAIL} directly."
             )
         
         # Send confirmation email to user

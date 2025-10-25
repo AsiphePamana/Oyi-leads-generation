@@ -1,7 +1,10 @@
 """
-Email Templates for Package Requests
+Email templates for package requests
 HTML templates for professional-looking emails
 """
+
+from typing import Optional
+from app.core.config import settings
 
 def user_acknowledgment_html(user_name: str, package_name: str, price: float, request_id: int, timestamp: str) -> str:
     """User acknowledgment email HTML"""
@@ -51,7 +54,7 @@ def user_acknowledgment_html(user_name: str, package_name: str, price: float, re
                 <strong>⏱️ Expected Response Time:</strong> Within 24-48 hours
             </p>
             
-            <p>Questions? Contact us at <a href="mailto:sales@sics.co.za" style="color: #667eea;">sales@sics.co.za</a></p>
+            <p>Questions? Contact us at <a href="mailto:{settings.SALES_CONTACT_EMAIL}" style="color: #667eea;">{settings.SALES_CONTACT_EMAIL}</a></p>
         </div>
         
         <div style="background: #1f2937; padding: 20px; text-align: center; color: #9ca3af;">

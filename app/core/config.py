@@ -1,6 +1,7 @@
 import os
 from typing import List
 from pydantic_settings import BaseSettings
+from pydantic import field_validator
 
 class Settings(BaseSettings):
     # Application
@@ -51,8 +52,29 @@ class Settings(BaseSettings):
     
     # Email Settings
     EMAIL_FROM_NAME: str = os.getenv("EMAIL_FROM_NAME", "Oyi Lead Generator")
-    EMAIL_FROM_ADDRESS: str = os.getenv("EMAIL_FROM_ADDRESS", "")
+    EMAIL_FROM_ADDRESS: str = os.getenv("EMAIL_FROM_ADDRESS", "noreply@yourdomain.com")
     EMAIL_REPLY_TO: str = os.getenv("EMAIL_REPLY_TO", "")
+    
+    # System SMTP (for system-generated emails)
+    SYSTEM_SMTP_HOST: str = os.getenv("SYSTEM_SMTP_HOST", "smtp.gmail.com")
+    SYSTEM_SMTP_PORT: int = int(os.getenv("SYSTEM_SMTP_PORT", "587"))
+    SYSTEM_SMTP_USERNAME: str = os.getenv("SYSTEM_SMTP_USERNAME", "")
+    SYSTEM_SMTP_PASSWORD: str = os.getenv("SYSTEM_SMTP_PASSWORD", "")
+    SYSTEM_SMTP_USE_TLS: bool = os.getenv("SYSTEM_SMTP_USE_TLS", "true").lower() == "true"
+    SYSTEM_SMTP_USE_SSL: bool = os.getenv("SYSTEM_SMTP_USE_SSL", "false").lower() == "true"
+    
+    # Contact Emails (displayed to users)
+    SALES_CONTACT_EMAIL: str = os.getenv("SALES_CONTACT_EMAIL", "sales@yourdomain.com")
+    SUPPORT_EMAIL: str = os.getenv("SUPPORT_EMAIL", "support@yourdomain.com")
+    
+    # Admin Notification Recipients
+    SALES_EMAIL: str = os.getenv("SALES_EMAIL", "sales@yourdomain.com")
+    ADMIN_NOTIFICATION_EMAILS: str = os.getenv("ADMIN_NOTIFICATION_EMAILS", "admin@yourdomain.com")
+    
+    @property
+    def admin_notification_emails_list(self) -> List[str]:
+        """Parse comma-separated admin notification emails into a list"""
+        return [email.strip() for email in self.ADMIN_NOTIFICATION_EMAILS.split(",") if email.strip()]
     
     # Email Rate Limiting
     EMAIL_RATE_LIMIT_PER_MINUTE: int = int(os.getenv("EMAIL_RATE_LIMIT_PER_MINUTE", "30"))
@@ -61,6 +83,9 @@ class Settings(BaseSettings):
     
     # Frontend URL (for email links)
     FRONTEND_URL: str = os.getenv("FRONTEND_URL", "http://localhost:3000")
+    
+    # Password Encryption
+    ENCRYPTION_SECRET_KEY: str = os.getenv("ENCRYPTION_SECRET_KEY", "default-secret-key-change-in-production")
     
     # Email Tracking
     EMAIL_TRACKING_DOMAIN: str = os.getenv("EMAIL_TRACKING_DOMAIN", "localhost:8000")

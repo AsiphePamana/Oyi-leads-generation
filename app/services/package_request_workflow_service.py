@@ -307,7 +307,7 @@ class PackageRequestWorkflowService:
         body = f"Hello {user.first_name},\n\nYour request for {package.display_name} was declined.\n"
         if reason:
             body += f"\nReason: {reason}\n"
-        body += "\nContact sales@sics.co.za for more information.\n\nBest regards,\nOyi Sales"
+        body += f"\nContact {settings.SALES_CONTACT_EMAIL} for more information.\n\nBest regards,\nOyi Sales"
         EnhancedEmailService.queue_email(db=db, to_email=user.email, subject=subject, body=body, use_system_smtp=True, priority=2)
     
     @staticmethod

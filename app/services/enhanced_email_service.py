@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.models.user import User
 from app.models.email_queue import EmailQueue
 from app.core.config import settings
+from app.core.encryption import decrypt_password, is_encrypted
 import logging
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,14 @@ class EnhancedEmailService:
                 logger.error(f"User {user.email} does not have SMTP configured")
                 return False
             
+            # Decrypt password if encrypted
+            smtp_password = user.smtp_password
+            if is_encrypted(smtp_password):
+                smtp_password = decrypt_password(smtp_password)
+                if not smtp_password:
+                    logger.error(f"Failed to decrypt SMTP password for {user.email}")
+                    return False
+            
             # Create message
             msg = MIMEMultipart('alternative')
             msg['Subject'] = subject
@@ -68,7 +77,8 @@ class EnhancedEmailService:
                 if user.smtp_use_tls:
                     server.starttls()
             
-            server.login(user.smtp_username, user.smtp_password)
+            # Use decrypted password for login
+            server.login(user.smtp_username, smtp_password)
             server.send_message(msg)
             server.quit()
             
@@ -91,7 +101,7 @@ class EnhancedEmailService:
         subject: str,
         body: str,
         html_body: Optional[str] = None,
-        from_address: str = "admin@sics.co.za",
+        from_address: str = None,
         from_name: str = "Oyi Drive"
     ) -> bool:
         """
@@ -109,14 +119,18 @@ class EnhancedEmailService:
         Returns:
             True if sent successfully, False otherwise
         """
-        # Use system SMTP credentials (admin@sics.co.za)
-        SYSTEM_SMTP_HOST = "mail.sics.co.za"
-        SYSTEM_SMTP_PORT = 587
-        SYSTEM_SMTP_USERNAME = "admin@sics.co.za"
-        SYSTEM_SMTP_PASSWORD = "Oyintando@33"
-        SYSTEM_USE_TLS = True
+        # Use system SMTP credentials from config
+        SYSTEM_SMTP_HOST = settings.SYSTEM_SMTP_HOST
+        SYSTEM_SMTP_PORT = settings.SYSTEM_SMTP_PORT
+        SYSTEM_SMTP_USERNAME = settings.SYSTEM_SMTP_USERNAME
+        SYSTEM_SMTP_PASSWORD = settings.SYSTEM_SMTP_PASSWORD
+        SYSTEM_USE_TLS = settings.SYSTEM_SMTP_USE_TLS
         
         try:
+            # Use configured system email if not provided
+            if from_address is None:
+                from_address = settings.EMAIL_FROM_ADDRESS
+            
             # Create message
             msg = MIMEMultipart('alternative')
             msg['Subject'] = subject
