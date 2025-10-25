@@ -214,13 +214,16 @@ This is an automated message. Please do not reply to this email.
         
         subject = f"Invitation to join {organization_name}"
         
+        # Prepare optional message section (avoid backslash in f-string)
+        message_section = f"Personal Message:\n{message}\n\n" if message else ""
+        
         body = f"""Hello,
 
 {invited_by_name} has invited you to join {organization_name} on OYI Drive.
 
 Your Role: {role}
 
-{f'Personal Message:\n{message}\n\n' if message else ''}To accept this invitation, click the link below:
+{message_section}To accept this invitation, click the link below:
 
 {invitation_url}
 
