@@ -14,6 +14,7 @@ import aiosmtplib
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.encryption import decrypt_password
 from app.models.email_send import EmailSend, EmailStatus
 from app.models.email_event import EmailEvent, EventType
 from app.models.email_template import EmailTemplate
@@ -48,7 +49,8 @@ class EmailService:
         self.smtp_host = user.smtp_host
         self.smtp_port = user.smtp_port or 587
         self.smtp_username = user.smtp_username
-        self.smtp_password = user.smtp_password
+        # Decrypt password from database before using
+        self.smtp_password = decrypt_password(user.smtp_password)
         self.smtp_use_tls = user.smtp_use_tls if user.smtp_use_tls is not None else True
         self.smtp_use_ssl = user.smtp_use_ssl if user.smtp_use_ssl is not None else False
         self.from_name = user.first_name or user.email

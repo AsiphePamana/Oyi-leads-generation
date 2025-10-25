@@ -33,8 +33,8 @@ class Campaign(Base):
     description = Column(Text)
     
     # Campaign configuration
-    campaign_type = Column(SQLEnum(CampaignType), nullable=False, default=CampaignType.ONE_TIME)
-    status = Column(SQLEnum(CampaignStatus), nullable=False, default=CampaignStatus.DRAFT)
+    campaign_type = Column(SQLEnum(CampaignType, values_callable=lambda x: [e.value for e in x]), nullable=False, default=CampaignType.ONE_TIME)
+    status = Column(SQLEnum(CampaignStatus, values_callable=lambda x: [e.value for e in x]), nullable=False, default=CampaignStatus.DRAFT)
     
     # Email template and content
     email_template_id = Column(Integer, ForeignKey("email_templates.id"), nullable=True)

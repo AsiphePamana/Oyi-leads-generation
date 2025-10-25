@@ -20,7 +20,7 @@ api_router.include_router(analytics.router, prefix="/analytics", tags=["analytic
 # Email Campaign System
 api_router.include_router(email_templates.router, prefix="/email-templates", tags=["email-templates"])
 api_router.include_router(campaigns.router, prefix="/campaigns", tags=["campaigns"])
-api_router.include_router(email_tracking.router, prefix="/email", tags=["email-tracking"])
+api_router.include_router(email_tracking.router, prefix="/email-tracking", tags=["email-tracking"])
 api_router.include_router(email_config.router, prefix="/email-config", tags=["email-config"])
 api_router.include_router(followups.router, prefix="/followups", tags=["followups"])
 

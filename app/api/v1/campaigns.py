@@ -498,6 +498,38 @@ async def preview_campaign(
     )
 
 
+@router.get("/{campaign_id}/status")
+async def get_campaign_status(
+    campaign_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get lightweight campaign status for real-time polling"""
+    
+    campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    
+    # TODO: Add organization membership check
+    
+    # Calculate progress percentage
+    progress_percentage = 0
+    if campaign.total_recipients and campaign.total_recipients > 0:
+        progress_percentage = round((campaign.emails_sent / campaign.total_recipients) * 100, 1)
+    
+    # Quick response for polling - no heavy calculations
+    return {
+        "campaign_id": campaign.id,
+        "status": campaign.status.value if hasattr(campaign.status, 'value') else campaign.status,
+        "total_recipients": campaign.total_recipients or 0,
+        "emails_sent": campaign.emails_sent or 0,
+        "emails_opened": campaign.emails_opened or 0,
+        "emails_clicked": campaign.emails_clicked or 0,
+        "progress_percentage": progress_percentage,
+        "last_updated": datetime.now(timezone.utc).isoformat()
+    }
+
+
 @router.get("/{campaign_id}/stats", response_model=CampaignStats)
 async def get_campaign_stats(
     campaign_id: int,

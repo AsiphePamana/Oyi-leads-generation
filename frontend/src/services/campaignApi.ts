@@ -146,6 +146,19 @@ export const campaignApi = {
   getCampaignStats: (id: number) =>
     api.get<CampaignStats>(`/campaigns/${id}/stats`),
 
+  // Get campaign status (for polling)
+  getCampaignStatus: (id: number) =>
+    api.get<{
+      campaign_id: number;
+      status: string;
+      total_recipients: number;
+      emails_sent: number;
+      emails_opened: number;
+      emails_clicked: number;
+      progress_percentage: number;
+      last_updated: string;
+    }>(`/campaigns/${id}/status`),
+
   // Get campaign email sends
   getCampaignSends: (id: number, filters?: { skip?: number; limit?: number; status?: string }) => {
     const params = new URLSearchParams();

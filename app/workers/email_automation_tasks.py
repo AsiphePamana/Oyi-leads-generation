@@ -22,6 +22,7 @@ from app.models.email_send import EmailSend, EmailStatus
 from app.services.ai_service import AIService
 from app.services.email_service import email_service
 from app.core.config import settings
+from app.core.encryption import decrypt_password
 
 ai_service = AIService()
 
@@ -87,7 +88,9 @@ def send_campaign_email_task(
             if user.smtp_use_tls:
                 server.starttls()
         
-        server.login(user.smtp_username, user.smtp_password)
+        # Decrypt password before using
+        smtp_password = decrypt_password(user.smtp_password)
+        server.login(user.smtp_username, smtp_password)
         server.send_message(msg)
         server.quit()
         

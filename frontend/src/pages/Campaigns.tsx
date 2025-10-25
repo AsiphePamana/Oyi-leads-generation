@@ -182,6 +182,55 @@ export const Campaigns: React.FC = () => {
     }
   }, [organizationId]);
 
+  // Real-time polling for running campaigns
+  useEffect(() => {
+    const runningCampaigns = campaigns.filter(c => 
+      c.status === 'running' || c.status === 'sending'
+    );
+
+    if (runningCampaigns.length === 0) {
+      return; // No running campaigns, no need to poll
+    }
+
+    // Poll every 3 seconds
+    const pollInterval = setInterval(async () => {
+      for (const campaign of runningCampaigns) {
+        try {
+          const response = await campaignApi.getCampaignStatus(campaign.id);
+          const statusData = response.data;
+
+          // Update campaign in state if data changed
+          setCampaigns(prevCampaigns => 
+            prevCampaigns.map(c => 
+              c.id === campaign.id 
+                ? {
+                    ...c,
+                    status: statusData.status as Campaign['status'],
+                    emails_sent: statusData.emails_sent,
+                    emails_opened: statusData.emails_opened,
+                    emails_clicked: statusData.emails_clicked,
+                    total_recipients: statusData.total_recipients
+                  }
+                : c
+            )
+          );
+
+          // If campaign completed, stop polling for it
+          if (statusData.status === 'completed' || statusData.status === 'paused') {
+            console.log(`Campaign ${campaign.id} ${statusData.status}, will stop polling on next cycle`);
+          }
+        } catch (err) {
+          console.error(`Error polling campaign ${campaign.id}:`, err);
+        }
+      }
+    }, 3000); // Poll every 3 seconds
+
+    // Cleanup interval on unmount or when campaigns change
+    return () => {
+      clearInterval(pollInterval);
+    };
+  }, [campaigns]); // Re-run when campaigns change
+
   const handleCreateCampaignClick = () => {
     if (quotaInfo?.campaigns.exceeded) {
       setShowQuotaWarning(true);
@@ -460,7 +509,9 @@ export const Campaigns: React.FC = () => {
           </Card>
         ) : (
           <div className="space-y-4">
-            {campaigns.map(campaign => (
+            {campaigns.map(campaign => {
+              console.log('Campaign:', campaign.name, 'Status:', campaign.status, 'Type:', typeof campaign.status);
+              return (
               <Card key={campaign.id} className="hover:shadow-lg transition-shadow">
                 <CardContent className="pt-6">
                   <div className="flex items-start justify-between">
@@ -549,10 +600,11 @@ export const Campaigns: React.FC = () => {
                           </Button>
                         </>
                       )}
-                      {campaign.status === 'sending' && (
+                      {(campaign.status === 'sending' || campaign.status === 'running') && (
                         <Button 
                           variant="outline" 
                           size="sm"
+                          title="Pause campaign"
                           onClick={() => handlePauseCampaign(campaign.id)}
                         >
                           <Pause className="h-4 w-4" />
@@ -562,6 +614,7 @@ export const Campaigns: React.FC = () => {
                         <Button 
                           variant="default" 
                           size="sm"
+                          title="Resume campaign"
                           onClick={() => handleResumeCampaign(campaign.id)}
                         >
                           <Play className="h-4 w-4" />
@@ -570,7 +623,8 @@ export const Campaigns: React.FC = () => {
                       <Button 
                         variant="outline" 
                         size="sm" 
-                        className="text-red-600 hover:text-red-700"
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        title="Delete campaign"
                         onClick={() => handleDeleteCampaign(campaign.id)}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -579,7 +633,7 @@ export const Campaigns: React.FC = () => {
                   </div>
                 </CardContent>
               </Card>
-            ))}
+            )})}
           </div>
         )}
 

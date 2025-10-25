@@ -215,6 +215,91 @@ async def get_campaign_email_sends(
     )
 
 
+@router.get("/campaign/{campaign_id}/analytics")
+async def get_campaign_analytics(
+    campaign_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Get detailed analytics for a specific campaign"""
+    
+    # Verify campaign exists
+    campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
+    if not campaign:
+        raise HTTPException(status_code=404, detail="Campaign not found")
+    
+    # TODO: Add organization membership check
+    
+    # Get all email sends for this campaign
+    email_sends = db.query(EmailSend).filter(EmailSend.campaign_id == campaign_id).all()
+    
+    # Count by status
+    status_counts = {}
+    for status in EmailStatus:
+        count = sum(1 for es in email_sends if es.status == status)
+        if count > 0:
+            status_counts[status.value] = count
+    
+    # Calculate detailed metrics
+    total_recipients = campaign.total_recipients or len(email_sends)
+    emails_sent = campaign.emails_sent or 0
+    emails_delivered = campaign.emails_delivered or 0
+    emails_opened = campaign.emails_opened or 0
+    emails_clicked = campaign.emails_clicked or 0
+    emails_bounced = campaign.emails_bounced or 0
+    emails_unsubscribed = campaign.emails_unsubscribed or 0
+    
+    # Calculate rates
+    delivery_rate = (emails_delivered / emails_sent * 100) if emails_sent > 0 else 0
+    open_rate = (emails_opened / emails_delivered * 100) if emails_delivered > 0 else 0
+    click_rate = (emails_clicked / emails_opened * 100) if emails_opened > 0 else 0
+    bounce_rate = (emails_bounced / emails_sent * 100) if emails_sent > 0 else 0
+    unsubscribe_rate = (emails_unsubscribed / emails_sent * 100) if emails_sent > 0 else 0
+    
+    # Get recent opens and clicks
+    recent_opens = []
+    recent_clicks = []
+    for es in email_sends:
+        if es.opened_at:
+            recent_opens.append({
+                "email": es.recipient_email,
+                "opened_at": es.opened_at.isoformat()
+            })
+        if es.first_clicked_at:
+            recent_clicks.append({
+                "email": es.recipient_email,
+                "clicked_at": es.first_clicked_at.isoformat()
+            })
+    
+    # Sort by timestamp (most recent first)
+    recent_opens.sort(key=lambda x: x["opened_at"], reverse=True)
+    recent_clicks.sort(key=lambda x: x["clicked_at"], reverse=True)
+    
+    return {
+        "campaign_id": campaign_id,
+        "campaign_name": campaign.name,
+        "campaign_status": campaign.status.value if hasattr(campaign.status, 'value') else campaign.status,
+        "total_recipients": total_recipients,
+        "emails_sent": emails_sent,
+        "emails_delivered": emails_delivered,
+        "emails_opened": emails_opened,
+        "emails_clicked": emails_clicked,
+        "emails_bounced": emails_bounced,
+        "emails_unsubscribed": emails_unsubscribed,
+        "delivery_rate": round(delivery_rate, 2),
+        "open_rate": round(open_rate, 2),
+        "click_rate": round(click_rate, 2),
+        "bounce_rate": round(bounce_rate, 2),
+        "unsubscribe_rate": round(unsubscribe_rate, 2),
+        "status_breakdown": status_counts,
+        "recent_opens": recent_opens[:10],  # Last 10 opens
+        "recent_clicks": recent_clicks[:10],  # Last 10 clicks
+        "started_at": campaign.started_at.isoformat() if campaign.started_at else None,
+        "completed_at": campaign.completed_at.isoformat() if campaign.completed_at else None,
+        "created_at": campaign.created_at.isoformat()
+    }
+
+
 @router.get("/send/{email_send_id}", response_model=EmailSendResponse)
 async def get_email_send(
     email_send_id: int,

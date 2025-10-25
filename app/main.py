@@ -21,7 +21,8 @@ app.add_middleware(
         "http://127.0.0.1:3000",
         "http://127.0.0.1:3001",
         "http://127.0.0.1:3002",
-        "http://192.168.0.116:3000",  # Current network IP
+        "http://192.168.0.219:3000",  # Current network IP
+        "http://192.168.0.116:3000",  # Previous network IP
         "http://192.168.0.122:3000",  # Previous network IP
         "http://192.168.0.183:3000",  # Previous network IP
     ],
