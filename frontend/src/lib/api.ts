@@ -1,9 +1,30 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+// Get API URL from environment variable
+// In development: defaults to localhost
+// In production (Render): uses VITE_API_URL env var
+const ENV_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+
+// Normalize URL - remove trailing slash and ensure /api/v1 suffix
+const normalizeUrl = (url: string) => {
+  const clean = url.replace(/\/$/, ''); // Remove trailing slash
+  return clean.endsWith('/api/v1') ? clean : `${clean}/api/v1`;
+};
+
+export const API_URL = normalizeUrl(ENV_URL);
+export const API_BASE_URL = API_URL.replace(/\/api\/v1$/, '');
+
+// Log configuration (helpful for debugging)
+if (import.meta.env.DEV) {
+  console.log('[API] Configuration:', {
+    VITE_API_URL: import.meta.env.VITE_API_URL,
+    API_URL,
+    API_BASE_URL
+  });
+}
 
 const api = axios.create({
-  baseURL: `${API_BASE_URL}/api/v1`,
+  baseURL: API_URL,
   headers: {
     'Content-Type': 'application/json',
   },
