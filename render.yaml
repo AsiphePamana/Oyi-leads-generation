@@ -6,7 +6,7 @@ databases:
   - name: oyi-postgres
     databaseName: oyi_leads
     user: oyi_user
-    plan: starter  # $7/month - upgrade to standard for production
+    plan: starter-plus  # $7/month - NEW plan name (was 'starter')
     region: oregon
     ipAllowList: []  # Allow all IPs
 
@@ -14,7 +14,7 @@ services:
   # Redis Cache
   - type: redis
     name: oyi-redis
-    plan: starter  # Free tier available
+    plan: free  # Free tier (was 'starter')
     region: oregon
     ipAllowList: []
 
