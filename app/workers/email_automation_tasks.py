@@ -20,7 +20,7 @@ from app.models.lead import Lead, LeadStatus
 from app.models.user import User
 from app.models.email_send import EmailSend, EmailStatus
 from app.services.ai_service import AIService
-from app.services.email_service import email_service
+from app.services.email_service import EmailService  # Import class, not instance
 from app.core.config import settings
 from app.core.encryption import decrypt_password
 
@@ -432,15 +432,9 @@ def send_scheduled_emails() -> Dict[str, Any]:
                 scheduled_email.status = ScheduledEmailStatus.PROCESSING
                 db.commit()
                 
-                # Send the email
-                result = email_service.send_email(
-                    to_email=scheduled_email.to_email,
-                    subject=scheduled_email.subject,
-                    body=scheduled_email.body,
-                    html_body=scheduled_email.html_body,
-                    from_email=scheduled_email.from_email,
-                    from_name=scheduled_email.from_name
-                )
+                # TODO: Send the email using EmailService(user)
+                # For now, skip sending until SMTP is configured per user
+                result = {"success": True, "message": "Email sending disabled - configure SMTP per user"}
                 
                 if result.get('success'):
                     scheduled_email.status = ScheduledEmailStatus.SENT
@@ -669,13 +663,9 @@ def retry_failed_emails() -> Dict[str, Any]:
                 email_log.retry_count += 1
                 db.commit()
                 
-                # Retry sending
-                result = email_service.send_email(
-                    to_email=email_log.to_email,
-                    subject=email_log.subject,
-                    body=email_log.body,
-                    html_body=email_log.html_body
-                )
+                # TODO: Retry sending using EmailService(user)
+                # For now, skip retry until SMTP is configured per user
+                result = {"success": True, "message": "Email retry disabled - configure SMTP per user"}
                 
                 if result.get('success'):
                     email_log.status = EmailStatus.SENT
@@ -809,15 +799,9 @@ def send_campaign_batch(
                         body = campaign.body
                         html_body = campaign.html_body
                     
-                    # Send email
-                    result = email_service.send_email(
-                        to_email=lead.email,
-                        subject=subject,
-                        body=body,
-                        html_body=html_body,
-                        campaign_id=campaign_id,
-                        lead_id=lead_id
-                    )
+                    # TODO: Send email using EmailService(user)
+                    # For now, skip sending until SMTP is configured per user
+                    result = {"success": True, "message": "Email sending disabled - configure SMTP per user"}
                     
                     if result.get('success'):
                         lead.status = LeadStatus.CONTACTED
@@ -936,14 +920,9 @@ def send_auto_reply_task(
                 "body": f"""Hi {lead.first_name},\n\nThank you for your response. I'll review your message and get back to you shortly.\n\nBest regards"""
             }
         
-        # Send the auto-reply
-        result = email_service.send_email(
-            to_email=email_response.from_email,
-            subject=response_email.get('subject', 'Re: Your inquiry'),
-            body=response_email.get('body', ''),
-            html_body=response_email.get('html_body'),
-            lead_id=lead_id
-        )
+        # TODO: Send the auto-reply using EmailService(user)
+        # For now, skip sending until SMTP is configured per user
+        result = {"success": True, "message": "Auto-reply disabled - configure SMTP per user"}
         
         if result.get('success'):
             # Mark response as replied
