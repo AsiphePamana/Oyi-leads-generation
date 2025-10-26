@@ -68,4 +68,7 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
 
 # Run the application
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
+# Using 1 worker to reduce memory usage on free tier (512MB limit)
+# For production with more RAM, increase --workers to 2-4
+# Railway provides PORT via environment variable
+CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1
