@@ -69,7 +69,7 @@ services:
     plan: starter
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    dockerCommand: celery -A app.core.celery_app worker --loglevel=info -Q campaigns,email,scraping,celery
+    dockerCommand: celery -A app.core.celery_app worker --loglevel=info -Q campaigns,email,scraping,celery --concurrency=2 --pool=solo
     envVars:
       - key: DATABASE_URL
         fromDatabase:
