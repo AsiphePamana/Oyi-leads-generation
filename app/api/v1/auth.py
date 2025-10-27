@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
+import logging
+import traceback
 from app.core.database import get_db
 from app.core.security import (
     get_password_hash, 
@@ -15,86 +17,105 @@ from app.models.associations import UserOrganization, OrganizationRole
 from app.models.verification import VerificationToken, VerificationType
 from app.schemas.user import UserCreate, UserLogin, UserResponse, Token
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 @router.post("/register")
 def register_user(user: UserCreate, db: Session = Depends(get_db)):
     """Register a new user and send verification email."""
-    # Check if user already exists
-    db_user = db.query(User).filter(User.email == user.email).first()
-    if db_user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email already registered"
+    try:
+        # Check if user already exists
+        db_user = db.query(User).filter(User.email == user.email).first()
+        if db_user:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email already registered"
+            )
+        
+        # Create new user
+        hashed_password = get_password_hash(user.password)
+        db_user = User(
+            email=user.email,
+            password_hash=hashed_password,
+            first_name=user.first_name,
+            last_name=user.last_name,
+            company_name=user.company_name,
+            role=user.role
         )
-    
-    # Create new user
-    hashed_password = get_password_hash(user.password)
-    db_user = User(
-        email=user.email,
-        password_hash=hashed_password,
-        first_name=user.first_name,
-        last_name=user.last_name,
-        company_name=user.company_name,
-        role=user.role
-    )
-    
-    db.add(db_user)
-    db.commit()
-    db.refresh(db_user)
-    
-    # Auto-create organization for new user
-    if user.company_name:
-        org_name = user.company_name
-    else:
-        org_name = f"{user.first_name}'s Organization"
-    
-    new_org = Organization(name=org_name)
-    db.add(new_org)
-    db.commit()
-    db.refresh(new_org)
-    
-    # Link user to organization as owner
-    user_org = UserOrganization(
-        user_id=db_user.id,
-        organization_id=new_org.id,
-        role=OrganizationRole.OWNER
-    )
-    db.add(user_org)
-    db.commit()
-    
-    # Create verification token
-    verification_token = VerificationToken(
-        token=VerificationToken.generate_token(),
-        user_id=db_user.id,
-        token_type=VerificationType.EMAIL_VERIFICATION,
-        expires_at=datetime.now(timezone.utc) + timedelta(hours=24)
-    )
-    db.add(verification_token)
-    db.commit()
-    
-    # Send verification email
-    user_name = f"{db_user.first_name} {db_user.last_name}".strip() or None
-    email_service.send_verification_email(
-        email=db_user.email,
-        token=verification_token.token,
-        user_name=user_name
-    )
-    
-    # Return success response without full user object (avoid Pydantic issues)
-    return {
-        "id": db_user.id,
-        "email": db_user.email,
-        "first_name": db_user.first_name,
-        "last_name": db_user.last_name,
-        "company_name": db_user.company_name,
-        "role": db_user.role.value if hasattr(db_user.role, 'value') else str(db_user.role),
-        "is_active": db_user.is_active,
-        "is_email_verified": db_user.is_email_verified,
-        "created_at": db_user.created_at.isoformat() if db_user.created_at else None,
-        "updated_at": db_user.updated_at.isoformat() if db_user.updated_at else None,
-        "message": "Registration successful! Please check your email to verify your account."
-    }
+        
+        db.add(db_user)
+        db.commit()
+        db.refresh(db_user)
+        
+        # Auto-create organization for new user
+        if user.company_name:
+            org_name = user.company_name
+        else:
+            org_name = f"{user.first_name}'s Organization"
+        
+        new_org = Organization(
+            name=org_name,
+            created_by_user_id=db_user.id  # Set the creator
+        )
+        db.add(new_org)
+        db.commit()
+        db.refresh(new_org)
+        
+        # Link user to organization as owner
+        user_org = UserOrganization(
+            user_id=db_user.id,
+            organization_id=new_org.id,
+            role=OrganizationRole.OWNER
+        )
+        db.add(user_org)
+        db.commit()
+        
+        # Create verification token
+        verification_token = VerificationToken(
+            token=VerificationToken.generate_token(),
+            user_id=db_user.id,
+            token_type=VerificationType.EMAIL_VERIFICATION,
+            expires_at=datetime.now(timezone.utc) + timedelta(hours=24)
+        )
+        db.add(verification_token)
+        db.commit()
+        
+        # Send verification email
+        user_name = f"{db_user.first_name} {db_user.last_name}".strip() or None
+        email_service.send_verification_email(
+            email=db_user.email,
+            token=verification_token.token,
+            user_name=user_name
+        )
+        
+        # Return success response without full user object (avoid Pydantic issues)
+        return {
+            "id": db_user.id,
+            "email": db_user.email,
+            "first_name": db_user.first_name,
+            "last_name": db_user.last_name,
+            "company_name": db_user.company_name,
+            "role": db_user.role.value if hasattr(db_user.role, 'value') else str(db_user.role),
+            "is_active": db_user.is_active,
+            "is_email_verified": db_user.is_email_verified,
+            "created_at": db_user.created_at.isoformat() if db_user.created_at else None,
+            "updated_at": db_user.updated_at.isoformat() if db_user.updated_at else None,
+            "message": "Registration successful! Please check your email to verify your account."
+        }
+    except HTTPException:
+        # Re-raise HTTP exceptions (like "Email already registered")
+        raise
+    except Exception as e:
+        # Log the full error for debugging
+        logger.error(f"Registration error: {str(e)}")
+        logger.error(traceback.format_exc())
+        # Rollback the transaction
+        db.rollback()
+        # Return a generic error message
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Registration failed: {str(e)}"
+        )
 
 @router.post("/login", response_model=Token)
 def login_user(user_credentials: UserLogin, db: Session = Depends(get_db)):
