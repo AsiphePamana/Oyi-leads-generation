@@ -76,14 +76,18 @@ def upgrade() -> None:
     op.drop_constraint(op.f('invitations_invited_by_user_id_fkey'), 'invitations', type_='foreignkey')
     op.create_foreign_key(None, 'invitations', 'users', ['invited_by_id'], ['id'])
     op.drop_column('invitations', 'invited_by_user_id')
-    op.alter_column('organizations', 'trial_start_date',
-               existing_type=postgresql.TIMESTAMP(),
-               type_=sa.DateTime(timezone=True),
-               existing_nullable=True)
-    op.alter_column('organizations', 'trial_end_date',
-               existing_type=postgresql.TIMESTAMP(),
-               type_=sa.DateTime(timezone=True),
-               existing_nullable=True)
+    
+    # Check if columns exist before altering (skip if they don't exist yet)
+    # These columns will be added in add_trial_management migration
+    # op.alter_column('organizations', 'trial_start_date',
+    #            existing_type=postgresql.TIMESTAMP(),
+    #            type_=sa.DateTime(timezone=True),
+    #            existing_nullable=True)
+    # op.alter_column('organizations', 'trial_end_date',
+    #            existing_type=postgresql.TIMESTAMP(),
+    #            type_=sa.DateTime(timezone=True),
+    #            existing_nullable=True)
+    
     op.create_foreign_key(None, 'organizations', 'packages', ['package_id'], ['id'])
     op.drop_column('organizations', 'lead_generation_used')
     op.drop_column('organizations', 'email_sending_used')
@@ -153,14 +157,17 @@ def downgrade() -> None:
     op.add_column('organizations', sa.Column('email_sending_used', sa.INTEGER(), server_default=sa.text('0'), autoincrement=False, nullable=True))
     op.add_column('organizations', sa.Column('lead_generation_used', sa.INTEGER(), server_default=sa.text('0'), autoincrement=False, nullable=True))
     op.drop_constraint(None, 'organizations', type_='foreignkey')
-    op.alter_column('organizations', 'trial_end_date',
-               existing_type=sa.DateTime(timezone=True),
-               type_=postgresql.TIMESTAMP(),
-               existing_nullable=True)
-    op.alter_column('organizations', 'trial_start_date',
-               existing_type=sa.DateTime(timezone=True),
-               type_=postgresql.TIMESTAMP(),
-               existing_nullable=True)
+    
+    # Skip reverting trial date columns (commented out in upgrade)
+    # op.alter_column('organizations', 'trial_end_date',
+    #            existing_type=sa.DateTime(timezone=True),
+    #            type_=postgresql.TIMESTAMP(),
+    #            existing_nullable=True)
+    # op.alter_column('organizations', 'trial_start_date',
+    #            existing_type=sa.DateTime(timezone=True),
+    #            type_=postgresql.TIMESTAMP(),
+    #            existing_nullable=True)
+    
     op.add_column('invitations', sa.Column('invited_by_user_id', sa.INTEGER(), autoincrement=False, nullable=False))
     op.drop_constraint(None, 'invitations', type_='foreignkey')
     op.create_foreign_key(op.f('invitations_invited_by_user_id_fkey'), 'invitations', 'users', ['invited_by_user_id'], ['id'])
