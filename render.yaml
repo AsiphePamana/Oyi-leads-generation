@@ -54,6 +54,19 @@ services:
         value: yourdomain.com
       - key: EMAIL_TRACKING_ENABLED
         value: true
+      # System SMTP for verification emails (YOU NEED TO CONFIGURE THESE IN RENDER DASHBOARD)
+      - key: SYSTEM_SMTP_HOST
+        sync: false  # Set in Render dashboard
+      - key: SYSTEM_SMTP_PORT
+        value: 587
+      - key: SYSTEM_SMTP_USERNAME
+        sync: false  # Set in Render dashboard
+      - key: SYSTEM_SMTP_PASSWORD
+        sync: false  # Set in Render dashboard (IMPORTANT: Keep this secret!)
+      - key: SYSTEM_SMTP_USE_TLS
+        value: true
+      - key: SYSTEM_SMTP_USE_SSL
+        value: false
     autoDeploy: true
     buildFilter:
       paths:

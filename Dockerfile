@@ -53,8 +53,9 @@ COPY --from=builder /usr/local/bin /usr/local/bin
 # Copy application code
 COPY . .
 
-# Create necessary directories
-RUN mkdir -p /app/logs /app/uploads && \
+# Make start script executable and create necessary directories
+RUN chmod +x /app/start.sh && \
+    mkdir -p /app/logs /app/uploads && \
     chown -R appuser:appuser /app
 
 # Switch to non-root user
@@ -67,8 +68,8 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD curl -f http://localhost:8000/health || exit 1
 
-# Run the application
-# Using 1 worker to reduce memory usage on free tier (512MB limit)
+# Run the application with migrations
+# start.sh runs database migrations first, then starts uvicorn
+# Using 1 worker to reduce memory usage on Render Starter (512MB limit)
 # For production with more RAM, increase --workers to 2-4
-# Railway provides PORT via environment variable
-CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1
+CMD ["/app/start.sh"]
