@@ -60,8 +60,9 @@ Dockerfile
 .DS_Store
 Thumbs.db
 
-# Scripts
+# Scripts (except start.sh which is needed for migrations)
 *.sh
+!start.sh
 deploy-*.sh
 
 # Deployment configs
