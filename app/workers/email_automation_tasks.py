@@ -407,59 +407,165 @@ def setup_email_automation_tasks(sender, **kwargs):
 @celery_app.task(bind=True, max_retries=3)
 def send_scheduled_emails() -> Dict[str, Any]:
     """
-    Send emails that are scheduled to go out now
+    Send emails that are scheduled to go out now using USER-SPECIFIC SMTP settings
     Runs every 5 minutes
+    
+    IMPORTANT: This function uses ONLY user-configured SMTP settings.
+    NO system email fallback is used for user emails.
     """
     db = next(get_db())
     
     try:
-        from app.models.scheduled_email import ScheduledEmail, ScheduledEmailStatus
+        from app.models.email_queue import EmailQueue
         
-        # Get emails scheduled for now or earlier
+        # Get emails scheduled for now or earlier that need user SMTP
         now = datetime.utcnow()
         
-        scheduled_emails = db.query(ScheduledEmail).filter(
-            ScheduledEmail.scheduled_time <= now,
-            ScheduledEmail.status == ScheduledEmailStatus.PENDING
+        scheduled_emails = db.query(EmailQueue).filter(
+            EmailQueue.scheduled_for <= now,
+            EmailQueue.status == "pending",
+            EmailQueue.use_system_smtp == False  # Only user emails
+        ).order_by(
+            EmailQueue.priority.asc(),  # Higher priority first
+            EmailQueue.scheduled_for.asc()
         ).limit(50).all()  # Process 50 at a time
         
         sent_count = 0
         failed_count = 0
         
-        for scheduled_email in scheduled_emails:
+        # Group emails by user to reuse EmailService instances
+        emails_by_user = {}
+        for email in scheduled_emails:
+            user_id = email.smtp_user_id
+            if user_id not in emails_by_user:
+                emails_by_user[user_id] = []
+            emails_by_user[user_id].append(email)
+        
+        # Process emails grouped by user
+        for user_id, user_emails in emails_by_user.items():
             try:
-                # Mark as processing
-                scheduled_email.status = ScheduledEmailStatus.PROCESSING
-                db.commit()
+                # Fetch user and validate SMTP configuration
+                user = db.query(User).filter(User.id == user_id).first()
                 
-                # TODO: Send the email using EmailService(user)
-                # For now, skip sending until SMTP is configured per user
-                result = {"success": True, "message": "Email sending disabled - configure SMTP per user"}
+                if not user:
+                    logger.error(f"User {user_id} not found for scheduled emails")
+                    for email in user_emails:
+                        email.status = "failed"
+                        email.last_error = f"User {user_id} not found"
+                        email.attempts += 1
+                    db.commit()
+                    failed_count += len(user_emails)
+                    continue
                 
-                if result.get('success'):
-                    scheduled_email.status = ScheduledEmailStatus.SENT
-                    scheduled_email.sent_at = datetime.utcnow()
-                    sent_count += 1
-                else:
-                    scheduled_email.status = ScheduledEmailStatus.FAILED
-                    scheduled_email.error_message = result.get('error', 'Unknown error')
-                    failed_count += 1
+                # Validate user has SMTP configured
+                if not (user.smtp_host and user.smtp_username and user.smtp_password):
+                    error_msg = (
+                        f"User {user.email} has not configured SMTP settings. "
+                        "Please configure SMTP in Profile Settings > Email Configuration."
+                    )
+                    logger.warning(error_msg)
+                    
+                    for email in user_emails:
+                        email.status = "failed"
+                        email.last_error = "SMTP not configured. Please set up your email settings."
+                        email.attempts += 1
+                    db.commit()
+                    failed_count += len(user_emails)
+                    
+                    # TODO: Send in-app notification to user about missing SMTP config
+                    continue
                 
-                db.commit()
+                # Create user-specific EmailService instance
+                try:
+                    email_service = EmailService(user=user)
+                except ValueError as e:
+                    logger.error(f"Failed to create EmailService for user {user.email}: {e}")
+                    for email in user_emails:
+                        email.status = "failed"
+                        email.last_error = str(e)
+                        email.attempts += 1
+                    db.commit()
+                    failed_count += len(user_emails)
+                    continue
+                
+                # Send each email using user's SMTP
+                for scheduled_email in user_emails:
+                    try:
+                        # Mark as processing
+                        scheduled_email.status = "sending"
+                        scheduled_email.attempts += 1
+                        db.commit()
+                        
+                        # Send email using user's SMTP configuration
+                        result = email_service.send_email_sync(
+                            to_email=scheduled_email.to_email,
+                            to_name="",  # Can be extracted from lead if available
+                            subject=scheduled_email.subject,
+                            text_content=scheduled_email.body,
+                            html_content=scheduled_email.html_body
+                        )
+                        
+                        if result.get('success'):
+                            scheduled_email.status = "sent"
+                            scheduled_email.sent_at = datetime.utcnow()
+                            scheduled_email.last_error = None
+                            sent_count += 1
+                            logger.info(
+                                f"Sent scheduled email {scheduled_email.id} "
+                                f"to {scheduled_email.to_email} via {user.email}'s SMTP"
+                            )
+                        else:
+                            error_msg = result.get('error', 'Unknown error')
+                            scheduled_email.last_error = error_msg
+                            
+                            # Check if should retry
+                            if scheduled_email.attempts >= scheduled_email.max_attempts:
+                                scheduled_email.status = "failed"
+                                logger.error(
+                                    f"Email {scheduled_email.id} failed after "
+                                    f"{scheduled_email.attempts} attempts: {error_msg}"
+                                )
+                            else:
+                                scheduled_email.status = "retrying"
+                                # Schedule retry in 15 minutes
+                                scheduled_email.next_retry_at = datetime.utcnow() + timedelta(minutes=15)
+                                logger.warning(
+                                    f"Email {scheduled_email.id} failed, will retry: {error_msg}"
+                                )
+                            
+                            failed_count += 1
+                        
+                        db.commit()
+                        
+                    except Exception as e:
+                        logger.error(f"Error sending scheduled email {scheduled_email.id}: {e}")
+                        scheduled_email.last_error = str(e)
+                        
+                        if scheduled_email.attempts >= scheduled_email.max_attempts:
+                            scheduled_email.status = "failed"
+                        else:
+                            scheduled_email.status = "retrying"
+                            scheduled_email.next_retry_at = datetime.utcnow() + timedelta(minutes=15)
+                        
+                        failed_count += 1
+                        db.commit()
                 
             except Exception as e:
-                logger.error(f"Error sending scheduled email {scheduled_email.id}: {e}")
-                scheduled_email.status = ScheduledEmailStatus.FAILED
-                scheduled_email.error_message = str(e)
-                failed_count += 1
+                logger.error(f"Error processing emails for user {user_id}: {e}")
+                for email in user_emails:
+                    email.status = "failed"
+                    email.last_error = f"Processing error: {str(e)}"
+                    email.attempts += 1
                 db.commit()
+                failed_count += len(user_emails)
         
         logger.info(f"Sent {sent_count} scheduled emails, {failed_count} failed")
         
         return {
             "success": True,
             "sent": sent_count,
-            "failed": failed_count
+            "failed": failed_count,
+            "users_processed": len(emails_by_user)
         }
         
     except Exception as e:

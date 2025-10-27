@@ -49,7 +49,7 @@ services:
     container_name: oyi-backend
     restart: unless-stopped
     env_file:
-      - .env
+      - .env.app
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-oyi_leads}
       REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0
@@ -81,7 +81,7 @@ services:
     restart: unless-stopped
     command: celery -A app.workers.celery_app worker --loglevel=info --queues=emails,campaigns,followups,scraping
     env_file:
-      - .env
+      - .env.app
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-oyi_leads}
       REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0
@@ -103,7 +103,7 @@ services:
     restart: unless-stopped
     command: celery -A app.workers.celery_app beat --loglevel=info
     env_file:
-      - .env
+      - .env.app
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-oyi_leads}
       REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0
@@ -125,7 +125,7 @@ services:
     restart: unless-stopped
     command: celery -A app.workers.celery_app flower --port=5555
     env_file:
-      - .env
+      - .env.app
     environment:
       REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0
     ports:
