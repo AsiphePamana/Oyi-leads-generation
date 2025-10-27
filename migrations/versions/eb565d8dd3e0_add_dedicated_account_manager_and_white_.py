@@ -83,49 +83,51 @@ def upgrade() -> None:
     # op.create_index(op.f('ix_package_request_audit_log_action'), 'package_request_audit_log', ['action'], unique=False)
     # op.create_index(op.f('ix_package_request_audit_log_id'), 'package_request_audit_log', ['id'], unique=False)
     # op.create_index(op.f('ix_package_request_audit_log_request_id'), 'package_request_audit_log', ['request_id'], unique=False)
-    op.create_table('meetings',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('lead_id', sa.Integer(), nullable=False),
-    sa.Column('user_id', sa.Integer(), nullable=False),
-    sa.Column('organization_id', sa.Integer(), nullable=False),
-    sa.Column('campaign_id', sa.Integer(), nullable=True),
-    sa.Column('title', sa.String(length=500), nullable=False),
-    sa.Column('description', sa.Text(), nullable=True),
-    sa.Column('meeting_type', sa.Enum('DISCOVERY', 'DEMO', 'CONSULTATION', 'FOLLOW_UP', 'CLOSING', 'CUSTOM', name='meetingtype'), nullable=False),
-    sa.Column('status', sa.Enum('SCHEDULED', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW', 'RESCHEDULED', name='meetingstatus'), nullable=False),
-    sa.Column('scheduled_at', sa.DateTime(timezone=True), nullable=False),
-    sa.Column('duration_minutes', sa.Integer(), nullable=True),
-    sa.Column('timezone', sa.String(length=100), nullable=True),
-    sa.Column('meeting_link', sa.String(length=1000), nullable=True),
-    sa.Column('meeting_location', sa.String(length=500), nullable=True),
-    sa.Column('calendar_event_id', sa.String(length=255), nullable=True),
-    sa.Column('calendly_event_uri', sa.String(length=500), nullable=True),
-    sa.Column('created_by_ai', sa.Boolean(), nullable=True),
-    sa.Column('ai_confidence_score', sa.Integer(), nullable=True),
-    sa.Column('user_notified_at', sa.DateTime(timezone=True), nullable=True),
-    sa.Column('lead_notified_at', sa.DateTime(timezone=True), nullable=True),
-    sa.Column('reminder_sent_at', sa.DateTime(timezone=True), nullable=True),
-    sa.Column('completed_at', sa.DateTime(timezone=True), nullable=True),
-    sa.Column('outcome_notes', sa.Text(), nullable=True),
-    sa.Column('next_steps', sa.Text(), nullable=True),
-    sa.Column('cancelled_at', sa.DateTime(timezone=True), nullable=True),
-    sa.Column('cancellation_reason', sa.Text(), nullable=True),
-    sa.Column('cancelled_by', sa.String(length=50), nullable=True),
-    sa.Column('notes', sa.Text(), nullable=True),
-    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
-    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
-    sa.ForeignKeyConstraint(['campaign_id'], ['campaigns.id'], ),
-    sa.ForeignKeyConstraint(['lead_id'], ['leads.id'], ),
-    sa.ForeignKeyConstraint(['organization_id'], ['organizations.id'], ),
-    sa.ForeignKeyConstraint(['user_id'], ['users.id'], ),
-    sa.PrimaryKeyConstraint('id')
-    )
-    op.create_index(op.f('ix_meetings_id'), 'meetings', ['id'], unique=False)
-    op.create_index(op.f('ix_meetings_lead_id'), 'meetings', ['lead_id'], unique=False)
-    op.create_index(op.f('ix_meetings_organization_id'), 'meetings', ['organization_id'], unique=False)
-    op.create_index(op.f('ix_meetings_scheduled_at'), 'meetings', ['scheduled_at'], unique=False)
-    op.create_index(op.f('ix_meetings_status'), 'meetings', ['status'], unique=False)
-    op.create_index(op.f('ix_meetings_user_id'), 'meetings', ['user_id'], unique=False)
+    
+    # Skip: meetings table already created in migration 871e780200a9
+    # op.create_table('meetings',
+    # sa.Column('id', sa.Integer(), nullable=False),
+    # sa.Column('lead_id', sa.Integer(), nullable=False),
+    # sa.Column('user_id', sa.Integer(), nullable=False),
+    # sa.Column('organization_id', sa.Integer(), nullable=False),
+    # sa.Column('campaign_id', sa.Integer(), nullable=True),
+    # sa.Column('title', sa.String(length=500), nullable=False),
+    # sa.Column('description', sa.Text(), nullable=True),
+    # sa.Column('meeting_type', sa.Enum('DISCOVERY', 'DEMO', 'CONSULTATION', 'FOLLOW_UP', 'CLOSING', 'CUSTOM', name='meetingtype'), nullable=False),
+    # sa.Column('status', sa.Enum('SCHEDULED', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW', 'RESCHEDULED', name='meetingstatus'), nullable=False),
+    # sa.Column('scheduled_at', sa.DateTime(timezone=True), nullable=False),
+    # sa.Column('duration_minutes', sa.Integer(), nullable=True),
+    # sa.Column('timezone', sa.String(length=100), nullable=True),
+    # sa.Column('meeting_link', sa.String(length=1000), nullable=True),
+    # sa.Column('meeting_location', sa.String(length=500), nullable=True),
+    # sa.Column('calendar_event_id', sa.String(length=255), nullable=True),
+    # sa.Column('calendly_event_uri', sa.String(length=500), nullable=True),
+    # sa.Column('created_by_ai', sa.Boolean(), nullable=True),
+    # sa.Column('ai_confidence_score', sa.Integer(), nullable=True),
+    # sa.Column('user_notified_at', sa.DateTime(timezone=True), nullable=True),
+    # sa.Column('lead_notified_at', sa.DateTime(timezone=True), nullable=True),
+    # sa.Column('reminder_sent_at', sa.DateTime(timezone=True), nullable=True),
+    # sa.Column('completed_at', sa.DateTime(timezone=True), nullable=True),
+    # sa.Column('outcome_notes', sa.Text(), nullable=True),
+    # sa.Column('next_steps', sa.Text(), nullable=True),
+    # sa.Column('cancelled_at', sa.DateTime(timezone=True), nullable=True),
+    # sa.Column('cancellation_reason', sa.Text(), nullable=True),
+    # sa.Column('cancelled_by', sa.String(length=50), nullable=True),
+    # sa.Column('notes', sa.Text(), nullable=True),
+    # sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
+    # sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=True),
+    # sa.ForeignKeyConstraint(['campaign_id'], ['campaigns.id'], ),
+    # sa.ForeignKeyConstraint(['lead_id'], ['leads.id'], ),
+    # sa.ForeignKeyConstraint(['organization_id'], ['organizations.id'], ),
+    # sa.ForeignKeyConstraint(['user_id'], ['users.id'], ),
+    # sa.PrimaryKeyConstraint('id')
+    # )
+    # op.create_index(op.f('ix_meetings_id'), 'meetings', ['id'], unique=False)
+    # op.create_index(op.f('ix_meetings_lead_id'), 'meetings', ['lead_id'], unique=False)
+    # op.create_index(op.f('ix_meetings_organization_id'), 'meetings', ['organization_id'], unique=False)
+    # op.create_index(op.f('ix_meetings_scheduled_at'), 'meetings', ['scheduled_at'], unique=False)
+    # op.create_index(op.f('ix_meetings_status'), 'meetings', ['status'], unique=False)
+    # op.create_index(op.f('ix_meetings_user_id'), 'meetings', ['user_id'], unique=False)
     op.create_table('email_responses',
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('email_send_id', sa.Integer(), nullable=False),
@@ -218,13 +220,14 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_email_responses_email_send_id'), table_name='email_responses')
     op.drop_index(op.f('ix_email_responses_campaign_id'), table_name='email_responses')
     op.drop_table('email_responses')
-    op.drop_index(op.f('ix_meetings_user_id'), table_name='meetings')
-    op.drop_index(op.f('ix_meetings_status'), table_name='meetings')
-    op.drop_index(op.f('ix_meetings_scheduled_at'), table_name='meetings')
-    op.drop_index(op.f('ix_meetings_organization_id'), table_name='meetings')
-    op.drop_index(op.f('ix_meetings_lead_id'), table_name='meetings')
-    op.drop_index(op.f('ix_meetings_id'), table_name='meetings')
-    op.drop_table('meetings')
+    # Skip: meetings table not created in this migration (created in 871e780200a9)
+    # op.drop_index(op.f('ix_meetings_user_id'), table_name='meetings')
+    # op.drop_index(op.f('ix_meetings_status'), table_name='meetings')
+    # op.drop_index(op.f('ix_meetings_scheduled_at'), table_name='meetings')
+    # op.drop_index(op.f('ix_meetings_organization_id'), table_name='meetings')
+    # op.drop_index(op.f('ix_meetings_lead_id'), table_name='meetings')
+    # op.drop_index(op.f('ix_meetings_id'), table_name='meetings')
+    # op.drop_table('meetings')
     # Skip: package_request_audit_log table was never created
     # op.drop_index(op.f('ix_package_request_audit_log_request_id'), table_name='package_request_audit_log')
     # op.drop_index(op.f('ix_package_request_audit_log_id'), table_name='package_request_audit_log')
