@@ -3,15 +3,19 @@ API Service Models for tracking external API usage and quotas
 """
 from sqlalchemy import Column, Integer, String, Boolean, Date, DateTime, Float, JSON
 from sqlalchemy.sql import func
-from app.models.base import BaseModel
+from app.core.database import Base
 
 
-class APIService(BaseModel):
+class APIService(Base):
     """
     Model to track external API services and their usage quotas
     """
     __tablename__ = "api_services"
 
+    id = Column(Integer, primary_key=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    
     # Service identification
     service_name = Column(String(100), unique=True, nullable=False, index=True)
     service_type = Column(String(50), nullable=False)  # email, ai, scraping, scheduling
@@ -91,12 +95,16 @@ class APIService(BaseModel):
         return self.is_active and self.is_configured and self.current_usage < self.monthly_quota
 
 
-class APIUsageDailySummary(BaseModel):
+class APIUsageDailySummary(Base):
     """
     Daily aggregated API usage statistics
     """
     __tablename__ = "api_usage_daily_summary"
 
+    id = Column(Integer, primary_key=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+    
     service_id = Column(Integer, nullable=False, index=True)
     service_name = Column(String(100), nullable=False, index=True)
     date = Column(Date, nullable=False, index=True)
