@@ -17,8 +17,8 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Create RequestStatus enum
-    op.execute("CREATE TYPE requeststatus AS ENUM ('pending', 'approved', 'rejected')")
+    # Skip: RequestStatus enum already created in migration 85befa4291c0
+    # op.execute("CREATE TYPE requeststatus AS ENUM ('pending', 'approved', 'rejected')")
     
     # Create package_requests table
     op.create_table('package_requests',
@@ -78,4 +78,5 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_package_requests_package_id'), table_name='package_requests')
     op.drop_index(op.f('ix_package_requests_approval_token'), table_name='package_requests')
     op.drop_table('package_requests')
-    op.execute("DROP TYPE requeststatus")
+    # Skip: RequestStatus enum managed by migration 85befa4291c0 (don't drop it here)
+    # op.execute("DROP TYPE requeststatus")
