@@ -65,22 +65,24 @@ def upgrade() -> None:
     op.create_index(op.f('ix_notifications_is_read'), 'notifications', ['is_read'], unique=False)
     op.create_index(op.f('ix_notifications_type'), 'notifications', ['type'], unique=False)
     op.create_index(op.f('ix_notifications_user_id'), 'notifications', ['user_id'], unique=False)
-    op.create_table('package_request_audit_log',
-    sa.Column('id', sa.Integer(), nullable=False),
-    sa.Column('request_id', sa.Integer(), nullable=False),
-    sa.Column('action', sa.String(length=50), nullable=False),
-    sa.Column('performed_by', sa.Integer(), nullable=True),
-    sa.Column('details', sa.JSON(), nullable=True),
-    sa.Column('ip_address', sa.String(length=45), nullable=True),
-    sa.Column('user_agent', sa.String(length=500), nullable=True),
-    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.ForeignKeyConstraint(['performed_by'], ['users.id'], ),
-    sa.ForeignKeyConstraint(['request_id'], ['package_requests.id'], ),
-    sa.PrimaryKeyConstraint('id')
-    )
-    op.create_index(op.f('ix_package_request_audit_log_action'), 'package_request_audit_log', ['action'], unique=False)
-    op.create_index(op.f('ix_package_request_audit_log_id'), 'package_request_audit_log', ['id'], unique=False)
-    op.create_index(op.f('ix_package_request_audit_log_request_id'), 'package_request_audit_log', ['request_id'], unique=False)
+    
+    # Skip: package_requests table doesn't exist
+    # op.create_table('package_request_audit_log',
+    # sa.Column('id', sa.Integer(), nullable=False),
+    # sa.Column('request_id', sa.Integer(), nullable=False),
+    # sa.Column('action', sa.String(length=50), nullable=False),
+    # sa.Column('performed_by', sa.Integer(), nullable=True),
+    # sa.Column('details', sa.JSON(), nullable=True),
+    # sa.Column('ip_address', sa.String(length=45), nullable=True),
+    # sa.Column('user_agent', sa.String(length=500), nullable=True),
+    # sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    # sa.ForeignKeyConstraint(['performed_by'], ['users.id'], ),
+    # sa.ForeignKeyConstraint(['request_id'], ['package_requests.id'], ),
+    # sa.PrimaryKeyConstraint('id')
+    # )
+    # op.create_index(op.f('ix_package_request_audit_log_action'), 'package_request_audit_log', ['action'], unique=False)
+    # op.create_index(op.f('ix_package_request_audit_log_id'), 'package_request_audit_log', ['id'], unique=False)
+    # op.create_index(op.f('ix_package_request_audit_log_request_id'), 'package_request_audit_log', ['request_id'], unique=False)
     op.create_table('meetings',
     sa.Column('id', sa.Integer(), nullable=False),
     sa.Column('lead_id', sa.Integer(), nullable=False),
@@ -163,17 +165,18 @@ def upgrade() -> None:
     op.create_index(op.f('ix_api_usage_logs_created_at'), 'api_usage_logs', ['created_at'], unique=False)
     op.create_index(op.f('ix_api_usage_logs_id'), 'api_usage_logs', ['id'], unique=False)
     op.create_index(op.f('ix_api_usage_logs_provider'), 'api_usage_logs', ['provider'], unique=False)
-    op.add_column('package_requests', sa.Column('approval_token', sa.String(length=255), nullable=True))
-    op.add_column('package_requests', sa.Column('token_expires_at', sa.DateTime(timezone=True), nullable=True))
-    op.add_column('package_requests', sa.Column('request_ip', sa.String(length=45), nullable=True))
-    op.add_column('package_requests', sa.Column('request_user_agent', sa.String(length=500), nullable=True))
-    op.add_column('package_requests', sa.Column('approved_ip', sa.String(length=45), nullable=True))
-    op.add_column('package_requests', sa.Column('approved_user_agent', sa.String(length=500), nullable=True))
-    op.add_column('package_requests', sa.Column('approver_smtp_used', sa.String(length=255), nullable=True))
-    op.add_column('package_requests', sa.Column('rejection_reason', sa.Text(), nullable=True))
-    op.add_column('package_requests', sa.Column('user_notified_at', sa.DateTime(timezone=True), nullable=True))
-    op.add_column('package_requests', sa.Column('admins_notified_at', sa.DateTime(timezone=True), nullable=True))
-    op.create_index(op.f('ix_package_requests_approval_token'), 'package_requests', ['approval_token'], unique=True)
+    # Skip: package_requests table doesn't exist
+    # op.add_column('package_requests', sa.Column('approval_token', sa.String(length=255), nullable=True))
+    # op.add_column('package_requests', sa.Column('token_expires_at', sa.DateTime(timezone=True), nullable=True))
+    # op.add_column('package_requests', sa.Column('request_ip', sa.String(length=45), nullable=True))
+    # op.add_column('package_requests', sa.Column('request_user_agent', sa.String(length=500), nullable=True))
+    # op.add_column('package_requests', sa.Column('approved_ip', sa.String(length=45), nullable=True))
+    # op.add_column('package_requests', sa.Column('approved_user_agent', sa.String(length=500), nullable=True))
+    # op.add_column('package_requests', sa.Column('approver_smtp_used', sa.String(length=255), nullable=True))
+    # op.add_column('package_requests', sa.Column('rejection_reason', sa.Text(), nullable=True))
+    # op.add_column('package_requests', sa.Column('user_notified_at', sa.DateTime(timezone=True), nullable=True))
+    # op.add_column('package_requests', sa.Column('admins_notified_at', sa.DateTime(timezone=True), nullable=True))
+    # op.create_index(op.f('ix_package_requests_approval_token'), 'package_requests', ['approval_token'], unique=True)
     op.add_column('packages', sa.Column('dedicated_account_manager', sa.Boolean(), nullable=True))
     op.add_column('packages', sa.Column('white_label_options', sa.Boolean(), nullable=True))
     op.create_index(op.f('ix_packages_id'), 'packages', ['id'], unique=False)
@@ -187,17 +190,18 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_packages_id'), table_name='packages')
     op.drop_column('packages', 'white_label_options')
     op.drop_column('packages', 'dedicated_account_manager')
-    op.drop_index(op.f('ix_package_requests_approval_token'), table_name='package_requests')
-    op.drop_column('package_requests', 'admins_notified_at')
-    op.drop_column('package_requests', 'user_notified_at')
-    op.drop_column('package_requests', 'rejection_reason')
-    op.drop_column('package_requests', 'approver_smtp_used')
-    op.drop_column('package_requests', 'approved_user_agent')
-    op.drop_column('package_requests', 'approved_ip')
-    op.drop_column('package_requests', 'request_user_agent')
-    op.drop_column('package_requests', 'request_ip')
-    op.drop_column('package_requests', 'token_expires_at')
-    op.drop_column('package_requests', 'approval_token')
+    # Skip: package_requests table doesn't exist
+    # op.drop_index(op.f('ix_package_requests_approval_token'), table_name='package_requests')
+    # op.drop_column('package_requests', 'admins_notified_at')
+    # op.drop_column('package_requests', 'user_notified_at')
+    # op.drop_column('package_requests', 'rejection_reason')
+    # op.drop_column('package_requests', 'approver_smtp_used')
+    # op.drop_column('package_requests', 'approved_user_agent')
+    # op.drop_column('package_requests', 'approved_ip')
+    # op.drop_column('package_requests', 'request_user_agent')
+    # op.drop_column('package_requests', 'request_ip')
+    # op.drop_column('package_requests', 'token_expires_at')
+    # op.drop_column('package_requests', 'approval_token')
     op.drop_index(op.f('ix_api_usage_logs_provider'), table_name='api_usage_logs')
     op.drop_index(op.f('ix_api_usage_logs_id'), table_name='api_usage_logs')
     op.drop_index(op.f('ix_api_usage_logs_created_at'), table_name='api_usage_logs')
@@ -221,10 +225,11 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_meetings_lead_id'), table_name='meetings')
     op.drop_index(op.f('ix_meetings_id'), table_name='meetings')
     op.drop_table('meetings')
-    op.drop_index(op.f('ix_package_request_audit_log_request_id'), table_name='package_request_audit_log')
-    op.drop_index(op.f('ix_package_request_audit_log_id'), table_name='package_request_audit_log')
-    op.drop_index(op.f('ix_package_request_audit_log_action'), table_name='package_request_audit_log')
-    op.drop_table('package_request_audit_log')
+    # Skip: package_request_audit_log table was never created
+    # op.drop_index(op.f('ix_package_request_audit_log_request_id'), table_name='package_request_audit_log')
+    # op.drop_index(op.f('ix_package_request_audit_log_id'), table_name='package_request_audit_log')
+    # op.drop_index(op.f('ix_package_request_audit_log_action'), table_name='package_request_audit_log')
+    # op.drop_table('package_request_audit_log')
     op.drop_index(op.f('ix_notifications_user_id'), table_name='notifications')
     op.drop_index(op.f('ix_notifications_type'), table_name='notifications')
     op.drop_index(op.f('ix_notifications_is_read'), table_name='notifications')

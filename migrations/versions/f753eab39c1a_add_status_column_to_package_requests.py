@@ -17,13 +17,15 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Add status column to package_requests table
-    op.execute("""
-        ALTER TABLE package_requests 
-        ADD COLUMN IF NOT EXISTS status requeststatus DEFAULT 'pending' NOT NULL
-    """)
+    # Skip: package_requests table doesn't exist (was never created)
+    # op.execute("""
+    #     ALTER TABLE package_requests 
+    #     ADD COLUMN IF NOT EXISTS status requeststatus DEFAULT 'pending' NOT NULL
+    # """)
+    pass
 
 
 def downgrade() -> None:
-    # Remove status column
-    op.drop_column('package_requests', 'status')
+    # Skip: package_requests table doesn't exist
+    # op.drop_column('package_requests', 'status')
+    pass
