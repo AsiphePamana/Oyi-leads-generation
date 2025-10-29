@@ -14,6 +14,7 @@ export const RegisterForm: React.FC = () => {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   
   const { register } = useAuth();
   const navigate = useNavigate();
@@ -29,6 +30,7 @@ export const RegisterForm: React.FC = () => {
     e.preventDefault();
     setLoading(true);
     setError('');
+    setSuccess('');
 
     if (formData.password !== formData.confirmPassword) {
       setError('Passwords do not match');
@@ -44,8 +46,13 @@ export const RegisterForm: React.FC = () => {
         formData.lastName || undefined,
         formData.companyName || undefined
       );
-      // Redirect to pricing page to select a plan
-      navigate('/pricing');
+      // Show success message - do NOT auto-login, user must verify email first
+      setSuccess('Registration successful! Please check your email to verify your account before logging in.');
+      
+      // Redirect to login page after 5 seconds
+      setTimeout(() => {
+        navigate('/login');
+      }, 5000);
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Network error. Please try again.');
     } finally {
@@ -85,6 +92,12 @@ export const RegisterForm: React.FC = () => {
             {error && (
               <div className="bg-red-500/10 border border-red-500/50 text-red-400 px-4 py-3 rounded-xl text-sm backdrop-blur-sm animate-shake">
                 {error}
+              </div>
+            )}
+            
+            {success && (
+              <div className="bg-green-500/10 border border-green-500/50 text-green-400 px-4 py-3 rounded-xl text-sm backdrop-blur-sm">
+                {success}
               </div>
             )}
             

@@ -31,6 +31,7 @@ import { PackageRequests } from './pages/PackageRequests';
 import { Settings } from './pages/Settings';
 import { Organizations } from './pages/Organizations';
 import { PricingView } from './pages/PricingView';
+import VerifyEmail from './pages/VerifyEmail';
 
 function App() {
   return (
@@ -41,6 +42,7 @@ function App() {
           <Route path="/register" element={<RegisterForm />} />
           <Route path="/forgot-password" element={<ForgotPasswordForm />} />
           <Route path="/reset-password" element={<ResetPasswordForm />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
           
           {/* Package Selection & Pending Routes - No package required */}
           <Route

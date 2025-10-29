@@ -58,8 +58,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         company_name: companyName,
       });
       
-      // Auto-login after registration
-      await login(email, password);
+      // DO NOT auto-login - user must verify email first
+      console.log('Registration successful - user must verify email before login');
     } catch (error) {
       console.error('Registration failed:', error);
       throw error;
