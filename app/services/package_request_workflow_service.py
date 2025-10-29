@@ -104,31 +104,48 @@ class PackageRequestWorkflowService:
     
     @staticmethod
     def _send_user_ack(db: Session, request: PackageRequest, user: User, package: Package):
-        """Send user acknowledgment"""
-        subject = "We received your package request"
-        body = f"Hello {user.first_name},\n\nYour request for {package.display_name} is being processed.\nRequest ID: #{request.id}\n\nBest regards,\nOyi Sales"
+        """Send user acknowledgment with professional HTML template"""
+        from app.templates.package_request_emails import user_acknowledgment_html
+        
+        subject = "Package Request Received - OYI Drive"
+        
+        # Generate beautiful HTML email
+        html_body = user_acknowledgment_html(
+            user_name=user.first_name or "User",
+            package_name=package.display_name,
+            price=package.price_monthly,
+            request_id=request.id,
+            timestamp=request.requested_at.strftime("%Y-%m-%d at %H:%M:%S")
+        )
         
         EnhancedEmailService.queue_email(
             db=db,
             to_email=user.email,
             subject=subject,
-            body=body,
+            body=html_body,
             use_system_smtp=True,
             priority=1
         )
         
         request.user_notified_at = datetime.now(timezone.utc)
         db.commit()
+        
+        logger.info(f"📧 Acknowledgment email queued for user: {user.email}")
     
     @staticmethod
     def _notify_admins(db: Session, request: PackageRequest, user: User, package: Package):
-        """Notify Super Admins"""
+        """Notify Super Admins - Send email to ALL active super admins using system SMTP"""
+        from app.templates.package_request_emails import admin_notification_html
+        
         admins = db.query(User).filter(
             User.role == "super_admin",
             User.is_active == True
         ).all()
         
-        approve_url = f"{settings.FRONTEND_URL}/confirm-action/{request.id}/approve/{request.approval_token}"
+        # Generate action URLs
+        approve_url = f"{settings.FRONTEND_URL}/super-admin/package-requests/{request.id}/approve/{request.approval_token}"
+        decline_url = f"{settings.FRONTEND_URL}/super-admin/package-requests/{request.id}/decline/{request.approval_token}"
+        dashboard_url = f"{settings.FRONTEND_URL}/super-admin/package-requests"
         
         for admin in admins:
             # In-app notification
@@ -142,24 +159,42 @@ class PackageRequestWorkflowService:
             )
             db.add(notif)
             
-            # Email
-            subject = f"[ACTION] Package Request from {user.first_name}"
-            body = f"New request:\nUser: {user.email}\nPackage: {package.display_name}\n\nApprove: {approve_url}"
+            # Email notification with HTML template
+            subject = f"[ACTION REQUIRED] New Package Request from {user.first_name} {user.last_name or ''}"
             
-            # Queue with admin's SMTP if configured
-            if admin.smtp_host:
-                EnhancedEmailService.queue_email(
-                    db=db,
-                    to_email=admin.email,
-                    subject=subject,
-                    body=body,
-                    smtp_user_id=admin.id,
-                    priority=2
-                )
+            # Generate beautiful HTML email
+            html_body = admin_notification_html(
+                admin_name=admin.first_name or "Admin",
+                user_name=f"{user.first_name} {user.last_name or ''}".strip(),
+                user_email=user.email,
+                company=user.company_name or "Not provided",
+                package_name=package.display_name,
+                price=package.price_monthly,
+                request_id=request.id,
+                timestamp=request.requested_at.strftime("%Y-%m-%d %H:%M:%S"),
+                approve_url=approve_url,
+                decline_url=decline_url,
+                dashboard_url=dashboard_url
+            )
+            
+            # Queue email using SYSTEM SMTP (not personal admin SMTP)
+            # This ensures ALL super admins get notified regardless of personal SMTP config
+            EnhancedEmailService.queue_email(
+                db=db,
+                to_email=admin.email,
+                subject=subject,
+                body=html_body,
+                use_system_smtp=True,  # Always use system SMTP
+                priority=2  # High priority
+            )
+            
+            logger.info(f"📧 Package request notification queued for super admin: {admin.email}")
         
         db.commit()
         request.admins_notified_at = datetime.now(timezone.utc)
         db.commit()
+        
+        logger.info(f"✅ Notified {len(admins)} super admin(s) about package request #{request.id}")
     
     @staticmethod
     def approve_request(
