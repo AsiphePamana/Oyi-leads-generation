@@ -16,13 +16,21 @@ app = FastAPI(
 allowed_origins = settings.ALLOWED_ORIGINS.split(",") if settings.ALLOWED_ORIGINS else [
     "http://localhost:3000",
     "http://localhost:5173",
+    "http://localhost:3001",
     "http://127.0.0.1:3000",
     "http://127.0.0.1:5173",
+    "http://127.0.0.1:3001",
+    # Local network IPs for mobile/tablet testing
+    "http://192.168.0.145:3000",
+    "http://192.168.0.145:3001",
+    "http://192.168.0.145:5173",
 ]
+
+print(f"🔧 [CORS] Allowed origins configured: {allowed_origins}")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins,
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1|192\.168\.0\.\d+):(3000|3001|5173)",  # Allow local development
     allow_credentials=True,
     allow_methods=["*"],  # Allow all HTTP methods (GET, POST, PUT, DELETE, OPTIONS, etc.)
     allow_headers=["*"],  # Allow all headers (Content-Type, Authorization, etc.)
