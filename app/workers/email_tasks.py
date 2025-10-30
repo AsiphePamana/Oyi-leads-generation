@@ -137,6 +137,24 @@ def send_single_email(self, email_send_id: int) -> Dict[str, Any]:
             # Update campaign statistics
             campaign.emails_sent += 1
             
+            # Check if all emails have been sent and mark campaign as completed
+            if campaign.emails_sent >= campaign.total_recipients and campaign.total_recipients > 0:
+                campaign.status = CampaignStatus.COMPLETED
+                campaign.completed_at = datetime.now(timezone.utc)
+                logger.info(f"Campaign {campaign.id} completed: {campaign.emails_sent}/{campaign.total_recipients} emails sent")
+                
+                # Send completion notification
+                send_websocket_notification(
+                    user_id=campaign.created_by_id,
+                    notification_data={
+                        "type": "campaign_completed",
+                        "campaign_id": campaign.id,
+                        "campaign_name": campaign.name,
+                        "total_sent": campaign.emails_sent,
+                        "message": f"Campaign '{campaign.name}' completed! All {campaign.emails_sent} emails sent successfully."
+                    }
+                )
+            
             # Track email quota usage for organization
             organization = db.query(Organization).filter(Organization.id == campaign.organization_id).first()
             if organization:
@@ -206,18 +224,46 @@ def send_single_email(self, email_send_id: int) -> Dict[str, Any]:
             email_send.error_message = result["error"]
             email_send.retry_count += 1
             
+            # Update campaign failure statistics
+            if not hasattr(campaign, 'failed_count') or campaign.failed_count is None:
+                campaign.failed_count = 0
+            campaign.failed_count += 1
+            
+            # Calculate failure rate
+            total_processed = campaign.emails_sent + campaign.failed_count
+            failure_rate = (campaign.failed_count / total_processed) if total_processed > 0 else 0
+            
+            logger.error(f"Email send failed: {email_send_id}, Error: {result['error']}, Failure rate: {failure_rate:.2%}")
+            
+            # Pause campaign if failure rate exceeds 20%
+            if failure_rate > 0.2 and total_processed >= 10:  # At least 10 emails sent before pausing
+                campaign.status = CampaignStatus.PAUSED
+                logger.warning(f"Campaign {campaign.id} auto-paused due to high failure rate ({failure_rate:.2%})")
+                
+                # Send notification to user
+                send_websocket_notification(
+                    user_id=campaign.created_by_id,
+                    notification_data={
+                        "type": "campaign_paused",
+                        "campaign_id": campaign.id,
+                        "campaign_name": campaign.name,
+                        "reason": f"High failure rate ({failure_rate:.1%})",
+                        "failed_count": campaign.failed_count,
+                        "total_processed": total_processed,
+                        "message": f"Campaign '{campaign.name}' auto-paused due to {failure_rate:.1%} failure rate. Please check your SMTP settings."
+                    }
+                )
+            
             # Create failed event
             failed_event = EmailEvent(
                 email_send_id=email_send.id,
                 event_type=EventType.FAILED,
-                event_data=f'{{"error": "{result["error"]}", "retry_count": {email_send.retry_count}}}'
+                event_data=f'{{"error": "{result["error"]}", "retry_count": {email_send.retry_count}, "failure_rate": {failure_rate}}}'
             )
             db.add(failed_event)
             
-            logger.error(f"Email send failed: {email_send_id}, Error: {result['error']}")
-            
-            # Retry if under max retries
-            if email_send.retry_count < email_send.max_retries:
+            # Retry if under max retries (unless campaign is paused)
+            if email_send.retry_count < email_send.max_retries and campaign.status != CampaignStatus.PAUSED:
                 db.commit()
                 raise self.retry(countdown=60 * email_send.retry_count)  # Exponential backoff
         
@@ -448,12 +494,13 @@ def update_campaign_statistics() -> Dict[str, Any]:
     db = next(get_db())
     
     try:
-        # Get all active campaigns
+        # Get all active campaigns (including RUNNING ones)
         active_campaigns = db.query(Campaign).filter(
-            Campaign.status.in_([CampaignStatus.SENDING, CampaignStatus.SENT])
+            Campaign.status.in_([CampaignStatus.RUNNING, CampaignStatus.SENDING, CampaignStatus.SENT])
         ).all()
         
         updated_count = 0
+        completed_count = 0
         
         for campaign in active_campaigns:
             try:
@@ -491,6 +538,15 @@ def update_campaign_statistics() -> Dict[str, Any]:
                 # Calculate rates
                 campaign.calculate_rates()
                 
+                # Check if campaign should be marked as completed
+                if campaign.status == CampaignStatus.RUNNING:
+                    # If all emails have been sent, mark as completed
+                    if campaign.emails_sent >= campaign.total_recipients and campaign.total_recipients > 0:
+                        campaign.status = CampaignStatus.COMPLETED
+                        campaign.completed_at = datetime.now(timezone.utc)
+                        completed_count += 1
+                        logger.info(f"Campaign {campaign.id} auto-completed: {campaign.emails_sent}/{campaign.total_recipients} emails sent")
+                
                 # Update campaign status if all emails are processed
                 pending_count = sum(1 for e in email_sends if e.status == EmailStatus.PENDING)
                 if pending_count == 0 and campaign.status == CampaignStatus.SENDING:
@@ -502,11 +558,12 @@ def update_campaign_statistics() -> Dict[str, Any]:
                 logger.error(f"Error updating campaign {campaign.id} statistics: {str(e)}")
         
         db.commit()
-        logger.info(f"Updated statistics for {updated_count} campaigns")
+        logger.info(f"Updated statistics for {updated_count} campaigns, auto-completed {completed_count} campaigns")
         
         return {
             "success": True,
-            "campaigns_updated": updated_count
+            "campaigns_updated": updated_count,
+            "campaigns_completed": completed_count
         }
         
     except Exception as e:

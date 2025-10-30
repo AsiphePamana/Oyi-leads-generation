@@ -55,7 +55,8 @@ export const Campaigns: React.FC = () => {
       }
 
       try {
-        const response = await fetch('http://localhost:8000/api/v1/organizations/', {
+        const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+        const response = await fetch(`${apiBaseUrl}/api/v1/organizations/`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         
@@ -167,7 +168,14 @@ export const Campaigns: React.FC = () => {
       setCampaigns(response.data.campaigns || []);
     } catch (err: any) {
       console.error('Error fetching campaigns:', err);
-      setError(err.response?.data?.detail || 'Failed to load campaigns');
+      
+      // Check if it's an authentication error
+      if (err.response?.status === 401) {
+        setError('Session expired. Please log out and log back in.');
+      } else {
+        setError(err.response?.data?.detail || 'Failed to load campaigns');
+      }
+      
       // Set empty array on error to prevent blank screen
       setCampaigns([]);
     } finally {
@@ -182,19 +190,23 @@ export const Campaigns: React.FC = () => {
     }
   }, [organizationId]);
 
-  // Real-time polling for running campaigns
+  // Real-time polling for active campaigns (scheduled, running, sending)
   useEffect(() => {
-    const runningCampaigns = campaigns.filter(c => 
-      c.status === 'running' || c.status === 'sending'
+    const activeCampaigns = campaigns.filter(c => 
+      ['scheduled', 'running', 'sending'].includes(c.status)
     );
 
-    if (runningCampaigns.length === 0) {
-      return; // No running campaigns, no need to poll
+    if (activeCampaigns.length === 0) {
+      return; // No active campaigns, no need to poll
     }
 
-    // Poll every 3 seconds
+    // Poll every 5 seconds for faster status updates
     const pollInterval = setInterval(async () => {
-      for (const campaign of runningCampaigns) {
+      // Fetch all campaigns to catch status changes
+      fetchCampaigns();
+      
+      // Also poll individual campaign details for active ones
+      for (const campaign of activeCampaigns) {
         try {
           const response = await campaignApi.getCampaignStatus(campaign.id);
           const statusData = response.data;
@@ -223,7 +235,7 @@ export const Campaigns: React.FC = () => {
           console.error(`Error polling campaign ${campaign.id}:`, err);
         }
       }
-    }, 3000); // Poll every 3 seconds
+    }, 5000); // Poll every 5 seconds
 
     // Cleanup interval on unmount or when campaigns change
     return () => {
@@ -318,10 +330,17 @@ export const Campaigns: React.FC = () => {
       }
 
       const response = await campaignApi.createCampaign(payload);
-      setCampaigns([response.data, ...campaigns]);
+      
+      // Close wizard first
       setShowCreateWizard(false);
+      
+      // Show success message
       alert('Campaign created successfully!');
-      fetchCampaigns();
+      
+      // Small delay to ensure database commit, then refresh list
+      setTimeout(() => {
+        fetchCampaigns();
+      }, 500);
     } catch (err: any) {
       console.error('Error creating campaign:', err);
       const errorMessage = err.response?.data?.detail || err.message || 'Failed to create campaign';

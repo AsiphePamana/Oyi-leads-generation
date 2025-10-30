@@ -3,8 +3,12 @@ from sqlalchemy.orm import Session
 from typing import List, Optional
 import json
 from datetime import datetime, timezone
+import logging
 
 from app.core.database import get_db
+
+# Initialize logger
+logger = logging.getLogger(__name__)
 from app.core.security import get_current_user
 from app.models.user import User
 from app.models.campaign import Campaign, CampaignStatus, CampaignType
@@ -76,26 +80,63 @@ async def create_campaign(
     
     # Validate target leads or filters
     target_leads_count = 0
+    leads_with_email_count = 0
+    leads_without_email_count = 0
+    
     if campaign_data.target_lead_ids:
         try:
             lead_ids = json.loads(campaign_data.target_lead_ids)
+            
+            # Count total selected leads
             target_leads_count = db.query(Lead).filter(
                 Lead.id.in_(lead_ids),
                 Lead.organization_id == campaign_data.organization_id,
                 Lead.is_active == True
             ).count()
+            
+            # Count leads WITH valid emails (these will actually receive emails)
+            leads_with_email_count = db.query(Lead).filter(
+                Lead.id.in_(lead_ids),
+                Lead.organization_id == campaign_data.organization_id,
+                Lead.is_active == True,
+                Lead.email.isnot(None),
+                Lead.email != ""
+            ).count()
+            
+            leads_without_email_count = target_leads_count - leads_with_email_count
+            
         except json.JSONDecodeError:
             raise HTTPException(status_code=400, detail="Invalid JSON in target_lead_ids")
     
     if target_leads_count == 0 and not campaign_data.lead_filters:
         raise HTTPException(status_code=400, detail="Campaign must have target leads or lead filters")
     
-    # Check email sending quota before creating campaign
+    # WARNING: If NO leads have valid emails, reject the campaign
+    if leads_with_email_count == 0 and target_leads_count > 0:
+        raise HTTPException(
+            status_code=400, 
+            detail={
+                "message": f"None of the {target_leads_count} selected leads have valid email addresses. Email campaigns require leads with emails.",
+                "leads_selected": target_leads_count,
+                "leads_with_email": 0,
+                "leads_without_email": leads_without_email_count,
+                "suggestion": "Filter leads by 'Has Email' or use phone-based campaigns for leads without emails."
+            }
+        )
+    
+    # WARNING: If SOME leads don't have emails, include in response (frontend should show this)
+    if leads_without_email_count > 0:
+        logger.warning(
+            f"Campaign {campaign_data.name}: {leads_without_email_count} of {target_leads_count} "
+            f"selected leads don't have emails and will be skipped"
+        )
+    
+    # Check email sending quota before creating campaign (use actual email count)
     try:
         quota_service.check_email_sending_quota(
             current_user, 
             campaign_data.organization_id,
-            emails_to_send=target_leads_count
+            emails_to_send=leads_with_email_count  # Use actual count of leads with emails
         )
     except QuotaExceededError as e:
         raise HTTPException(
@@ -131,6 +172,9 @@ async def create_campaign(
         )
     
     # Create campaign
+    logger.info(f"Creating campaign: '{campaign_data.name}' for organization {campaign_data.organization_id}")
+    logger.info(f"Campaign config: send_immediately={campaign_data.send_immediately}, batch_size={campaign_data.batch_size}")
+    
     campaign = Campaign(
         name=campaign_data.name,
         description=campaign_data.description,
@@ -153,14 +197,30 @@ async def create_campaign(
     db.commit()
     db.refresh(campaign)
     
+    logger.info(f"Campaign {campaign.id} created successfully with status: {campaign.status}")
+    
     # Auto-start campaign if send_immediately is True
     if campaign_data.send_immediately:
+        logger.info(f"Campaign {campaign.id}: send_immediately=True, scheduling for immediate start")
         campaign.status = CampaignStatus.SCHEDULED
         campaign.scheduled_at = datetime.now(timezone.utc)
         db.commit()
         
         # Queue campaign start task (Celery task)
-        start_campaign.delay(campaign.id)
+        logger.info(f"Campaign {campaign.id}: Queuing start_campaign Celery task")
+        task = start_campaign.delay(campaign.id)
+        logger.info(f"Campaign {campaign.id}: Celery task queued with ID: {task.id}")
+    
+    # Add validation summary to response
+    from app.schemas.campaign import ValidationSummary
+    campaign_dict = campaign.__dict__.copy()
+    campaign_dict['validation_summary'] = ValidationSummary(
+        total_selected=target_leads_count,
+        valid_emails=leads_with_email_count,
+        skipped_no_email=leads_without_email_count,
+        skipped_invalid=0,  # We already filtered these out
+        will_send_to=leads_with_email_count
+    )
     
     return campaign
 

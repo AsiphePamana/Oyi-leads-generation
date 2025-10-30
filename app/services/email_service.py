@@ -71,6 +71,38 @@ class EmailService:
         ]
         return all(field for field in required_fields)
     
+    def test_connection(self) -> Dict[str, Any]:
+        """Test SMTP connection before sending campaign
+        
+        Returns:
+            Dict with success status and error message if failed
+        """
+        import smtplib
+        import ssl
+        
+        try:
+            # Create SMTP connection
+            if self.smtp_use_ssl:
+                context = ssl.create_default_context()
+                server = smtplib.SMTP_SSL(self.smtp_host, self.smtp_port, context=context, timeout=10)
+            else:
+                server = smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=10)
+                if self.smtp_use_tls:
+                    server.starttls()
+            
+            # Login test
+            server.login(self.smtp_username, self.smtp_password)
+            server.quit()
+            
+            return {"success": True, "message": "SMTP connection successful"}
+            
+        except smtplib.SMTPAuthenticationError as e:
+            return {"success": False, "error": f"SMTP authentication failed: {str(e)}"}
+        except smtplib.SMTPException as e:
+            return {"success": False, "error": f"SMTP error: {str(e)}"}
+        except Exception as e:
+            return {"success": False, "error": f"Connection failed: {str(e)}"}
+    
     def render_template_content(
         self, 
         template_content: str, 

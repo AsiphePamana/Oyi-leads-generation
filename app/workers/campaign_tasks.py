@@ -61,12 +61,18 @@ def start_campaign(self, campaign_id: int) -> Dict[str, Any]:
     db = next(get_db())
     
     try:
+        logger.info(f"start_campaign task started for campaign_id={campaign_id}")
+        
         # Get campaign
         campaign = db.query(Campaign).filter(Campaign.id == campaign_id).first()
         if not campaign:
+            logger.error(f"Campaign {campaign_id} not found in database")
             return {"success": False, "error": "Campaign not found"}
         
+        logger.info(f"Campaign {campaign_id}: Current status={campaign.status}, expected=SCHEDULED")
+        
         if campaign.status != CampaignStatus.SCHEDULED:
+            logger.warning(f"Campaign {campaign_id}: Status is {campaign.status}, expected SCHEDULED. Skipping start.")
             return {"success": False, "error": f"Campaign status is {campaign.status}, expected SCHEDULED"}
         
         # Get email content (either from template or direct campaign fields)
@@ -87,14 +93,52 @@ def start_campaign(self, campaign_id: int) -> Dict[str, Any]:
             text_content = campaign.body
         
         # Get target leads
+        logger.info(f"Campaign {campaign_id}: Fetching target leads...")
         target_leads = get_campaign_target_leads(db, campaign)
         if not target_leads:
+            logger.warning(f"Campaign {campaign_id}: No target leads found")
             return {"success": False, "error": "No target leads found"}
+        
+        logger.info(f"Campaign {campaign_id}: Found {len(target_leads)} target leads with valid emails")
+        
+        # Test SMTP connection before proceeding
+        from app.services.email_service import EmailService
+        from app.models.user import User
+        
+        user = db.query(User).filter(User.id == campaign.created_by_id).first()
+        if not user:
+            logger.error(f"Campaign {campaign_id}: User {campaign.created_by_id} not found")
+            return {"success": False, "error": "Campaign creator not found"}
+        
+        try:
+            email_service = EmailService(user=user)
+            connection_test = email_service.test_connection()
+            
+            if not connection_test.get("success"):
+                error_msg = connection_test.get("error", "SMTP connection failed")
+                logger.error(f"Campaign {campaign_id}: SMTP test failed - {error_msg}")
+                
+                # Mark campaign as failed
+                campaign.status = CampaignStatus.FAILED
+                db.commit()
+                
+                return {"success": False, "error": f"SMTP connection failed: {error_msg}"}
+            
+            logger.info(f"Campaign {campaign_id}: SMTP connection test passed")
+            
+        except ValueError as e:
+            # EmailService raises ValueError if SMTP not configured
+            logger.error(f"Campaign {campaign_id}: SMTP not configured - {str(e)}")
+            campaign.status = CampaignStatus.FAILED
+            db.commit()
+            return {"success": False, "error": str(e)}
         
         # Update campaign status
         campaign.status = CampaignStatus.RUNNING
         campaign.started_at = datetime.now(timezone.utc)
         campaign.total_recipients = len(target_leads)
+        
+        logger.info(f"Campaign {campaign_id}: Status updated to RUNNING, total_recipients={len(target_leads)}")
         
         # Create email send records
         email_sends = []
@@ -113,6 +157,7 @@ def start_campaign(self, campaign_id: int) -> Dict[str, Any]:
             email_sends.append(email_send)
         
         db.commit()
+        logger.info(f"Campaign {campaign_id}: Created {len(email_sends)} email send records")
         
         # Get email send IDs after commit
         email_send_ids = [es.id for es in email_sends]
@@ -120,9 +165,11 @@ def start_campaign(self, campaign_id: int) -> Dict[str, Any]:
         # Create batches for sending
         batch_size = campaign.batch_size
         batches = [email_send_ids[i:i + batch_size] for i in range(0, len(email_send_ids), batch_size)]
+        logger.info(f"Campaign {campaign_id}: Split into {len(batches)} batches of size {batch_size}")
         
         # Queue batch tasks with delays
         batch_delay = campaign.batch_delay_minutes * 60  # Convert to seconds
+        logger.info(f"Campaign {campaign_id}: Batch delay set to {batch_delay} seconds")
         
         for i, batch_ids in enumerate(batches):
             # Schedule each batch with increasing delay
@@ -478,6 +525,8 @@ def get_campaign_target_leads(db: Session, campaign: Campaign) -> List[Lead]:
         
         # Ensure leads have valid email addresses
         query = query.filter(Lead.email.isnot(None), Lead.email != "")
+        
+        logger.info(f"Campaign {campaign.id}: Filtered leads with valid emails")
         
         return query.all()
         

@@ -77,6 +77,15 @@ class CampaignUpdate(BaseModel):
         return v.strip() if v else v
 
 
+class ValidationSummary(BaseModel):
+    """Email validation summary for campaign creation"""
+    total_selected: int = 0
+    valid_emails: int = 0
+    skipped_no_email: int = 0
+    skipped_invalid: int = 0
+    will_send_to: int = 0
+
+
 class CampaignResponse(CampaignBase):
     """Schema for campaign responses"""
     id: int
@@ -85,6 +94,9 @@ class CampaignResponse(CampaignBase):
     organization_id: int
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
+    
+    # Email validation summary (only for newly created campaigns)
+    validation_summary: Optional[ValidationSummary] = None
     
     # Statistics
     total_recipients: int = 0
@@ -105,8 +117,16 @@ class CampaignResponse(CampaignBase):
     created_at: datetime
     updated_at: Optional[datetime] = None
     
+    @validator('status', pre=True, always=True)
+    def serialize_status(cls, v):
+        """Ensure status is returned as string value, not enum object"""
+        if isinstance(v, CampaignStatus):
+            return v.value
+        return v
+    
     class Config:
         from_attributes = True
+        use_enum_values = True
 
 
 class CampaignList(BaseModel):

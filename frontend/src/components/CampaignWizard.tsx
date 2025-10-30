@@ -6,7 +6,7 @@ interface Lead {
   id: number;
   first_name: string;
   last_name: string;
-  email: string;
+  email?: string;  // Email is optional
   company: string;
 }
 
@@ -293,6 +293,30 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
                   </div>
                 </div>
 
+                {/* Email Status Summary */}
+                {leads.length > 0 && (() => {
+                  const leadsWithEmail = leads.filter(l => l.email).length;
+                  const leadsWithoutEmail = leads.length - leadsWithEmail;
+                  const selectedWithEmail = leads.filter(l => campaignData.selectedLeads.includes(l.id) && l.email).length;
+                  const selectedWithoutEmail = leads.filter(l => campaignData.selectedLeads.includes(l.id) && !l.email).length;
+                  
+                  return (
+                    <div className="mb-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                      <p className="text-sm text-gray-700 mb-1">
+                        <strong>{leads.length} total leads:</strong> {leadsWithEmail} with email, {leadsWithoutEmail} without email
+                      </p>
+                      {campaignData.selectedLeads.length > 0 && (
+                        <p className="text-sm text-gray-700">
+                          <strong>Selected:</strong> {selectedWithEmail} will receive email
+                          {selectedWithoutEmail > 0 && (
+                            <span className="text-orange-600 font-medium"> • {selectedWithoutEmail} will be skipped (no email)</span>
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 <div className="border border-gray-300 rounded-lg max-h-96 overflow-y-auto">
                   {leads.map((lead) => (
                     <label
@@ -309,7 +333,15 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
                         <p className="text-sm font-medium text-gray-900">
                           {lead.first_name} {lead.last_name}
                         </p>
-                        <p className="text-sm text-gray-600">{lead.email}</p>
+                        {lead.email ? (
+                          <p className="text-sm text-gray-600 flex items-center gap-1">
+                            <span className="text-green-600">✓</span> {lead.email}
+                          </p>
+                        ) : (
+                          <p className="text-sm text-orange-600 flex items-center gap-1">
+                            <span>⚠</span> No email - will be skipped
+                          </p>
+                        )}
                         <p className="text-xs text-gray-500">{lead.company}</p>
                       </div>
                     </label>
