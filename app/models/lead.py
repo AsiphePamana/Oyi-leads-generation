@@ -30,7 +30,7 @@ class Lead(Base):
     # Contact Information
     first_name = Column(String(100), nullable=False)
     last_name = Column(String(100), nullable=False)
-    email = Column(String(255), nullable=False, index=True)
+    email = Column(String(255), nullable=True, index=True)  # Email is optional - phone is often enough!
     phone = Column(String(20), nullable=True)
     company = Column(String(200), nullable=True)
     job_title = Column(String(150), nullable=True)

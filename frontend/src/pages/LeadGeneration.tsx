@@ -288,7 +288,7 @@ export function LeadGeneration() {
             business_type: businessType,
             location: location,
             max_results: maxResults,
-            use_apify: false // Using Google Maps API (faster - 5-30 seconds vs 1-5 minutes with Apify)
+            use_apify: true // Using Apify (Google Places API has REQUEST_DENIED error)
           })
         });
 

@@ -24,7 +24,7 @@ class LeadGenerationService:
             "facebook": facebook_scraper
         }
     
-    def generate_leads(
+    async def generate_leads(
         self,
         platform: str,
         filters: Dict[str, Any],
@@ -55,7 +55,7 @@ class LeadGenerationService:
         try:
             # Update progress
             if progress_callback:
-                progress_callback({
+                await progress_callback({
                     "status": "starting",
                     "message": f"Initializing {platform} scraper...",
                     "progress": 0
@@ -75,7 +75,7 @@ class LeadGenerationService:
             
             elif platform == "google_maps":
                 if progress_callback:
-                    progress_callback({
+                    await progress_callback({
                         "status": "scraping",
                         "message": "Scraping Google Maps...",
                         "progress": 25
@@ -88,7 +88,7 @@ class LeadGenerationService:
                 )
                 
                 if progress_callback:
-                    progress_callback({
+                    await progress_callback({
                         "status": "enriching",
                         "message": "Finding and verifying emails...",
                         "progress": 75
@@ -106,7 +106,7 @@ class LeadGenerationService:
             
             # Update progress
             if progress_callback:
-                progress_callback({
+                await progress_callback({
                     "status": "completed",
                     "message": f"Generated {result.get('count', 0)} leads",
                     "progress": 100
@@ -123,7 +123,7 @@ class LeadGenerationService:
             logger.error(f"Error generating leads: {str(e)}")
             
             if progress_callback:
-                progress_callback({
+                await progress_callback({
                     "status": "error",
                     "message": f"Error: {str(e)}",
                     "progress": 0

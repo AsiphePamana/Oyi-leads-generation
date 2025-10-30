@@ -207,8 +207,8 @@ async def generate_leads(
     async def progress_callback(progress_data):
         await manager.send_progress(current_user.id, progress_data)
     
-    # Generate leads
-    result = lead_generation_service.generate_leads(
+    # Generate leads (now async)
+    result = await lead_generation_service.generate_leads(
         platform=request.platform,
         filters=filters,
         max_results=request.max_results,

@@ -104,7 +104,7 @@ class PackageRequestWorkflowService:
     
     @staticmethod
     def _send_user_ack(db: Session, request: PackageRequest, user: User, package: Package):
-        """Send user acknowledgment with professional HTML template"""
+        """Send user acknowledgment IMMEDIATELY with professional HTML template"""
         from app.templates.package_request_emails import user_acknowledgment_html
         
         subject = "Package Request Received - OYI Drive"
@@ -118,19 +118,20 @@ class PackageRequestWorkflowService:
             timestamp=request.requested_at.strftime("%Y-%m-%d at %H:%M:%S")
         )
         
-        EnhancedEmailService.queue_email(
-            db=db,
+        # Send IMMEDIATELY (synchronous) - critical notification
+        success = EnhancedEmailService.send_with_system_smtp(
             to_email=user.email,
             subject=subject,
-            body=html_body,
-            use_system_smtp=True,
-            priority=1
+            body="Your package request has been received and is being reviewed.",
+            html_body=html_body
         )
         
-        request.user_notified_at = datetime.now(timezone.utc)
-        db.commit()
-        
-        logger.info(f"📧 Acknowledgment email queued for user: {user.email}")
+        if success:
+            request.user_notified_at = datetime.now(timezone.utc)
+            db.commit()
+            logger.info(f"✅ Acknowledgment email sent IMMEDIATELY to: {user.email}")
+        else:
+            logger.error(f"❌ Failed to send acknowledgment email to: {user.email}")
     
     @staticmethod
     def _notify_admins(db: Session, request: PackageRequest, user: User, package: Package):
@@ -177,18 +178,19 @@ class PackageRequestWorkflowService:
                 dashboard_url=dashboard_url
             )
             
-            # Queue email using SYSTEM SMTP (not personal admin SMTP)
+            # Send IMMEDIATELY (synchronous) - critical business notification
             # This ensures ALL super admins get notified regardless of personal SMTP config
-            EnhancedEmailService.queue_email(
-                db=db,
+            success = EnhancedEmailService.send_with_system_smtp(
                 to_email=admin.email,
                 subject=subject,
-                body=html_body,
-                use_system_smtp=True,  # Always use system SMTP
-                priority=2  # High priority
+                body=f"New package request from {user.email} for {package.display_name}",
+                html_body=html_body
             )
             
-            logger.info(f"📧 Package request notification queued for super admin: {admin.email}")
+            if success:
+                logger.info(f"✅ Package request notification sent IMMEDIATELY to: {admin.email}")
+            else:
+                logger.error(f"❌ Failed to send notification to super admin: {admin.email}")
         
         db.commit()
         request.admins_notified_at = datetime.now(timezone.utc)

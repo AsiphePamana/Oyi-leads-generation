@@ -4,7 +4,7 @@ export interface Lead {
   id: number;
   first_name: string;
   last_name: string;
-  email: string;
+  email?: string;  // Email is optional - some leads only have phone numbers
   phone?: string;
   company?: string;
   job_title?: string;

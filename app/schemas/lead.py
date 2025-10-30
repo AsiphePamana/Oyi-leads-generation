@@ -7,7 +7,7 @@ from app.models.lead import LeadStatus, LeadPriority
 class LeadBase(BaseModel):
     first_name: str = Field(..., min_length=1, max_length=100)
     last_name: str = Field(..., min_length=1, max_length=100)
-    email: EmailStr
+    email: Optional[EmailStr] = None  # Email is optional - phone numbers are valuable too!
     phone: Optional[str] = Field(None, max_length=20)
     company: Optional[str] = Field(None, max_length=200)
     job_title: Optional[str] = Field(None, max_length=150)
@@ -96,7 +96,7 @@ class LeadListItem(BaseModel):
     id: int
     first_name: str
     last_name: str
-    email: str
+    email: Optional[str] = None  # Email is optional
     company: Optional[str] = None
     status: LeadStatus
     priority: LeadPriority

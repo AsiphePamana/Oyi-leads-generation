@@ -425,8 +425,8 @@ def scrape_google_places_task(
         self.update_state(state='PROGRESS', meta={'current': len(places), 'total': max_results, 'status': 'Enriching lead data...'})
         enriched_leads = enrichment_service.enrich_leads_batch(places)
         
-        # Save leads to database (only those with valid emails)
-        self.update_state(state='PROGRESS', meta={'current': len(places), 'total': max_results, 'status': 'Saving leads with valid emails...'})
+        # Save leads to database (with or without emails - phone numbers are valuable!)
+        self.update_state(state='PROGRESS', meta={'current': len(places), 'total': max_results, 'status': 'Saving leads to database...'})
         
         leads_created = 0
         leads_updated = 0
@@ -434,24 +434,36 @@ def scrape_google_places_task(
         
         for lead_data in enriched_leads:
             try:
-                # Skip leads without valid email addresses
+                # Get email if available (not required)
                 email = lead_data.get("email")
-                if not email or "@placeholder.com" in email or "noemail" in email.lower():
-                    logger.info(f"Skipping lead {lead_data.get('business_name')} - no valid email found")
-                    leads_skipped += 1
-                    continue
                 
-                # Validate email format (basic check)
-                if "@" not in email or "." not in email.split("@")[-1]:
-                    logger.info(f"Skipping lead {lead_data.get('business_name')} - invalid email format: {email}")
-                    leads_skipped += 1
-                    continue
+                # Skip only if email is invalid format (but None/empty is OK)
+                if email and ("@placeholder.com" in email or "noemail" in email.lower()):
+                    email = None  # Reset invalid emails
                 
-                # Check if lead already exists (by email)
-                existing_lead = db.query(Lead).filter(
-                    Lead.email == email,
-                    Lead.organization_id == organization_id
-                ).first()
+                if email and ("@" not in email or "." not in email.split("@")[-1]):
+                    logger.info(f"Invalid email format for {lead_data.get('business_name')}: {email}")
+                    email = None  # Reset invalid emails
+                
+                # Check if lead already exists (by company name + location OR by email)
+                company_name = lead_data.get("business_name")
+                phone = lead_data.get("phone")
+                
+                existing_lead = None
+                if email:
+                    # Try to find by email first
+                    existing_lead = db.query(Lead).filter(
+                        Lead.email == email,
+                        Lead.organization_id == organization_id
+                    ).first()
+                
+                if not existing_lead and company_name and phone:
+                    # Try to find by company name + phone
+                    existing_lead = db.query(Lead).filter(
+                        Lead.company == company_name,
+                        Lead.phone == phone,
+                        Lead.organization_id == organization_id
+                    ).first()
                 
                 if existing_lead:
                     # Update existing lead with new data
@@ -459,7 +471,7 @@ def scrape_google_places_task(
                         if value and hasattr(existing_lead, key) and key != "email":
                             setattr(existing_lead, key, value)
                     leads_updated += 1
-                    logger.info(f"Updated existing lead: {email}")
+                    logger.info(f"Updated existing lead: {company_name}")
                 else:
                     # Create new lead
                     # Parse contact name into first/last name

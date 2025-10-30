@@ -30,7 +30,8 @@ print(f"🔧 [CORS] Allowed origins configured: {allowed_origins}")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"http://(localhost|127\.0\.0\.1|192\.168\.0\.\d+):(3000|3001|5173)",  # Allow local development
+    allow_origins=allowed_origins,  # Use the list of allowed origins
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1|192\.168\.0\.\d+):(3000|3001|5173)",  # Regex as backup
     allow_credentials=True,
     allow_methods=["*"],  # Allow all HTTP methods (GET, POST, PUT, DELETE, OPTIONS, etc.)
     allow_headers=["*"],  # Allow all headers (Content-Type, Authorization, etc.)
