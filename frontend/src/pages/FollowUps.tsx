@@ -6,6 +6,7 @@ import {
   Clock, Mail, Send, CheckCircle, XCircle, 
   Calendar, TrendingUp, Users, RefreshCw 
 } from 'lucide-react';
+import api from '../lib/api';
 
 interface FollowUpStats {
   total_emails: number;
@@ -43,59 +44,14 @@ export function FollowUps() {
   const fetchFollowUpData = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      
-      if (!token) {
-        console.warn('No authentication token found');
-        setStats({
-          total_emails: 0,
-          needing_first_followup: 0,
-          needing_second_followup: 0,
-          followup_1_sent: 0,
-          followup_2_sent: 0,
-          response_rate_after_followup: 0
-        });
-        return;
-      }
       
       // Fetch stats
-      const statsResponse = await fetch('http://localhost:8000/api/v1/followups/stats', {
-        headers: { 
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
-      
-      if (statsResponse.ok) {
-        const statsData = await statsResponse.json();
-        setStats(statsData);
-      } else {
-        console.error('Stats fetch failed:', statsResponse.status, await statsResponse.text());
-        // Set default stats
-        setStats({
-          total_emails: 0,
-          needing_first_followup: 0,
-          needing_second_followup: 0,
-          followup_1_sent: 0,
-          followup_2_sent: 0,
-          response_rate_after_followup: 0
-        });
-      }
+      const statsResponse = await api.get('/followups/stats');
+      setStats(statsResponse.data);
 
       // Fetch pending follow-ups
-      const followupsResponse = await fetch('http://localhost:8000/api/v1/followups/pending', {
-        headers: { 
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
-      
-      if (followupsResponse.ok) {
-        const followupsData = await followupsResponse.json();
-        setPendingFollowUps(followupsData.email_sends || []);
-      } else {
-        console.error('Pending followups fetch failed:', followupsResponse.status);
-      }
+      const followupsResponse = await api.get('/followups/pending');
+      setPendingFollowUps(followupsResponse.data.email_sends || []);
       
     } catch (error) {
       console.error('Error fetching follow-up data:', error);
@@ -121,28 +77,16 @@ export function FollowUps() {
 
   const handleManualFollowUp = async (emailSendId: number, followupNumber: number) => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/followups/send-now', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          email_send_id: emailSendId,
-          followup_number: followupNumber
-        })
+      await api.post('/followups/send-now', {
+        email_send_id: emailSendId,
+        followup_number: followupNumber
       });
-
-      if (response.ok) {
-        alert('Follow-up sent successfully!');
-        fetchFollowUpData();
-      } else {
-        alert('Failed to send follow-up');
-      }
-    } catch (error) {
+      alert('Follow-up sent successfully!');
+      fetchFollowUpData();
+    } catch (error: any) {
       console.error('Error sending follow-up:', error);
-      alert('Error sending follow-up');
+      const errorMessage = error.response?.data?.detail || 'Error sending follow-up';
+      alert(errorMessage);
     }
   };
 

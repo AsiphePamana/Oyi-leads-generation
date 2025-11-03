@@ -4,6 +4,7 @@ import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Check, X, Zap, Crown, Rocket, Loader2, Clock, AlertCircle } from 'lucide-react';
+import api from '../lib/api';
 
 interface PackageData {
   id: number;
@@ -52,16 +53,8 @@ export const PricingView: React.FC = () => {
 
   const fetchPackages = async () => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${apiBaseUrl}/api/v1/packages`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        setPackages(data.packages || []);
-      }
+      const response = await api.get('/packages');
+      setPackages(response.data.packages || []);
     } catch (error) {
       console.error('Error fetching packages:', error);
     } finally {
@@ -71,16 +64,8 @@ export const PricingView: React.FC = () => {
 
   const fetchPendingRequests = async () => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${apiBaseUrl}/api/v1/package-requests/my-requests`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        setPendingRequests(data.requests || []);
-      }
+      const response = await api.get('/package-requests/my-requests');
+      setPendingRequests(response.data.requests || []);
     } catch (error) {
       console.error('Error fetching requests:', error);
     }
@@ -89,24 +74,9 @@ export const PricingView: React.FC = () => {
   const handleRequestAccess = async (packageId: number) => {
     setRequesting(packageId);
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${apiBaseUrl}/api/v1/package-requests`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ package_id: packageId })
-      });
-      
-      if (response.ok) {
-        alert('Package access requested! A Super Admin will review your request.');
-        fetchPendingRequests();
-      } else {
-        const error = await response.json();
-        alert(error.detail || 'Failed to request package access');
-      }
+      const response = await api.post('/package-requests', { package_id: packageId });
+      alert('Package access requested! A Super Admin will review your request.');
+      fetchPendingRequests();
     } catch (error) {
       console.error('Error requesting package:', error);
       alert('Failed to request package access');

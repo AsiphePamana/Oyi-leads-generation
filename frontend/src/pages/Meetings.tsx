@@ -18,6 +18,7 @@ import {
   Filter,
   Search
 } from 'lucide-react';
+import api from '../lib/api';
 
 interface Meeting {
   id: number;
@@ -71,21 +72,10 @@ export function Meetings() {
   const fetchMeetings = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
       
-      let url = 'http://localhost:8000/api/v1/meetings/';
-      if (filterStatus !== 'all') {
-        url += `?status=${filterStatus}`;
-      }
-
-      const response = await fetch(url, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setMeetings(data.meetings || data);
-      }
+      const params = filterStatus !== 'all' ? { status: filterStatus } : {};
+      const response = await api.get('/meetings/', { params });
+      setMeetings(response.data.meetings || response.data);
     } catch (error) {
       console.error('Error fetching meetings:', error);
     } finally {
@@ -95,15 +85,8 @@ export function Meetings() {
 
   const fetchStats = async () => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/meetings/stats', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setStats(data);
-      }
+      const response = await api.get('/meetings/stats');
+      setStats(response.data);
     } catch (error) {
       console.error('Error fetching stats:', error);
     }

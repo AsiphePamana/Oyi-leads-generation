@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button';
 import { useAuth } from '../contexts/AuthContext';
 import { Users, UserPlus, Mail, Shield, Trash2, AlertCircle } from 'lucide-react';
 import { validateTeamMemberEmail, isValidEmail } from '../utils/validation';
+import api from '../lib/api';
 
 interface TeamMember {
   id: number;
@@ -27,28 +28,19 @@ export const TeamManagement: React.FC = () => {
 
   const fetchTeamMembers = async () => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/organizations/', {
-        headers: {
-          'Authorization': `Bearer ${token}`
+      const response = await api.get('/organizations/');
+      // Mock team members for now
+      setTeamMembers([
+        {
+          id: 1,
+          email: user?.email || '',
+          first_name: user?.first_name || '',
+          last_name: user?.last_name || '',
+          role: 'admin',
+          is_active: true,
+          created_at: new Date().toISOString()
         }
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        // Mock team members for now
-        setTeamMembers([
-          {
-            id: 1,
-            email: user?.email || '',
-            first_name: user?.first_name || '',
-            last_name: user?.last_name || '',
-            role: 'admin',
-            is_active: true,
-            created_at: new Date().toISOString()
-          }
-        ]);
-      }
+      ]);
     } catch (error) {
       console.error('Error fetching team members:', error);
     } finally {

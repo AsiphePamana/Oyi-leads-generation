@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../co
 import { Button } from '../components/ui/Button';
 import { Check, Zap, Crown, Rocket, Loader2, Clock } from 'lucide-react';
 import { ContactSalesForm } from '../components/forms/ContactSalesForm';
+import api from '../lib/api';
 
 interface PackageData {
   id: number;
@@ -69,15 +70,8 @@ export const Packages: React.FC = () => {
 
   const fetchPackages = async () => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/packages', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        setPackages(data.packages || []);
-      }
+      const response = await api.get('/packages');
+      setPackages(response.data.packages || []);
     } catch (error) {
       console.error('Error fetching packages:', error);
     } finally {
@@ -87,15 +81,8 @@ export const Packages: React.FC = () => {
 
   const fetchPendingRequests = async () => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/package-requests/my-requests', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        setPendingRequests(data.requests || []);
-      }
+      const response = await api.get('/package-requests/my-requests');
+      setPendingRequests(response.data.requests || []);
     } catch (error) {
       console.error('Error fetching requests:', error);
     }
@@ -104,26 +91,13 @@ export const Packages: React.FC = () => {
   const handleRequestPackage = async (packageId: number) => {
     setRequesting(packageId);
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/package-requests', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ package_id: packageId })
-      });
-
-      if (response.ok) {
-        alert('Package request submitted! Waiting for Super Admin approval.');
-        fetchPendingRequests();
-      } else {
-        const error = await response.json();
-        alert(error.detail || 'Failed to request package');
-      }
-    } catch (error) {
+      const response = await api.post('/package-requests', { package_id: packageId });
+      alert('Package request submitted! Waiting for Super Admin approval.');
+      fetchPendingRequests();
+    } catch (error: any) {
       console.error('Error requesting package:', error);
-      alert('Error requesting package');
+      const errorMessage = error.response?.data?.detail || 'Error requesting package';
+      alert(errorMessage);
     } finally {
       setRequesting(null);
     }

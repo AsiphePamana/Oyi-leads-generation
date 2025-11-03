@@ -3,6 +3,7 @@ import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Users, Package, TrendingUp, AlertCircle, CheckCircle, ArrowLeft } from 'lucide-react';
+import api from '../lib/api';
 
 interface TeamStats {
   current_members: number;
@@ -22,32 +23,16 @@ export const TeamStats: React.FC = () => {
 
   const fetchTeamStats = async () => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      
       // Get organization ID first
-      const orgsResponse = await fetch('http://localhost:8000/api/v1/organizations/', {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      if (orgsResponse.ok) {
-        const orgs = await orgsResponse.json();
-        if (orgs.length > 0) {
-          const orgId = orgs[0].id;
-          
-          // Fetch team stats
-          const statsResponse = await fetch(`http://localhost:8000/api/v1/team/organizations/${orgId}/team-stats`, {
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          });
-
-          if (statsResponse.ok) {
-            const data = await statsResponse.json();
-            setStats(data);
-          }
-        }
+      const orgsResponse = await api.get('/organizations/');
+      const orgs = orgsResponse.data;
+      
+      if (orgs.length > 0) {
+        const orgId = orgs[0].id;
+        
+        // Fetch team stats
+        const statsResponse = await api.get(`/team/organizations/${orgId}/team-stats`);
+        setStats(statsResponse.data);
       }
     } catch (error) {
       console.error('Error fetching team stats:', error);
