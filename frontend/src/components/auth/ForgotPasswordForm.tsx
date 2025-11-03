@@ -48,7 +48,7 @@ export const ForgotPasswordForm: React.FC = () => {
           {success ? (
             <div className="space-y-6">
               <div className="bg-green-500/10 border border-green-500/50 text-green-400 px-4 py-4 rounded-xl text-sm backdrop-blur-sm">
-                <p className="font-semibold text-base mb-2">✓ Check your email!</p>
+                <p className="font-semibold text-base mb-2"> Check your email!</p>
                 <p>
                   If an account exists with that email, you'll receive password reset instructions shortly.
                 </p>

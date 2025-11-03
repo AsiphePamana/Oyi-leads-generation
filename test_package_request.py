@@ -21,22 +21,22 @@ def check_table_exists():
     tables = inspector.get_table_names()
     
     print("\n" + "=" * 60)
-    print("📋 DATABASE TABLES CHECK")
+    print(" DATABASE TABLES CHECK")
     print("=" * 60)
     
     if "package_requests" in tables:
-        print("✅ package_requests table EXISTS")
+        print(" package_requests table EXISTS")
         
         # Check columns
         columns = inspector.get_columns("package_requests")
-        print("\n📊 Table Columns:")
+        print("\n Table Columns:")
         for col in columns:
             print(f"   • {col['name']}: {col['type']}")
         
         return True
     else:
-        print("❌ package_requests table DOES NOT EXIST")
-        print("\n💡 Available tables:")
+        print(" package_requests table DOES NOT EXIST")
+        print("\n Available tables:")
         for table in tables:
             print(f"   • {table}")
         return False
@@ -47,16 +47,16 @@ def check_packages():
     try:
         packages = db.query(Package).all()
         print("\n" + "=" * 60)
-        print("📦 PACKAGES CHECK")
+        print(" PACKAGES CHECK")
         print("=" * 60)
         
         if packages:
-            print(f"✅ Found {len(packages)} packages:")
+            print(f" Found {len(packages)} packages:")
             for pkg in packages:
                 print(f"   • ID: {pkg.id}, Name: {pkg.display_name}, Active: {pkg.is_active}")
         else:
-            print("❌ No packages found in database")
-            print("💡 Run: python3 -c 'from app.api.v1.packages import seed_default_packages'")
+            print(" No packages found in database")
+            print(" Run: python3 -c 'from app.api.v1.packages import seed_default_packages'")
         
         return len(packages) > 0
     finally:
@@ -68,15 +68,15 @@ def check_users():
     try:
         users = db.query(User).limit(5).all()
         print("\n" + "=" * 60)
-        print("👥 USERS CHECK")
+        print(" USERS CHECK")
         print("=" * 60)
         
         if users:
-            print(f"✅ Found {len(users)} users (showing first 5):")
+            print(f" Found {len(users)} users (showing first 5):")
             for user in users:
                 print(f"   • ID: {user.id}, Email: {user.email}, Role: {user.role}")
         else:
-            print("❌ No users found in database")
+            print(" No users found in database")
         
         return len(users) > 0
     finally:
@@ -87,7 +87,7 @@ def test_create_request():
     db = SessionLocal()
     try:
         print("\n" + "=" * 60)
-        print("🧪 TEST PACKAGE REQUEST CREATION")
+        print(" TEST PACKAGE REQUEST CREATION")
         print("=" * 60)
         
         # Get first user and package
@@ -95,14 +95,14 @@ def test_create_request():
         package = db.query(Package).first()
         
         if not user:
-            print("❌ Cannot test: No users in database")
+            print(" Cannot test: No users in database")
             return False
         
         if not package:
-            print("❌ Cannot test: No packages in database")
+            print(" Cannot test: No packages in database")
             return False
         
-        print(f"\n📝 Creating test request:")
+        print(f"\n Creating test request:")
         print(f"   User: {user.email} (ID: {user.id})")
         print(f"   Package: {package.display_name} (ID: {package.id})")
         
@@ -113,7 +113,7 @@ def test_create_request():
         ).first()
         
         if existing:
-            print(f"\n⚠️  Existing request found:")
+            print(f"\n  Existing request found:")
             print(f"   ID: {existing.id}")
             print(f"   Status: {existing.status}")
             print(f"   Requested at: {existing.requested_at}")
@@ -130,7 +130,7 @@ def test_create_request():
         db.commit()
         db.refresh(request)
         
-        print(f"\n✅ Request created successfully!")
+        print(f"\n Request created successfully!")
         print(f"   Request ID: {request.id}")
         print(f"   Status: {request.status}")
         print(f"   Requested at: {request.requested_at}")
@@ -138,7 +138,7 @@ def test_create_request():
         return True
         
     except Exception as e:
-        print(f"\n❌ Error creating request: {e}")
+        print(f"\n Error creating request: {e}")
         db.rollback()
         import traceback
         traceback.print_exc()
@@ -152,11 +152,11 @@ def check_existing_requests():
     try:
         requests = db.query(PackageRequest).all()
         print("\n" + "=" * 60)
-        print("📋 EXISTING PACKAGE REQUESTS")
+        print(" EXISTING PACKAGE REQUESTS")
         print("=" * 60)
         
         if requests:
-            print(f"✅ Found {len(requests)} package requests:")
+            print(f" Found {len(requests)} package requests:")
             for req in requests:
                 user_email = req.user.email if req.user else "Unknown"
                 pkg_name = req.package.display_name if req.package else "Unknown"
@@ -166,7 +166,7 @@ def check_existing_requests():
                 print(f"   Status: {req.status}")
                 print(f"   Requested: {req.requested_at}")
         else:
-            print("ℹ️  No package requests found")
+            print("ℹ  No package requests found")
         
         return len(requests)
     finally:
@@ -174,7 +174,7 @@ def check_existing_requests():
 
 def main():
     print("\n" + "=" * 60)
-    print("🔍 PACKAGE REQUEST DIAGNOSTIC TOOL")
+    print(" PACKAGE REQUEST DIAGNOSTIC TOOL")
     print("=" * 60)
     
     # Check table exists
@@ -182,9 +182,9 @@ def main():
     
     if not table_exists:
         print("\n" + "=" * 60)
-        print("❌ CRITICAL: package_requests table missing!")
+        print(" CRITICAL: package_requests table missing!")
         print("=" * 60)
-        print("\n💡 To fix, run database migrations:")
+        print("\n To fix, run database migrations:")
         print("   alembic upgrade head")
         print("\nOr create table manually:")
         print("   python3 -c 'from app.core.database import Base, engine; Base.metadata.create_all(bind=engine)'")
@@ -205,23 +205,23 @@ def main():
     
     # Summary
     print("\n" + "=" * 60)
-    print("📊 DIAGNOSTIC SUMMARY")
+    print(" DIAGNOSTIC SUMMARY")
     print("=" * 60)
-    print(f"✅ Table exists: {table_exists}")
-    print(f"✅ Packages exist: {has_packages}")
-    print(f"✅ Users exist: {has_users}")
-    print(f"📋 Existing requests: {request_count}")
+    print(f" Table exists: {table_exists}")
+    print(f" Packages exist: {has_packages}")
+    print(f" Users exist: {has_users}")
+    print(f" Existing requests: {request_count}")
     
     if table_exists and has_packages and has_users:
-        print("\n✅ System is ready for package requests!")
-        print("\n💡 To test from frontend:")
+        print("\n System is ready for package requests!")
+        print("\n To test from frontend:")
         print("   1. Login to the application")
         print("   2. Go to /pricing page")
         print("   3. Click 'Request Access' on any package")
         print("   4. Check browser console for errors")
         print("   5. Super Admin can approve at /super-admin/package-requests")
     else:
-        print("\n⚠️  System not ready:")
+        print("\n  System not ready:")
         if not table_exists:
             print("   • Run database migrations")
         if not has_packages:

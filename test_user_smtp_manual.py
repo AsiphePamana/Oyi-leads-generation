@@ -36,15 +36,15 @@ def test_user_smtp_configuration():
             print(f"User: {user.email} (ID: {user.id})")
             print(f"  SMTP Host: {user.smtp_host or 'NOT CONFIGURED'}")
             print(f"  SMTP Username: {user.smtp_username or 'NOT CONFIGURED'}")
-            print(f"  SMTP Password: {'✓ SET' if user.smtp_password else '✗ NOT SET'}")
+            print(f"  SMTP Password: {' SET' if user.smtp_password else ' NOT SET'}")
             
             has_smtp = bool(user.smtp_host and user.smtp_username and user.smtp_password)
-            print(f"  Status: {'✓ READY' if has_smtp else '✗ INCOMPLETE'}\n")
+            print(f"  Status: {' READY' if has_smtp else ' INCOMPLETE'}\n")
         
         return True
         
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         return False
     finally:
         db.close()
@@ -82,12 +82,12 @@ def test_email_queue_records():
         ).count()
         
         print(f"System emails in queue: {system_emails}")
-        print("\n✓ User and system emails are properly separated\n")
+        print("\n User and system emails are properly separated\n")
         
         return True
         
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         return False
     finally:
         db.close()
@@ -104,16 +104,16 @@ def create_test_email(user_id: int, to_email: str):
         user = db.query(User).filter(User.id == user_id).first()
         
         if not user:
-            print(f"❌ User {user_id} not found")
+            print(f" User {user_id} not found")
             return False
         
         print(f"User: {user.email}")
         
         if not (user.smtp_host and user.smtp_username and user.smtp_password):
-            print(f"⚠️  Warning: User {user.email} does not have SMTP configured")
+            print(f"  Warning: User {user.email} does not have SMTP configured")
             print(f"   Email will fail with 'SMTP not configured' error")
         else:
-            print(f"✓ User has SMTP configured: {user.smtp_host}")
+            print(f" User has SMTP configured: {user.smtp_host}")
         
         # Create test email
         test_email = EmailQueue(
@@ -134,7 +134,7 @@ def create_test_email(user_id: int, to_email: str):
         db.commit()
         db.refresh(test_email)
         
-        print(f"\n✓ Test email created successfully!")
+        print(f"\n Test email created successfully!")
         print(f"  Email ID: {test_email.id}")
         print(f"  To: {test_email.to_email}")
         print(f"  From User: {user.email}")
@@ -144,7 +144,7 @@ def create_test_email(user_id: int, to_email: str):
         return test_email.id
         
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         db.rollback()
         return False
     finally:
@@ -163,18 +163,18 @@ def test_send_scheduled_emails():
         print(f"Result: {result}\n")
         
         if result.get("success"):
-            print(f"✓ Task completed successfully")
+            print(f" Task completed successfully")
             print(f"  Emails sent: {result.get('sent', 0)}")
             print(f"  Emails failed: {result.get('failed', 0)}")
             print(f"  Users processed: {result.get('users_processed', 0)}")
         else:
-            print(f"❌ Task failed: {result.get('error')}")
+            print(f" Task failed: {result.get('error')}")
             return False
         
         return True
         
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         import traceback
         traceback.print_exc()
         return False
@@ -190,7 +190,7 @@ def verify_email_sent(email_id: int):
         email = db.query(EmailQueue).filter(EmailQueue.id == email_id).first()
         
         if not email:
-            print(f"❌ Email {email_id} not found")
+            print(f" Email {email_id} not found")
             return False
         
         print(f"Email ID: {email.id}")
@@ -201,20 +201,20 @@ def verify_email_sent(email_id: int):
         print(f"Next Retry: {email.next_retry_at or 'N/A'}")
         
         if email.status == "sent":
-            print(f"\n✓ Email sent successfully!")
+            print(f"\n Email sent successfully!")
             return True
         elif email.status == "failed":
-            print(f"\n❌ Email failed: {email.last_error}")
+            print(f"\n Email failed: {email.last_error}")
             return False
         elif email.status == "retrying":
             print(f"\n⏳ Email will retry at {email.next_retry_at}")
             return True
         else:
-            print(f"\n⚠️  Email status: {email.status}")
+            print(f"\n  Email status: {email.status}")
             return True
         
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         return False
     finally:
         db.close()
@@ -235,7 +235,7 @@ def run_all_tests():
     results.append(("Email Queue Status", test_email_queue_records()))
     
     # Test 3: Create test email (optional - commented out to avoid spamming)
-    # print("\n⚠️  Test 3 (Create Test Email) is commented out to avoid creating test emails")
+    # print("\n  Test 3 (Create Test Email) is commented out to avoid creating test emails")
     # print("   Uncomment in the code if you want to test email creation")
     
     # Test 4: Run send_scheduled_emails
@@ -245,15 +245,15 @@ def run_all_tests():
     print_section("TEST SUMMARY")
     
     for test_name, passed in results:
-        status = "✓ PASSED" if passed else "✗ FAILED"
+        status = " PASSED" if passed else " FAILED"
         print(f"{status}: {test_name}")
     
     all_passed = all(result[1] for result in results)
     
     if all_passed:
-        print("\n🎉 ALL TESTS PASSED! Implementation is working correctly!")
+        print("\n ALL TESTS PASSED! Implementation is working correctly!")
     else:
-        print("\n⚠️  SOME TESTS FAILED. Please review the output above.")
+        print("\n  SOME TESTS FAILED. Please review the output above.")
     
     return all_passed
 
@@ -268,7 +268,7 @@ if __name__ == "__main__":
         print("\n\nTests interrupted by user")
         sys.exit(1)
     except Exception as e:
-        print(f"\n❌ Unexpected error: {e}")
+        print(f"\n Unexpected error: {e}")
         import traceback
         traceback.print_exc()
         sys.exit(1)

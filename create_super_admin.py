@@ -12,7 +12,7 @@ def list_users():
     db = SessionLocal()
     users = db.query(User).all()
     
-    print("\n📋 Current Users:")
+    print("\n Current Users:")
     for i, user in enumerate(users, 1):
         print(f"  {i}. {user.email} (ID: {user.id}) - Role: {user.role.value}")
     
@@ -26,7 +26,7 @@ def promote_to_super_admin(user_id: int):
     user = db.query(User).filter(User.id == user_id).first()
     
     if not user:
-        print(f"❌ User with ID {user_id} not found")
+        print(f" User with ID {user_id} not found")
         db.close()
         return False
     
@@ -34,7 +34,7 @@ def promote_to_super_admin(user_id: int):
     user.role = UserRole.SUPER_ADMIN
     db.commit()
     
-    print(f"\n✅ Successfully promoted {user.email}")
+    print(f"\n Successfully promoted {user.email}")
     print(f"   Old role: {old_role}")
     print(f"   New role: {user.role.value}")
     
@@ -43,13 +43,13 @@ def promote_to_super_admin(user_id: int):
 
 def main():
     print("=" * 60)
-    print("👑 CREATE SUPER ADMIN")
+    print(" CREATE SUPER ADMIN")
     print("=" * 60)
     
     users = list_users()
     
     if not users:
-        print("\n❌ No users found. Create a user first via signup.")
+        print("\n No users found. Create a user first via signup.")
         return
     
     print("\n" + "=" * 60)
@@ -67,14 +67,14 @@ def main():
         try:
             user_id = int(choice)
         except ValueError:
-            print("❌ Invalid ID")
+            print(" Invalid ID")
             return
     
     success = promote_to_super_admin(user_id)
     
     if success:
         print("\n" + "=" * 60)
-        print("✅ SUPER ADMIN CREATED!")
+        print(" SUPER ADMIN CREATED!")
         print("=" * 60)
         print("\nYou can now:")
         print("1. Login with this user's credentials")

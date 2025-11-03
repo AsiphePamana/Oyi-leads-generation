@@ -51,7 +51,7 @@ def user_acknowledgment_html(user_name: str, package_name: str, price: float, re
             </div>
             
             <p style="background: #fef3c7; padding: 15px; border-radius: 4px; border-left: 4px solid #f59e0b;">
-                <strong>⏱️ Expected Response Time:</strong> Within 24-48 hours
+                <strong>⏱ Expected Response Time:</strong> Within 24-48 hours
             </p>
             
             <p>Questions? Contact us at <a href="mailto:{settings.SALES_CONTACT_EMAIL}" style="color: #667eea;">{settings.SALES_CONTACT_EMAIL}</a></p>
@@ -72,7 +72,7 @@ def admin_notification_html(admin_name: str, user_name: str, user_email: str, co
     <html>
     <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto;">
         <div style="background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%); padding: 30px;">
-            <h1 style="color: white; margin: 0;">️ ACTION REQUIRED</h1>
+            <h1 style="color: white; margin: 0;"> ACTION REQUIRED</h1>
             <p style="color: #fecaca; margin: 10px 0 0 0;">New Package Request</p>
         </div>
         

@@ -22,7 +22,7 @@ with engine.connect() as conn:
         ORDER BY e.enumsortorder;
     """))
     
-    print("\n📊 campaigntype enum values in database:")
+    print("\n campaigntype enum values in database:")
     for row in result:
         print(f"   - '{row[0]}'")
     
@@ -35,7 +35,7 @@ with engine.connect() as conn:
         ORDER BY e.enumsortorder;
     """))
     
-    print("\n📊 campaignstatus enum values in database:")
+    print("\n campaignstatus enum values in database:")
     for row in result:
         print(f"   - '{row[0]}'")
 

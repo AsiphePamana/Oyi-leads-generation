@@ -565,13 +565,13 @@ export const Settings: React.FC = () => {
                       <p className="text-xs text-gray-500 mt-1">
                         {smtp.smtp_password === '********' ? (
                           <>
-                            <span className="text-green-600 font-medium">✓ Password is saved and secure.</span> You don't need to re-enter it unless you want to change it. Click the field to update.
+                            <span className="text-green-600 font-medium"> Password is saved and secure.</span> You don't need to re-enter it unless you want to change it. Click the field to update.
                           </>
                         ) : (
                           <>
                             For Gmail, use an App Password (not your regular password). This is your SMTP password, not your login password.
                             {smtp.smtp_password && !passwordChanged && (
-                              <span className="text-green-600 font-medium"> ✓ Password saved</span>
+                              <span className="text-green-600 font-medium">  Password saved</span>
                             )}
                           </>
                         )}
@@ -943,7 +943,7 @@ export const Settings: React.FC = () => {
                       </div>
                       <div>
                         <p className="text-sm text-gray-600">Account Status</p>
-                        <p className="font-medium">{account.is_verified ? '✅ Verified' : '⏳ Pending'}</p>
+                        <p className="font-medium">{account.is_verified ? ' Verified' : '⏳ Pending'}</p>
                       </div>
                     </div>
 
@@ -974,7 +974,7 @@ export const Settings: React.FC = () => {
                           </div>
                         </div>
                         <p className="text-xs text-gray-500 mt-2">
-                          💡 Tip: If you belong to multiple organizations, you can switch between them on the Organizations page.
+                           Tip: If you belong to multiple organizations, you can switch between them on the Organizations page.
                         </p>
                       </div>
                     )}

@@ -9,29 +9,29 @@ BASE_URL = "http://localhost:8000"
 
 def test_api_docs():
     """Test if API documentation is accessible"""
-    print("📚 Testing API Documentation...")
+    print(" Testing API Documentation...")
     
     try:
         response = requests.get(f"{BASE_URL}/docs")
         if response.status_code == 200:
-            print("✅ API Documentation accessible!")
+            print(" API Documentation accessible!")
             return True
         else:
-            print(f"❌ API Documentation failed: {response.status_code}")
+            print(f" API Documentation failed: {response.status_code}")
             return False
     except Exception as e:
-        print(f"❌ Error accessing docs: {e}")
+        print(f" Error accessing docs: {e}")
         return False
 
 def test_openapi_schema():
     """Test if OpenAPI schema is accessible"""
-    print("\n🔧 Testing OpenAPI Schema...")
+    print("\n Testing OpenAPI Schema...")
     
     try:
         response = requests.get(f"{BASE_URL}/openapi.json")
         if response.status_code == 200:
             schema = response.json()
-            print(f"✅ OpenAPI Schema accessible!")
+            print(f" OpenAPI Schema accessible!")
             print(f"   - API Title: {schema.get('info', {}).get('title')}")
             print(f"   - API Version: {schema.get('info', {}).get('version')}")
             
@@ -42,27 +42,27 @@ def test_openapi_schema():
             
             return True
         else:
-            print(f"❌ OpenAPI Schema failed: {response.status_code}")
+            print(f" OpenAPI Schema failed: {response.status_code}")
             return False
     except Exception as e:
-        print(f"❌ Error accessing schema: {e}")
+        print(f" Error accessing schema: {e}")
         return False
 
 def test_health_endpoints():
     """Test basic health endpoints"""
-    print("\n🏥 Testing Health Endpoints...")
+    print("\n Testing Health Endpoints...")
     
     # Test root endpoint
     try:
         response = requests.get(f"{BASE_URL}/")
         if response.status_code == 200:
             data = response.json()
-            print(f"✅ Root endpoint: {data}")
+            print(f" Root endpoint: {data}")
         else:
-            print(f"❌ Root endpoint failed: {response.status_code}")
+            print(f" Root endpoint failed: {response.status_code}")
             return False
     except Exception as e:
-        print(f"❌ Root endpoint error: {e}")
+        print(f" Root endpoint error: {e}")
         return False
     
     # Test health endpoint
@@ -70,13 +70,13 @@ def test_health_endpoints():
         response = requests.get(f"{BASE_URL}/health")
         if response.status_code == 200:
             data = response.json()
-            print(f"✅ Health endpoint: {data}")
+            print(f" Health endpoint: {data}")
             return True
         else:
-            print(f"❌ Health endpoint failed: {response.status_code}")
+            print(f" Health endpoint failed: {response.status_code}")
             return False
     except Exception as e:
-        print(f"❌ Health endpoint error: {e}")
+        print(f" Health endpoint error: {e}")
         return False
 
 def get_auth_token():
@@ -93,30 +93,30 @@ def get_auth_token():
 
 def test_auth_endpoints():
     """Test authentication endpoints"""
-    print("\n🔐 Testing Authentication Endpoints...")
+    print("\n Testing Authentication Endpoints...")
     
     # Test login
     token = get_auth_token()
     if not token:
-        print("❌ Authentication failed")
+        print(" Authentication failed")
         return False
     
-    print("✅ Login successful")
+    print(" Login successful")
     
     # Test protected endpoint
     headers = {"Authorization": f"Bearer {token}"}
     response = requests.get(f"{BASE_URL}/api/v1/auth/me", headers=headers)
     if response.status_code == 200:
         user_data = response.json()
-        print(f"✅ Protected endpoint: User {user_data['email']} (ID: {user_data['id']})")
+        print(f" Protected endpoint: User {user_data['email']} (ID: {user_data['id']})")
         return token
     else:
-        print(f"❌ Protected endpoint failed: {response.status_code}")
+        print(f" Protected endpoint failed: {response.status_code}")
         return False
 
 def test_organization_endpoints(token):
     """Test organization endpoints"""
-    print("\n🏢 Testing Organization Endpoints...")
+    print("\n Testing Organization Endpoints...")
     
     headers = {"Authorization": f"Bearer {token}"}
     
@@ -124,7 +124,7 @@ def test_organization_endpoints(token):
     response = requests.get(f"{BASE_URL}/api/v1/organizations/", headers=headers)
     if response.status_code == 200:
         orgs = response.json()
-        print(f"✅ List organizations: Found {len(orgs)} organizations")
+        print(f" List organizations: Found {len(orgs)} organizations")
         
         if orgs:
             org_id = orgs[0]['id']
@@ -133,27 +133,27 @@ def test_organization_endpoints(token):
             response = requests.get(f"{BASE_URL}/api/v1/organizations/{org_id}", headers=headers)
             if response.status_code == 200:
                 org = response.json()
-                print(f"✅ Get organization: {org['name']} (Members: {org['member_count']}, Teams: {org['team_count']})")
+                print(f" Get organization: {org['name']} (Members: {org['member_count']}, Teams: {org['team_count']})")
                 
                 # List organization members
                 response = requests.get(f"{BASE_URL}/api/v1/organizations/{org_id}/members", headers=headers)
                 if response.status_code == 200:
                     members = response.json()
-                    print(f"✅ List members: {len(members)} members found")
+                    print(f" List members: {len(members)} members found")
                     return org_id
                 else:
-                    print(f"❌ List members failed: {response.status_code}")
+                    print(f" List members failed: {response.status_code}")
             else:
-                print(f"❌ Get organization failed: {response.status_code}")
+                print(f" Get organization failed: {response.status_code}")
         
         return True
     else:
-        print(f"❌ List organizations failed: {response.status_code}")
+        print(f" List organizations failed: {response.status_code}")
         return False
 
 def test_team_endpoints(token, org_id):
     """Test team endpoints"""
-    print("\n👥 Testing Team Endpoints...")
+    print("\n Testing Team Endpoints...")
     
     headers = {"Authorization": f"Bearer {token}"}
     
@@ -161,7 +161,7 @@ def test_team_endpoints(token, org_id):
     response = requests.get(f"{BASE_URL}/api/v1/teams/organization/{org_id}", headers=headers)
     if response.status_code == 200:
         teams = response.json()
-        print(f"✅ List teams: Found {len(teams)} teams in organization")
+        print(f" List teams: Found {len(teams)} teams in organization")
         
         if teams:
             team_id = teams[0]['id']
@@ -170,26 +170,26 @@ def test_team_endpoints(token, org_id):
             response = requests.get(f"{BASE_URL}/api/v1/teams/{team_id}", headers=headers)
             if response.status_code == 200:
                 team = response.json()
-                print(f"✅ Get team: {team['name']} (Members: {team['member_count']})")
+                print(f" Get team: {team['name']} (Members: {team['member_count']})")
                 
                 # List team members
                 response = requests.get(f"{BASE_URL}/api/v1/teams/{team_id}/members", headers=headers)
                 if response.status_code == 200:
                     members = response.json()
-                    print(f"✅ List team members: {len(members)} members found")
+                    print(f" List team members: {len(members)} members found")
                     return True
                 else:
-                    print(f"❌ List team members failed: {response.status_code}")
+                    print(f" List team members failed: {response.status_code}")
             else:
-                print(f"❌ Get team failed: {response.status_code}")
+                print(f" Get team failed: {response.status_code}")
         
         return True
     else:
-        print(f"❌ List teams failed: {response.status_code}")
+        print(f" List teams failed: {response.status_code}")
         return False
 
 def main():
-    print("🚀 Starting Comprehensive API Tests...\n")
+    print(" Starting Comprehensive API Tests...\n")
     
     # Test API documentation
     docs_ok = test_api_docs()
@@ -199,7 +199,7 @@ def main():
     # Test authentication
     token = test_auth_endpoints()
     if not token:
-        print("\n❌ Authentication failed - stopping tests")
+        print("\n Authentication failed - stopping tests")
         return
     
     # Test organizations
@@ -208,14 +208,14 @@ def main():
         # Test teams
         test_team_endpoints(token, org_result)
     
-    print("\n🏁 Comprehensive API Tests Completed!")
-    print(f"\n📊 Results Summary:")
-    print(f"   - API Documentation: {'✅' if docs_ok else '❌'}")
-    print(f"   - OpenAPI Schema: {'✅' if schema_ok else '❌'}")
-    print(f"   - Health Endpoints: {'✅' if health_ok else '❌'}")
-    print(f"   - Authentication: {'✅' if token else '❌'}")
-    print(f"   - Organizations: {'✅' if org_result else '❌'}")
-    print(f"   - Teams: ✅")
+    print("\n Comprehensive API Tests Completed!")
+    print(f"\n Results Summary:")
+    print(f"   - API Documentation: {'' if docs_ok else ''}")
+    print(f"   - OpenAPI Schema: {'' if schema_ok else ''}")
+    print(f"   - Health Endpoints: {'' if health_ok else ''}")
+    print(f"   - Authentication: {'' if token else ''}")
+    print(f"   - Organizations: {'' if org_result else ''}")
+    print(f"   - Teams: ")
 
 if __name__ == "__main__":
     main()

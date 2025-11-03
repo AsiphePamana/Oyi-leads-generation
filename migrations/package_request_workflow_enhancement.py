@@ -24,14 +24,14 @@ from app.models import (
 
 def run_migration():
     """Run the migration"""
-    print("🚀 Starting Package Request Workflow Enhancement Migration...")
+    print(" Starting Package Request Workflow Enhancement Migration...")
     
     # Create engine
     engine = create_engine(settings.DATABASE_URL)
     
     try:
         with engine.connect() as conn:
-            print("\n📝 Step 1: Adding new fields to package_requests table...")
+            print("\n Step 1: Adding new fields to package_requests table...")
             
             # Add new fields to package_requests
             migrations = [
@@ -58,12 +58,12 @@ def run_migration():
                 try:
                     conn.execute(text(migration))
                     conn.commit()
-                    print(f"   ✅ {migration[:60]}...")
+                    print(f"    {migration[:60]}...")
                 except Exception as e:
-                    print(f"   ⚠️  {migration[:60]}... (may already exist)")
+                    print(f"     {migration[:60]}... (may already exist)")
             
             # Create indexes
-            print("\n📝 Step 2: Creating indexes...")
+            print("\n Step 2: Creating indexes...")
             indexes = [
                 "CREATE INDEX IF NOT EXISTS idx_package_requests_approval_token ON package_requests(approval_token)",
             ]
@@ -72,11 +72,11 @@ def run_migration():
                 try:
                     conn.execute(text(index))
                     conn.commit()
-                    print(f"   ✅ {index[:60]}...")
+                    print(f"    {index[:60]}...")
                 except Exception as e:
-                    print(f"   ⚠️  {index[:60]}... (may already exist)")
+                    print(f"     {index[:60]}... (may already exist)")
             
-            print("\n📝 Step 3: Creating notifications table...")
+            print("\n Step 3: Creating notifications table...")
             
             # Create notifications table
             create_notifications = """
@@ -100,9 +100,9 @@ def run_migration():
             try:
                 conn.execute(text(create_notifications))
                 conn.commit()
-                print("   ✅ Notifications table created")
+                print("    Notifications table created")
             except Exception as e:
-                print(f"   ⚠️  Notifications table creation failed (may already exist): {e}")
+                print(f"     Notifications table creation failed (may already exist): {e}")
             
             # Create indexes for notifications
             notification_indexes = [
@@ -115,11 +115,11 @@ def run_migration():
                 try:
                     conn.execute(text(index))
                     conn.commit()
-                    print(f"   ✅ {index[:60]}...")
+                    print(f"    {index[:60]}...")
                 except Exception as e:
-                    print(f"   ⚠️  {index[:60]}... (may already exist)")
+                    print(f"     {index[:60]}... (may already exist)")
             
-            print("\n📝 Step 4: Creating email_queue table...")
+            print("\n Step 4: Creating email_queue table...")
             
             # Create email_queue table
             create_email_queue = """
@@ -146,9 +146,9 @@ def run_migration():
             try:
                 conn.execute(text(create_email_queue))
                 conn.commit()
-                print("   ✅ Email queue table created")
+                print("    Email queue table created")
             except Exception as e:
-                print(f"   ⚠️  Email queue table creation failed (may already exist): {e}")
+                print(f"     Email queue table creation failed (may already exist): {e}")
             
             # Create indexes for email_queue
             email_queue_indexes = [
@@ -163,11 +163,11 @@ def run_migration():
                 try:
                     conn.execute(text(index))
                     conn.commit()
-                    print(f"   ✅ {index[:60]}...")
+                    print(f"    {index[:60]}...")
                 except Exception as e:
-                    print(f"   ⚠️  {index[:60]}... (may already exist)")
+                    print(f"     {index[:60]}... (may already exist)")
             
-            print("\n📝 Step 5: Creating package_request_audit_log table...")
+            print("\n Step 5: Creating package_request_audit_log table...")
             
             # Create audit log table
             create_audit_log = """
@@ -186,9 +186,9 @@ def run_migration():
             try:
                 conn.execute(text(create_audit_log))
                 conn.commit()
-                print("   ✅ Audit log table created")
+                print("    Audit log table created")
             except Exception as e:
-                print(f"   ⚠️  Audit log table creation failed (may already exist): {e}")
+                print(f"     Audit log table creation failed (may already exist): {e}")
             
             # Create indexes for audit log
             audit_log_indexes = [
@@ -200,20 +200,20 @@ def run_migration():
                 try:
                     conn.execute(text(index))
                     conn.commit()
-                    print(f"   ✅ {index[:60]}...")
+                    print(f"    {index[:60]}...")
                 except Exception as e:
-                    print(f"   ⚠️  {index[:60]}... (may already exist)")
+                    print(f"     {index[:60]}... (may already exist)")
             
-            print("\n✅ Migration completed successfully!")
-            print("\n📊 Summary:")
-            print("   ✅ Enhanced package_requests table with token and audit fields")
-            print("   ✅ Created notifications table for in-app notifications")
-            print("   ✅ Created email_queue table for async email sending")
-            print("   ✅ Created package_request_audit_log table for audit trail")
-            print("   ✅ Created all necessary indexes")
+            print("\n Migration completed successfully!")
+            print("\n Summary:")
+            print("    Enhanced package_requests table with token and audit fields")
+            print("    Created notifications table for in-app notifications")
+            print("    Created email_queue table for async email sending")
+            print("    Created package_request_audit_log table for audit trail")
+            print("    Created all necessary indexes")
             
     except Exception as e:
-        print(f"\n❌ Migration failed: {e}")
+        print(f"\n Migration failed: {e}")
         raise
     finally:
         engine.dispose()

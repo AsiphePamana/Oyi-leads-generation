@@ -10,35 +10,35 @@ echo "======================================================================="
 NETWORK_IP=$(ip route get 1.2.3.4 | awk '{print $7}' | head -n 1)
 
 echo ""
-echo "📡 Detected Network IP: $NETWORK_IP"
+echo " Detected Network IP: $NETWORK_IP"
 echo ""
 echo "Your frontend will be accessible at:"
 echo "  http://$NETWORK_IP:3000"
 echo ""
 echo "This means email links will work from:"
-echo "  ✅ This computer"
-echo "  ✅ Other devices on same network (phones, tablets)"
-echo "  ✅ Email clients on any device"
+echo "   This computer"
+echo "   Other devices on same network (phones, tablets)"
+echo "   Email clients on any device"
 echo ""
 
 # Check if .env exists
 if [ ! -f .env ]; then
-    echo "📝 Creating .env file from .env.example..."
+    echo " Creating .env file from .env.example..."
     cp .env.example .env
 fi
 
 # Update or add FRONTEND_URL in .env
 if grep -q "^FRONTEND_URL=" .env; then
-    echo "📝 Updating FRONTEND_URL in .env..."
+    echo " Updating FRONTEND_URL in .env..."
     sed -i "s|^FRONTEND_URL=.*|FRONTEND_URL=http://$NETWORK_IP:3000|" .env
 else
-    echo "📝 Adding FRONTEND_URL to .env..."
+    echo " Adding FRONTEND_URL to .env..."
     echo "" >> .env
     echo "# Frontend URL for email links" >> .env
     echo "FRONTEND_URL=http://$NETWORK_IP:3000" >> .env
 fi
 
-echo "✅ Updated .env with:"
+echo " Updated .env with:"
 echo "   FRONTEND_URL=http://$NETWORK_IP:3000"
 echo ""
 echo "======================================================================="
@@ -59,7 +59,7 @@ echo "   - Links will work from email client!"
 echo ""
 echo "======================================================================="
 echo ""
-echo "⚠️  IMPORTANT NOTES:"
+echo "  IMPORTANT NOTES:"
 echo ""
 echo "1. Your firewall must allow connections on port 3000"
 echo "   Run: sudo firewall-cmd --add-port=3000/tcp --permanent"

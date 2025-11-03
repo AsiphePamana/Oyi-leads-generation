@@ -12,7 +12,7 @@ import json
 from datetime import datetime
 
 print("=" * 80)
-print("🧪 COMPREHENSIVE FIX VERIFICATION TEST")
+print(" COMPREHENSIVE FIX VERIFICATION TEST")
 print("=" * 80)
 print(f"Test started at: {datetime.now()}")
 print()
@@ -24,7 +24,7 @@ test_results = []
 
 def test_result(test_name, passed, message):
     global tests_passed, tests_failed, test_results
-    status = "✅ PASSED" if passed else "❌ FAILED"
+    status = " PASSED" if passed else " FAILED"
     if passed:
         tests_passed += 1
     else:
@@ -222,7 +222,7 @@ try:
         )
 except requests.exceptions.RequestException:
     # Backend not running - this is OK, not a failure
-    print("ℹ️  SKIPPED: Backend Health")
+    print("ℹ  SKIPPED: Backend Health")
     print("   Backend not running (start with ./start-all.sh to test)")
     print()
 
@@ -267,7 +267,7 @@ try:
         )
 except requests.exceptions.RequestException:
     # Backend not running - this is OK, not a failure
-    print("ℹ️  SKIPPED: CORS Preflight")
+    print("ℹ  SKIPPED: CORS Preflight")
     print("   Backend not running (start with ./start-all.sh to test)")
     print()
 
@@ -301,15 +301,15 @@ try:
         )
         
         if not has_smtp:
-            print("   ℹ️  Note: User needs to configure SMTP in Profile Settings")
+            print("   ℹ  Note: User needs to configure SMTP in Profile Settings")
     else:
-        print("ℹ️  SKIPPED: User SMTP Configuration Check")
+        print("ℹ  SKIPPED: User SMTP Configuration Check")
         print("   Test user not found in database")
         print()
     
     db.close()
 except Exception:
-    print("ℹ️  SKIPPED: User SMTP Configuration Check")
+    print("ℹ  SKIPPED: User SMTP Configuration Check")
     print("   Could not access database")
     print()
 
@@ -317,35 +317,35 @@ except Exception:
 # FINAL RESULTS
 # ============================================================================
 print("\n" + "=" * 80)
-print("📊 TEST RESULTS SUMMARY")
+print(" TEST RESULTS SUMMARY")
 print("=" * 80)
 
-print(f"\n✅ Tests Passed: {tests_passed}")
-print(f"❌ Tests Failed: {tests_failed}")
-print(f"ℹ️  Tests Skipped: {len(test_results) - tests_passed - tests_failed}")
+print(f"\n Tests Passed: {tests_passed}")
+print(f" Tests Failed: {tests_failed}")
+print(f"ℹ  Tests Skipped: {len(test_results) - tests_passed - tests_failed}")
 
 print("\n" + "-" * 80)
 print("DETAILED RESULTS:")
 print("-" * 80)
 
 for result in test_results:
-    status = "✅" if result["passed"] else "❌" if result["passed"] is False else "ℹ️"
+    status = "" if result["passed"] else "" if result["passed"] is False else "ℹ"
     print(f"{status} {result['test']}")
 
 print("\n" + "=" * 80)
 
 if tests_failed == 0:
-    print("🎉 ALL CRITICAL TESTS PASSED!")
+    print(" ALL CRITICAL TESTS PASSED!")
     print("=" * 80)
-    print("\n✅ VERIFICATION COMPLETE:")
-    print("   1. ✅ Import error fixed - Backend loads successfully")
-    print("   2. ✅ System emails use MockEmailService (no SMTP needed)")
-    print("   3. ✅ Campaign emails require user SMTP (enforced)")
-    print("   4. ✅ CORS configured properly")
-    print("\n🚀 Ready to start services with: ./start-all.sh")
+    print("\n VERIFICATION COMPLETE:")
+    print("   1.  Import error fixed - Backend loads successfully")
+    print("   2.  System emails use MockEmailService (no SMTP needed)")
+    print("   3.  Campaign emails require user SMTP (enforced)")
+    print("   4.  CORS configured properly")
+    print("\n Ready to start services with: ./start-all.sh")
     sys.exit(0)
 else:
-    print("⚠️  SOME TESTS FAILED!")
+    print("  SOME TESTS FAILED!")
     print("=" * 80)
     print("\nPlease review the failed tests above.")
     sys.exit(1)

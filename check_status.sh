@@ -2,7 +2,7 @@
 
 # Check status of all services
 
-echo "📊 Oyi Platform Status Check"
+echo " Oyi Platform Status Check"
 echo "=========================================="
 
 # Colors
@@ -20,18 +20,18 @@ check_service() {
     
     # Check process
     if pgrep -f "$process" > /dev/null; then
-        echo -e "  Process: ${GREEN}✅ Running${NC}"
+        echo -e "  Process: ${GREEN} Running${NC}"
         
         # Check port if provided
         if [ ! -z "$port" ]; then
             if lsof -i:$port > /dev/null 2>&1; then
-                echo -e "  Port $port: ${GREEN}✅ Listening${NC}"
+                echo -e "  Port $port: ${GREEN} Listening${NC}"
             else
-                echo -e "  Port $port: ${RED}❌ Not listening${NC}"
+                echo -e "  Port $port: ${RED} Not listening${NC}"
             fi
         fi
     else
-        echo -e "  Process: ${RED}❌ Not running${NC}"
+        echo -e "  Process: ${RED} Not running${NC}"
     fi
     echo ""
 }
@@ -46,29 +46,29 @@ check_service "Frontend" "npm run dev" "3000"
 # Check Redis
 echo -e "${BLUE}Redis:${NC}"
 if redis-cli ping > /dev/null 2>&1; then
-    echo -e "  Status: ${GREEN}✅ Running${NC}"
+    echo -e "  Status: ${GREEN} Running${NC}"
 else
-    echo -e "  Status: ${RED}❌ Not running${NC}"
+    echo -e "  Status: ${RED} Not running${NC}"
 fi
 echo ""
 
 # Check PostgreSQL
 echo -e "${BLUE}PostgreSQL:${NC}"
 if pg_isready -h localhost -p 5432 > /dev/null 2>&1; then
-    echo -e "  Status: ${GREEN}✅ Running${NC}"
+    echo -e "  Status: ${GREEN} Running${NC}"
 else
-    echo -e "  Status: ${RED}❌ Not running${NC}"
+    echo -e "  Status: ${RED} Not running${NC}"
 fi
 echo ""
 
 echo "=========================================="
-echo -e "${BLUE}📝 Quick Links:${NC}"
+echo -e "${BLUE} Quick Links:${NC}"
 echo "  Backend API:    http://localhost:8000"
 echo "  API Docs:       http://localhost:8000/docs"
 echo "  Flower:         http://localhost:5555"
 echo "  Frontend:       http://localhost:3000"
 echo ""
-echo -e "${BLUE}📊 View Logs:${NC}"
+echo -e "${BLUE} View Logs:${NC}"
 echo "  Backend:  tail -f logs/FastAPI_Backend.log"
 echo "  Worker:   tail -f logs/Celery_Worker.log"
 echo "  Beat:     tail -f logs/Celery_Beat.log"

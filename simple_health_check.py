@@ -59,12 +59,12 @@ def main():
     for test_name, test_func in tests:
         try:
             success, message = test_func()
-            status = "✅" if success else "❌"
+            status = "" if success else ""
             print(f"{status} {test_name}")
             print(f"   {message}")
             results.append(success)
         except Exception as e:
-            print(f"❌ {test_name}")
+            print(f" {test_name}")
             print(f"   Error: {str(e)}")
             results.append(False)
     
@@ -81,14 +81,14 @@ def main():
     print(f"Success Rate: {percentage:.1f}%\n")
     
     if passed == total:
-        print("🎉 ALL SYSTEMS OPERATIONAL!\n")
+        print(" ALL SYSTEMS OPERATIONAL!\n")
         print("URLs:")
         print("  • Frontend: http://localhost:5173")
         print("  • Backend:  http://localhost:8000")
         print("  • API Docs: http://localhost:8000/docs\n")
         return 0
     else:
-        print("⚠️  SOME SERVICES NOT RUNNING\n")
+        print("  SOME SERVICES NOT RUNNING\n")
         print("To start missing services:")
         if not results[0]:  # Redis
             print("  redis-server")

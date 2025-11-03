@@ -32,32 +32,32 @@ type_updates = [
     ("UPDATE campaigns SET campaign_type = 'follow_up' WHERE campaign_type = 'FOLLOW_UP';", "FOLLOW_UP → follow_up"),
 ]
 
-print("\n📊 UPDATING CAMPAIGN STATUS VALUES:")
+print("\n UPDATING CAMPAIGN STATUS VALUES:")
 print("=" * 70)
 
 with engine.begin() as conn:
     for sql, description in status_updates:
         result = conn.execute(text(sql))
         if result.rowcount > 0:
-            print(f"✅ {description}: {result.rowcount} rows updated")
+            print(f" {description}: {result.rowcount} rows updated")
         else:
             print(f"   {description}: 0 rows (already lowercase or not found)")
 
-print("\n📊 UPDATING CAMPAIGN TYPE VALUES:")
+print("\n UPDATING CAMPAIGN TYPE VALUES:")
 print("=" * 70)
 
 with engine.begin() as conn:
     for sql, description in type_updates:
         result = conn.execute(text(sql))
         if result.rowcount > 0:
-            print(f"✅ {description}: {result.rowcount} rows updated")
+            print(f" {description}: {result.rowcount} rows updated")
         else:
             print(f"   {description}: 0 rows (already lowercase or not found)")
 
 print("\n" + "=" * 70)
-print("✅ ENUM CASE FIX COMPLETE!")
+print(" ENUM CASE FIX COMPLETE!")
 print("=" * 70)
-print("\n📝 RESULT:")
+print("\n RESULT:")
 print("   All enum values are now lowercase")
 print("   Frontend will now correctly display campaign statuses")
 print("   'RUNNING' → 'running' will match frontend checks")

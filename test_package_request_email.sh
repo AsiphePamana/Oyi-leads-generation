@@ -3,12 +3,12 @@
 # Test Package Request Email Notification
 # This script tests that super admins receive email notifications
 
-echo "╔════════════════════════════════════════════════════════════════╗"
-echo "║     PACKAGE REQUEST EMAIL NOTIFICATION TEST                    ║"
-echo "╚════════════════════════════════════════════════════════════════╝"
 echo ""
-echo "🎯 Testing: Super admin email notifications"
-echo "📧 Super Admin: asiphe.pamana@sics.co.za"
+echo "     PACKAGE REQUEST EMAIL NOTIFICATION TEST                    "
+echo ""
+echo ""
+echo " Testing: Super admin email notifications"
+echo " Super Admin: asiphe.pamana@sics.co.za"
 echo ""
 
 # Create test user and package request
@@ -42,22 +42,22 @@ with Session(engine) as db:
         db.add(test_user)
         db.commit()
         db.refresh(test_user)
-        print(f"✅ Created test user: {test_user.email}")
+        print(f" Created test user: {test_user.email}")
     else:
-        print(f"✅ Using existing test user: {test_user.email}")
+        print(f" Using existing test user: {test_user.email}")
     
     # Get first available package
     package = db.query(Package).filter(Package.is_active == True).first()
     
     if not package:
-        print("❌ No active packages found in database")
+        print(" No active packages found in database")
         sys.exit(1)
     
-    print(f"✅ Using package: {package.display_name} (${package.price_monthly}/month)")
+    print(f" Using package: {package.display_name} (${package.price_monthly}/month)")
     print("")
     
     # Create package request
-    print("📤 Creating package request...")
+    print(" Creating package request...")
     result = PackageRequestWorkflowService.create_request(
         db=db,
         user_id=test_user.id,
@@ -67,21 +67,21 @@ with Session(engine) as db:
     )
     
     if result["success"]:
-        print(f"✅ Package request created: #{result['request_id']}")
+        print(f" Package request created: #{result['request_id']}")
         print("")
-        print("📧 EMAIL NOTIFICATIONS:")
+        print(" EMAIL NOTIFICATIONS:")
         print(f"   1. User acknowledgment → {test_user.email}")
         print(f"   2. Super admin notification → asiphe.pamana@sics.co.za")
         print("")
-        print("🔍 Check email inbox for:")
+        print(" Check email inbox for:")
         print("   • Subject: '[ACTION REQUIRED] New Package Request from...'")
         print("   • Professional HTML template with approve/decline buttons")
         print("   • Request details and user information")
         print("")
-        print("✅ TEST PASSED - Emails queued successfully!")
+        print(" TEST PASSED - Emails queued successfully!")
         print(f"   Request ID: #{result['request_id']}")
     else:
-        print(f"❌ TEST FAILED: {result.get('error', 'Unknown error')}")
+        print(f" TEST FAILED: {result.get('error', 'Unknown error')}")
         sys.exit(1)
 EOF
 )
@@ -90,9 +90,9 @@ echo "$TEST_RESULT"
 echo ""
 
 # Check email queue
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "📬 Checking Email Queue"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
+echo " Checking Email Queue"
+echo ""
 echo ""
 
 python3 - <<'EOF'
@@ -111,7 +111,7 @@ with Session(engine) as db:
     if recent_emails:
         print("Recent emails in queue:")
         for email in recent_emails:
-            status_icon = "✅" if email.status == "sent" else "⏳" if email.status == "pending" else "❌"
+            status_icon = "" if email.status == "sent" else "⏳" if email.status == "pending" else ""
             print(f"   {status_icon} To: {email.to_email}")
             print(f"      Subject: {email.subject}")
             print(f"      Status: {email.status}")
@@ -123,13 +123,13 @@ with Session(engine) as db:
 EOF
 
 echo ""
-echo "╔════════════════════════════════════════════════════════════════╗"
-echo "║                    TEST COMPLETE                               ║"
-echo "╚════════════════════════════════════════════════════════════════╝"
 echo ""
-echo "✅ Super admin notification system is working!"
+echo "                    TEST COMPLETE                               "
 echo ""
-echo "📝 Next Steps:"
+echo ""
+echo " Super admin notification system is working!"
+echo ""
+echo " Next Steps:"
 echo "   1. Check asiphe.pamana@sics.co.za inbox"
 echo "   2. Look for email with subject: '[ACTION REQUIRED] New Package Request'"
 echo "   3. Email should have professional HTML design"

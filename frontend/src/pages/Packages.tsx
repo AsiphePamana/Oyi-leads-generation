@@ -170,7 +170,7 @@ export const Packages: React.FC = () => {
               <div className="flex items-start gap-3">
                 <Zap className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
                 <div className="text-left">
-                  <p className="font-medium text-blue-900">🎯 Get Started with AI-Powered Lead Generation</p>
+                  <p className="font-medium text-blue-900"> Get Started with AI-Powered Lead Generation</p>
                   <p className="mt-1 text-sm text-blue-800">
                     Select a package below to unlock AI features. After requesting, our team will review and approve your access. 
                     You'll receive an email notification once approved!

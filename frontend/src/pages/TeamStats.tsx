@@ -200,10 +200,10 @@ export const TeamStats: React.FC = () => {
               <div className="p-4 bg-gray-50 rounded-lg">
                 <h4 className="font-medium text-gray-900 mb-2">Package Features</h4>
                 <ul className="text-sm text-gray-600 space-y-1">
-                  <li>✓ Up to {stats?.max_members} team members</li>
-                  <li>✓ Lead management</li>
-                  <li>✓ Email campaigns</li>
-                  <li>✓ Basic analytics</li>
+                  <li> Up to {stats?.max_members} team members</li>
+                  <li> Lead management</li>
+                  <li> Email campaigns</li>
+                  <li> Basic analytics</li>
                 </ul>
               </div>
 
@@ -235,10 +235,10 @@ export const TeamStats: React.FC = () => {
                 <h3 className="font-bold text-lg mb-2">Basic</h3>
                 <p className="text-2xl font-bold mb-4">$49<span className="text-sm text-gray-600">/mo</span></p>
                 <ul className="text-sm space-y-2 mb-4">
-                  <li>✓ 3 team members</li>
-                  <li>✓ 1,000 leads</li>
-                  <li>✓ 2,000 emails</li>
-                  <li>✓ Basic support</li>
+                  <li> 3 team members</li>
+                  <li> 1,000 leads</li>
+                  <li> 2,000 emails</li>
+                  <li> Basic support</li>
                 </ul>
                 {stats?.package_name === 'Basic' && (
                   <div className="text-sm font-medium text-primary">Current Plan</div>
@@ -250,10 +250,10 @@ export const TeamStats: React.FC = () => {
                 <h3 className="font-bold text-lg mb-2">Pro</h3>
                 <p className="text-2xl font-bold mb-4">$99<span className="text-sm text-gray-600">/mo</span></p>
                 <ul className="text-sm space-y-2 mb-4">
-                  <li>✓ 10 team members</li>
-                  <li>✓ 5,000 leads</li>
-                  <li>✓ 10,000 emails</li>
-                  <li>✓ Priority support</li>
+                  <li> 10 team members</li>
+                  <li> 5,000 leads</li>
+                  <li> 10,000 emails</li>
+                  <li> Priority support</li>
                 </ul>
                 {stats?.package_name === 'Pro' ? (
                   <div className="text-sm font-medium text-primary">Current Plan</div>
@@ -267,10 +267,10 @@ export const TeamStats: React.FC = () => {
                 <h3 className="font-bold text-lg mb-2">Enterprise</h3>
                 <p className="text-2xl font-bold mb-4">$299<span className="text-sm text-gray-600">/mo</span></p>
                 <ul className="text-sm space-y-2 mb-4">
-                  <li>✓ 100 team members</li>
-                  <li>✓ 50,000 leads</li>
-                  <li>✓ 100,000 emails</li>
-                  <li>✓ Dedicated support</li>
+                  <li> 100 team members</li>
+                  <li> 50,000 leads</li>
+                  <li> 100,000 emails</li>
+                  <li> Dedicated support</li>
                 </ul>
                 {stats?.package_name === 'Enterprise' ? (
                   <div className="text-sm font-medium text-primary">Current Plan</div>

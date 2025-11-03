@@ -21,7 +21,7 @@ def get_auth_token():
 
 def test_user_profile(token):
     """Test user profile management"""
-    print("👤 Testing User Profile Management...")
+    print(" Testing User Profile Management...")
     
     headers = {"Authorization": f"Bearer {token}"}
     
@@ -30,7 +30,7 @@ def test_user_profile(token):
     print(f"Get Profile - Status: {response.status_code}")
     if response.status_code == 200:
         profile = response.json()
-        print(f"✅ Profile: {profile['email']} (Orgs: {profile.get('organization_count', 0)}, Teams: {profile.get('team_count', 0)})")
+        print(f" Profile: {profile['email']} (Orgs: {profile.get('organization_count', 0)}, Teams: {profile.get('team_count', 0)})")
         print(f"   Email Verified: {profile.get('is_email_verified', False)}")
     
     # Update profile
@@ -42,13 +42,13 @@ def test_user_profile(token):
     print(f"Update Profile - Status: {response.status_code}")
     if response.status_code == 200:
         updated_profile = response.json()
-        print(f"✅ Updated: {updated_profile['first_name']} {updated_profile['last_name']}")
+        print(f" Updated: {updated_profile['first_name']} {updated_profile['last_name']}")
     
     return response.status_code == 200
 
 def test_email_verification(token):
     """Test email verification system"""
-    print("\n📧 Testing Email Verification...")
+    print("\n Testing Email Verification...")
     
     headers = {"Authorization": f"Bearer {token}"}
     
@@ -57,18 +57,18 @@ def test_email_verification(token):
     print(f"Send Verification Email - Status: {response.status_code}")
     if response.status_code == 200:
         result = response.json()
-        print(f"✅ {result['message']}")
+        print(f" {result['message']}")
         if result.get('expires_at'):
             print(f"   Expires: {result['expires_at']}")
     elif response.status_code == 400:
         error = response.json()
-        print(f"ℹ️  {error['detail']}")  # Might already be verified
+        print(f"ℹ  {error['detail']}")  # Might already be verified
     
     return True
 
 def test_password_reset():
     """Test password reset system"""
-    print("\n🔑 Testing Password Reset...")
+    print("\n Testing Password Reset...")
     
     # Request password reset
     reset_request = {"email": "test@example.com"}
@@ -76,13 +76,13 @@ def test_password_reset():
     print(f"Request Password Reset - Status: {response.status_code}")
     if response.status_code == 200:
         result = response.json()
-        print(f"✅ {result['message']}")
+        print(f" {result['message']}")
     
     return response.status_code == 200
 
 def test_user_search(token):
     """Test user search functionality"""
-    print("\n🔍 Testing User Search...")
+    print("\n Testing User Search...")
     
     headers = {"Authorization": f"Bearer {token}"}
     
@@ -91,7 +91,7 @@ def test_user_search(token):
     print(f"Search Users - Status: {response.status_code}")
     if response.status_code == 200:
         users = response.json()
-        print(f"✅ Found {len(users)} users")
+        print(f" Found {len(users)} users")
         for user in users[:3]:  # Show first 3
             name = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
             print(f"   - {user['email']} {f'({name})' if name else ''}")
@@ -100,14 +100,14 @@ def test_user_search(token):
 
 def test_organization_invitation(token):
     """Test organization invitation system"""
-    print("\n🏢 Testing Organization Invitations...")
+    print("\n Testing Organization Invitations...")
     
     headers = {"Authorization": f"Bearer {token}"}
     
     # Get first organization ID
     orgs_response = requests.get(f"{BASE_URL}/api/v1/organizations/", headers=headers)
     if orgs_response.status_code != 200 or not orgs_response.json():
-        print("❌ No organizations found for invitation test")
+        print(" No organizations found for invitation test")
         return False
     
     org_id = orgs_response.json()[0]['id']
@@ -124,26 +124,26 @@ def test_organization_invitation(token):
     print(f"Send Organization Invitation - Status: {response.status_code}")
     if response.status_code == 200:
         invitation = response.json()
-        print(f"✅ Invitation sent to {invitation['email']}")
+        print(f" Invitation sent to {invitation['email']}")
         print(f"   Token: {invitation['token'][:20]}...")
         print(f"   Expires: {invitation['expires_at']}")
         return invitation['token']
     else:
         error = response.json()
-        print(f"❌ Error: {error.get('detail', 'Unknown error')}")
+        print(f" Error: {error.get('detail', 'Unknown error')}")
     
     return False
 
 def test_team_invitation(token):
     """Test team invitation system"""
-    print("\n👥 Testing Team Invitations...")
+    print("\n Testing Team Invitations...")
     
     headers = {"Authorization": f"Bearer {token}"}
     
     # Get first organization and its teams
     orgs_response = requests.get(f"{BASE_URL}/api/v1/organizations/", headers=headers)
     if orgs_response.status_code != 200 or not orgs_response.json():
-        print("❌ No organizations found for team invitation test")
+        print(" No organizations found for team invitation test")
         return False
     
     org_id = orgs_response.json()[0]['id']
@@ -151,7 +151,7 @@ def test_team_invitation(token):
     # Get teams in organization
     teams_response = requests.get(f"{BASE_URL}/api/v1/teams/organization/{org_id}", headers=headers)
     if teams_response.status_code != 200 or not teams_response.json():
-        print("❌ No teams found for invitation test")
+        print(" No teams found for invitation test")
         return False
     
     team_id = teams_response.json()[0]['id']
@@ -168,18 +168,18 @@ def test_team_invitation(token):
     print(f"Send Team Invitation - Status: {response.status_code}")
     if response.status_code == 200:
         invitation = response.json()
-        print(f"✅ Team invitation sent to {invitation['email']}")
+        print(f" Team invitation sent to {invitation['email']}")
         print(f"   Token: {invitation['token'][:20]}...")
         return invitation['token']
     else:
         error = response.json()
-        print(f"❌ Error: {error.get('detail', 'Unknown error')}")
+        print(f" Error: {error.get('detail', 'Unknown error')}")
     
     return False
 
 def test_list_invitations(token):
     """Test listing sent invitations"""
-    print("\n📋 Testing Invitation Listing...")
+    print("\n Testing Invitation Listing...")
     
     headers = {"Authorization": f"Bearer {token}"}
     
@@ -187,7 +187,7 @@ def test_list_invitations(token):
     print(f"List Invitations - Status: {response.status_code}")
     if response.status_code == 200:
         invitations = response.json()
-        print(f"✅ Found {len(invitations)} sent invitations")
+        print(f" Found {len(invitations)} sent invitations")
         for inv in invitations:
             org_team = inv.get('organization_name') or inv.get('team_name')
             print(f"   - {inv['email']} → {org_team} ({inv['status']})")
@@ -196,7 +196,7 @@ def test_list_invitations(token):
 
 def test_api_documentation():
     """Test if new endpoints appear in API documentation"""
-    print("\n📚 Testing API Documentation...")
+    print("\n Testing API Documentation...")
     
     try:
         response = requests.get(f"{BASE_URL}/openapi.json")
@@ -208,21 +208,21 @@ def test_api_documentation():
             user_endpoints = [p for p in paths.keys() if '/users/' in p]
             invitation_endpoints = [p for p in paths.keys() if '/invitations/' in p]
             
-            print(f"✅ API Documentation accessible")
+            print(f" API Documentation accessible")
             print(f"   - User endpoints: {len(user_endpoints)}")
             print(f"   - Invitation endpoints: {len(invitation_endpoints)}")
             print(f"   - Total endpoints: {len(paths)}")
             
             return True
         else:
-            print(f"❌ API Documentation failed: {response.status_code}")
+            print(f" API Documentation failed: {response.status_code}")
             return False
     except Exception as e:
-        print(f"❌ Error accessing docs: {e}")
+        print(f" Error accessing docs: {e}")
         return False
 
 def main():
-    print("🚀 Starting User Management System Tests...\n")
+    print(" Starting User Management System Tests...\n")
     
     # Test API documentation first
     docs_ok = test_api_documentation()
@@ -230,10 +230,10 @@ def main():
     # Get auth token
     token = get_auth_token()
     if not token:
-        print("❌ Failed to get auth token")
+        print(" Failed to get auth token")
         return
     
-    print("✅ Authentication successful!\n")
+    print(" Authentication successful!\n")
     
     # Test user management features
     profile_ok = test_user_profile(token)
@@ -246,19 +246,19 @@ def main():
     team_invite_token = test_team_invitation(token)
     list_ok = test_list_invitations(token)
     
-    print("\n🏁 User Management Tests Completed!")
-    print(f"\n📊 Results Summary:")
-    print(f"   - API Documentation: {'✅' if docs_ok else '❌'}")
-    print(f"   - User Profile: {'✅' if profile_ok else '❌'}")
-    print(f"   - Email Verification: {'✅' if email_ok else '❌'}")
-    print(f"   - Password Reset: {'✅' if reset_ok else '❌'}")
-    print(f"   - User Search: {'✅' if search_ok else '❌'}")
-    print(f"   - Organization Invitations: {'✅' if org_invite_token else '❌'}")
-    print(f"   - Team Invitations: {'✅' if team_invite_token else '❌'}")
-    print(f"   - Invitation Listing: {'✅' if list_ok else '❌'}")
+    print("\n User Management Tests Completed!")
+    print(f"\n Results Summary:")
+    print(f"   - API Documentation: {'' if docs_ok else ''}")
+    print(f"   - User Profile: {'' if profile_ok else ''}")
+    print(f"   - Email Verification: {'' if email_ok else ''}")
+    print(f"   - Password Reset: {'' if reset_ok else ''}")
+    print(f"   - User Search: {'' if search_ok else ''}")
+    print(f"   - Organization Invitations: {'' if org_invite_token else ''}")
+    print(f"   - Team Invitations: {'' if team_invite_token else ''}")
+    print(f"   - Invitation Listing: {'' if list_ok else ''}")
     
     if org_invite_token:
-        print(f"\n💡 To test invitation acceptance, use token: {org_invite_token[:20]}...")
+        print(f"\n To test invitation acceptance, use token: {org_invite_token[:20]}...")
 
 if __name__ == "__main__":
     main()

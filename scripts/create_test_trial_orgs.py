@@ -22,10 +22,10 @@ def create_test_trial_orgs():
         admin_user = db.query(User).filter(User.role == UserRole.SUPER_ADMIN).first()
         
         if not admin_user:
-            print("❌ No super admin found. Please create a super admin first.")
+            print(" No super admin found. Please create a super admin first.")
             return
         
-        print(f"🔧 Using admin: {admin_user.email}")
+        print(f" Using admin: {admin_user.email}")
         
         now = datetime.now(timezone.utc)
         
@@ -84,7 +84,7 @@ def create_test_trial_orgs():
             ).first()
             
             if existing:
-                print(f"  ⏭️  Skipping {org_data['name']} (already exists)")
+                print(f"  ⏭  Skipping {org_data['name']} (already exists)")
                 continue
             
             # Create organization
@@ -115,14 +115,14 @@ def create_test_trial_orgs():
             # Calculate days remaining
             if not org.is_trial_expired:
                 days_remaining = (org.trial_end_date - now).days
-                print(f"  ✅ Created: {org.name} (expires in {days_remaining} days)")
+                print(f"   Created: {org.name} (expires in {days_remaining} days)")
             else:
                 days_ago = (now - org.trial_end_date).days
-                print(f"  ✅ Created: {org.name} (expired {days_ago} days ago)")
+                print(f"   Created: {org.name} (expired {days_ago} days ago)")
         
         db.commit()
         
-        print(f"\n🎉 Success! Created {created_count} test organizations")
+        print(f"\n Success! Created {created_count} test organizations")
         
         # Summary
         print("\n" + "="*60)
@@ -149,18 +149,18 @@ def create_test_trial_orgs():
             if 0 < days <= 30:
                 expiring_soon += 1
         
-        print(f"\n📊 Active Trials: {active}")
-        print(f"📊 Expired Trials: {expired}")
+        print(f"\n Active Trials: {active}")
+        print(f" Expired Trials: {expired}")
         print(f"⏰ Expiring Soon (30 days): {expiring_soon}")
         
-        print("\n💡 Next Steps:")
+        print("\n Next Steps:")
         print("  1. Refresh your browser: Ctrl+Shift+R")
         print("  2. Navigate to Trial Management page")
         print("  3. You should now see the test organizations!")
         print("\n" + "="*60)
         
     except Exception as e:
-        print(f"\n❌ Error: {str(e)}")
+        print(f"\n Error: {str(e)}")
         import traceback
         traceback.print_exc()
         db.rollback()
@@ -168,6 +168,6 @@ def create_test_trial_orgs():
         db.close()
 
 if __name__ == "__main__":
-    print("\n🚀 Creating Test Trial Organizations")
+    print("\n Creating Test Trial Organizations")
     print("="*60)
     create_test_trial_orgs()

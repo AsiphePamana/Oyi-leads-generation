@@ -33,10 +33,10 @@ def check_super_admin_smtp():
         ).all()
         
         if not admins:
-            print("❌ No active super admins found!")
+            print(" No active super admins found!")
             return False
         
-        print(f"\n✅ Found {len(admins)} super admin(s)\n")
+        print(f"\n Found {len(admins)} super admin(s)\n")
         
         all_configured = True
         for admin in admins:
@@ -44,15 +44,15 @@ def check_super_admin_smtp():
             print(f"  Host: {admin.smtp_host or '[NOT SET]'}")
             print(f"  Port: {admin.smtp_port or '[NOT SET]'}")
             print(f"  Username: {admin.smtp_username or '[NOT SET]'}")
-            print(f"  Password: {'✓ SET' if admin.smtp_password else '❌ NOT SET'}")
+            print(f"  Password: {' SET' if admin.smtp_password else ' NOT SET'}")
             print(f"  From Name: {admin.email_from_name or '[NOT SET]'}")
             print(f"  From Email: {admin.email_from_address or '[NOT SET]'}")
             
             if not (admin.smtp_host and admin.smtp_username and admin.smtp_password):
-                print(f"  ❌ SMTP NOT FULLY CONFIGURED\n")
+                print(f"   SMTP NOT FULLY CONFIGURED\n")
                 all_configured = False
             else:
-                print(f"  ✅ SMTP CONFIGURED\n")
+                print(f"   SMTP CONFIGURED\n")
         
         return all_configured
         
@@ -72,11 +72,11 @@ def check_email_queue():
         ).limit(10).all()
         
         if not recent_emails:
-            print("\n❌ No emails in queue!")
+            print("\n No emails in queue!")
             print("   This means emails are not being queued at all.")
             return False
         
-        print(f"\n📧 Found {len(recent_emails)} recent emails in queue:\n")
+        print(f"\n Found {len(recent_emails)} recent emails in queue:\n")
         
         for email in recent_emails:
             print(f"ID: {email.id}")
@@ -100,14 +100,14 @@ def check_email_queue():
         failed = db.query(EmailQueue).filter(EmailQueue.status == 'failed').count()
         retrying = db.query(EmailQueue).filter(EmailQueue.status == 'retrying').count()
         
-        print(f"📊 Queue Summary:")
+        print(f" Queue Summary:")
         print(f"  Pending: {pending}")
         print(f"  Sent: {sent}")
         print(f"  Failed: {failed}")
         print(f"  Retrying: {retrying}")
         
         if pending > 0 or retrying > 0:
-            print(f"\n⚠️  {pending + retrying} emails waiting to be processed!")
+            print(f"\n  {pending + retrying} emails waiting to be processed!")
             print("   Celery worker might not be running.")
         
         return True
@@ -127,10 +127,10 @@ def check_package_requests():
         ).limit(5).all()
         
         if not requests:
-            print("\n❌ No package requests found!")
+            print("\n No package requests found!")
             return False
         
-        print(f"\n📦 Found {len(requests)} recent package request(s):\n")
+        print(f"\n Found {len(requests)} recent package request(s):\n")
         
         for req in requests:
             print(f"Request ID: {req.id}")
@@ -138,8 +138,8 @@ def check_package_requests():
             print(f"  Package ID: {req.package_id}")
             print(f"  Status: {req.status.value}")
             print(f"  Created: {req.created_at}")
-            print(f"  User Notified: {req.user_notified_at or '❌ NO'}")
-            print(f"  Admins Notified: {req.admins_notified_at or '❌ NO'}")
+            print(f"  User Notified: {req.user_notified_at or ' NO'}")
+            print(f"  Admins Notified: {req.admins_notified_at or ' NO'}")
             print()
         
         return True
@@ -165,19 +165,19 @@ def check_celery_tasks():
         celery_processes = [line for line in result.stdout.split('\n') if 'celery' in line.lower()]
         
         if celery_processes:
-            print("\n✅ Celery processes found:\n")
+            print("\n Celery processes found:\n")
             for process in celery_processes:
                 print(f"  {process}")
         else:
-            print("\n❌ NO CELERY WORKER RUNNING!")
-            print("\n⚠️  This is likely the problem!")
+            print("\n NO CELERY WORKER RUNNING!")
+            print("\n  This is likely the problem!")
             print("\nTo start Celery worker:")
             print("  celery -A app.celery_app worker --loglevel=info")
         
         return len(celery_processes) > 0
         
     except Exception as e:
-        print(f"\n⚠️  Could not check Celery status: {e}")
+        print(f"\n  Could not check Celery status: {e}")
         return False
 
 
@@ -188,7 +188,7 @@ def check_system_smtp():
     # Check if email.py has the hardcoded credentials
     from app.core import email
     
-    print("\n✅ System SMTP is hardcoded in app/core/email.py")
+    print("\n System SMTP is hardcoded in app/core/email.py")
     print("   Used for: Verification emails, password resets")
     print("   Email: admin@sics.co.za")
     print("   This should be working.")
@@ -213,16 +213,16 @@ def main():
     # Summary
     print_section("DIAGNOSTIC SUMMARY")
     
-    print("\n✅ Working:")
+    print("\n Working:")
     for check, status in results.items():
         if status:
-            print(f"  ✓ {check.replace('_', ' ').title()}")
+            print(f"   {check.replace('_', ' ').title()}")
     
-    print("\n❌ Issues Found:")
+    print("\n Issues Found:")
     issues_found = False
     for check, status in results.items():
         if not status:
-            print(f"  ✗ {check.replace('_', ' ').title()}")
+            print(f"   {check.replace('_', ' ').title()}")
             issues_found = True
     
     if not issues_found:
@@ -234,8 +234,8 @@ def main():
     print("=" * 70)
     
     if not results['celery_worker']:
-        print("\n⚠️  CRITICAL: Celery worker is not running!")
-        print("\n📋 To fix:")
+        print("\n  CRITICAL: Celery worker is not running!")
+        print("\n To fix:")
         print("  1. Open a new terminal")
         print("  2. Navigate to project directory")
         print("  3. Run: celery -A app.celery_app worker --loglevel=info")
@@ -243,8 +243,8 @@ def main():
         print("  ./start-all.sh")
     
     if not results['smtp_config']:
-        print("\n⚠️  Super admin SMTP not configured!")
-        print("\n📋 To fix:")
+        print("\n  Super admin SMTP not configured!")
+        print("\n To fix:")
         print("  1. Run: python quick_smtp_fix.py")
         print("  2. Enter SMTP password when prompted")
     
@@ -256,7 +256,7 @@ def main():
         db.close()
         
         if pending > 0:
-            print(f"\n📧 {pending} emails waiting in queue")
+            print(f"\n {pending} emails waiting in queue")
             print("   These will be sent once Celery worker starts")
     
     print("\n" + "=" * 70)
@@ -266,6 +266,6 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as e:
-        print(f"\n❌ Error: {e}")
+        print(f"\n Error: {e}")
         import traceback
         traceback.print_exc()

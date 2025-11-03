@@ -168,6 +168,6 @@ class NotificationHelperService:
         db.commit()
         
         if deleted > 0:
-            logger.info(f"️  Deleted {deleted} expired notifications")
+            logger.info(f"  Deleted {deleted} expired notifications")
         
         return deleted

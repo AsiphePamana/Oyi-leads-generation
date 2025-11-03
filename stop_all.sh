@@ -3,7 +3,7 @@
 # Oyi Lead Generation - Stop All Services
 # This script stops all running services
 
-echo "🛑 Stopping Oyi Lead Generation Platform..."
+echo " Stopping Oyi Lead Generation Platform..."
 echo "=========================================="
 
 # Colors for output
@@ -18,20 +18,20 @@ stop_process() {
     local pids=$(pgrep -f "$process_name")
     
     if [ -z "$pids" ]; then
-        echo -e "${BLUE}ℹ️  No ${process_name} processes found${NC}"
+        echo -e "${BLUE}ℹ  No ${process_name} processes found${NC}"
     else
-        echo -e "${BLUE}🛑 Stopping ${process_name}...${NC}"
+        echo -e "${BLUE} Stopping ${process_name}...${NC}"
         kill $pids 2>/dev/null
         sleep 1
         
         # Force kill if still running
         pids=$(pgrep -f "$process_name")
         if [ ! -z "$pids" ]; then
-            echo -e "${RED}   ⚠️  Force killing ${process_name}...${NC}"
+            echo -e "${RED}     Force killing ${process_name}...${NC}"
             kill -9 $pids 2>/dev/null
         fi
         
-        echo -e "${GREEN}   ✅ ${process_name} stopped${NC}"
+        echo -e "${GREEN}    ${process_name} stopped${NC}"
     fi
 }
 
@@ -44,7 +44,7 @@ stop_process "npm run dev"
 
 echo ""
 echo -e "${GREEN}========================================${NC}"
-echo -e "${GREEN}✅ All Services Stopped!${NC}"
+echo -e "${GREEN} All Services Stopped!${NC}"
 echo -e "${GREEN}========================================${NC}"
 echo ""
 
@@ -54,8 +54,8 @@ echo
 if [[ $REPLY =~ ^[Yy]$ ]]; then
     docker stop oyi-redis 2>/dev/null
     docker rm oyi-redis 2>/dev/null
-    echo -e "${GREEN}✅ Redis stopped${NC}"
+    echo -e "${GREEN} Redis stopped${NC}"
 fi
 
 echo ""
-echo -e "${BLUE}💡 To start again, run: ./start_all.sh${NC}"
+echo -e "${BLUE} To start again, run: ./start_all.sh${NC}"

@@ -22,10 +22,10 @@ print(sql)
 with engine.begin() as conn:
     try:
         conn.execute(text(sql))
-        print("\n✅ email_template_id is now NULLABLE")
+        print("\n email_template_id is now NULLABLE")
         print("   Campaigns can now be created without a template!")
     except Exception as e:
-        print(f"\n❌ Error: {e}")
+        print(f"\n Error: {e}")
         if "does not exist" in str(e).lower():
             print("   (Constraint may already be removed)")
 

@@ -2,7 +2,7 @@
 # Quick deployment script for Render
 # Run this to prepare your codebase for deployment
 
-echo "🚀 OYI LEAD GENERATOR - RENDER DEPLOYMENT PREPARATION"
+echo " OYI LEAD GENERATOR - RENDER DEPLOYMENT PREPARATION"
 echo "===================================================="
 echo
 
@@ -14,42 +14,42 @@ NC='\033[0m' # No Color
 
 # Check if git is initialized
 if [ ! -d .git ]; then
-    echo -e "${YELLOW}⚠️  Git not initialized. Initializing...${NC}"
+    echo -e "${YELLOW}  Git not initialized. Initializing...${NC}"
     git init
-    echo -e "${GREEN}✅ Git initialized${NC}"
+    echo -e "${GREEN} Git initialized${NC}"
 fi
 
 # Check if requirements.txt exists
 if [ ! -f requirements.txt ]; then
-    echo -e "${RED}❌ requirements.txt not found!${NC}"
+    echo -e "${RED} requirements.txt not found!${NC}"
     exit 1
 fi
 
 # Check if Dockerfile exists
 if [ ! -f Dockerfile ]; then
-    echo -e "${RED}❌ Dockerfile not found!${NC}"
+    echo -e "${RED} Dockerfile not found!${NC}"
     exit 1
 fi
 
 # Check if render.yaml exists
 if [ ! -f render.yaml ]; then
-    echo -e "${RED}❌ render.yaml not found!${NC}"
+    echo -e "${RED} render.yaml not found!${NC}"
     exit 1
 fi
 
-echo -e "${GREEN}✅ All required files present${NC}"
+echo -e "${GREEN} All required files present${NC}"
 echo
 
 # Generate SECRET_KEY if needed
-echo "🔐 Generating SECRET_KEY..."
+echo " Generating SECRET_KEY..."
 SECRET_KEY=$(openssl rand -hex 32)
-echo -e "${GREEN}✅ SECRET_KEY generated: ${SECRET_KEY}${NC}"
+echo -e "${GREEN} SECRET_KEY generated: ${SECRET_KEY}${NC}"
 echo "   Copy this for Render environment variables!"
 echo
 
 # Create .gitignore if it doesn't exist
 if [ ! -f .gitignore ]; then
-    echo "📝 Creating .gitignore..."
+    echo " Creating .gitignore..."
     cat > .gitignore << 'EOF'
 # Python
 __pycache__/
@@ -120,18 +120,18 @@ htmlcov/
 # Docker
 docker-compose.override.yml
 EOF
-    echo -e "${GREEN}✅ .gitignore created${NC}"
+    echo -e "${GREEN} .gitignore created${NC}"
 fi
 
 echo
-echo "📋 PRE-DEPLOYMENT CHECKLIST:"
+echo " PRE-DEPLOYMENT CHECKLIST:"
 echo "============================"
 echo
 
 # Check if user has GitHub repo
 read -p "Have you created a GitHub repository? (y/n): " has_repo
 if [ "$has_repo" != "y" ]; then
-    echo -e "${YELLOW}⚠️  Create a GitHub repository first!${NC}"
+    echo -e "${YELLOW}  Create a GitHub repository first!${NC}"
     echo "   1. Go to: https://github.com/new"
     echo "   2. Create repository: oyi-lead-generator"
     echo "   3. Don't initialize with README"
@@ -141,13 +141,13 @@ fi
 # Check if user has Render account
 read -p "Have you created a Render.com account? (y/n): " has_render
 if [ "$has_render" != "y" ]; then
-    echo -e "${YELLOW}⚠️  Create a Render account first!${NC}"
+    echo -e "${YELLOW}  Create a Render account first!${NC}"
     echo "   Go to: https://render.com/signup"
     echo
 fi
 
 echo
-echo "🎯 NEXT STEPS:"
+echo " NEXT STEPS:"
 echo "============="
 echo
 echo "1. Add files to git:"
@@ -170,9 +170,9 @@ echo "5. Add environment variables in Render Dashboard:"
 echo "   SECRET_KEY=${SECRET_KEY}"
 echo "   (Copy the SECRET_KEY above!)"
 echo
-echo -e "${GREEN}✅ Preparation complete!${NC}"
+echo -e "${GREEN} Preparation complete!${NC}"
 echo
-echo "📖 Read RENDER_DEPLOYMENT_GUIDE.md for detailed instructions"
+echo " Read RENDER_DEPLOYMENT_GUIDE.md for detailed instructions"
 echo
 
 # Offer to commit and push
@@ -186,7 +186,7 @@ if [ "$do_commit" = "y" ]; then
         commit_msg="Ready for Render deployment"
     fi
     git commit -m "$commit_msg"
-    echo -e "${GREEN}✅ Files committed!${NC}"
+    echo -e "${GREEN} Files committed!${NC}"
     echo
     echo "Next: Add remote and push:"
     echo "   git remote add origin https://github.com/YOUR_USERNAME/oyi-lead-generator.git"
@@ -194,4 +194,4 @@ if [ "$do_commit" = "y" ]; then
 fi
 
 echo
-echo "🎉 Ready for deployment!"
+echo " Ready for deployment!"

@@ -7,7 +7,7 @@ from sqlalchemy import text
 from app.core.database import engine
 
 def run_migration():
-    print("🚀 Running manual migration...")
+    print(" Running manual migration...")
     
     with open('manual_migration.sql', 'r') as f:
         sql = f.read()
@@ -27,25 +27,25 @@ def run_migration():
                     if statement.strip().upper().startswith('SELECT'):
                         rows = result.fetchall()
                         for row in rows:
-                            print(f"  ✅ {dict(row)}")
+                            print(f"   {dict(row)}")
                     else:
-                        print(f"  ✅ Success")
+                        print(f"   Success")
                         
                 except Exception as e:
                     error_msg = str(e)
                     if 'already exists' in error_msg or 'duplicate' in error_msg.lower():
-                        print(f"  ⚠️  Already exists (skipping)")
+                        print(f"    Already exists (skipping)")
                     else:
-                        print(f"  ❌ Error: {error_msg}")
+                        print(f"   Error: {error_msg}")
                         # Continue with other statements
     
-    print("\n✅ Migration completed!")
+    print("\n Migration completed!")
     print("\nRun test_features.py to verify everything works.")
 
 if __name__ == "__main__":
     try:
         run_migration()
     except Exception as e:
-        print(f"\n💥 Fatal error: {str(e)}")
+        print(f"\n Fatal error: {str(e)}")
         import traceback
         traceback.print_exc()

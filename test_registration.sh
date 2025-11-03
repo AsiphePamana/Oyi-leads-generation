@@ -1,6 +1,6 @@
 #!/bin/bash
 
-echo "🧪 Testing Registration Endpoint"
+echo " Testing Registration Endpoint"
 echo "================================"
 echo ""
 

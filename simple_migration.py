@@ -14,24 +14,24 @@ def create_enums():
                 CREATE TYPE apiprovider AS ENUM ('apify_google_maps', 'apify_linkedin', 'apify_facebook', 'hunter_io', 'openai')
             """))
             conn.commit()
-            print("  ✅ apiprovider enum created")
+            print("   apiprovider enum created")
         except Exception as e:
             if 'already exists' in str(e):
-                print("  ⚠️  apiprovider enum already exists")
+                print("    apiprovider enum already exists")
             else:
-                print(f"  ❌ Error: {e}")
+                print(f"   Error: {e}")
         
         try:
             conn.execute(text("""
                 CREATE TYPE usagestatus AS ENUM ('normal', 'warning', 'critical', 'exceeded')
             """))
             conn.commit()
-            print("  ✅ usagestatus enum created")
+            print("   usagestatus enum created")
         except Exception as e:
             if 'already exists' in str(e):
-                print("  ⚠️  usagestatus enum already exists")
+                print("    usagestatus enum already exists")
             else:
-                print(f"  ❌ Error: {e}")
+                print(f"   Error: {e}")
 
 def create_packages_table():
     """Create packages table"""
@@ -70,9 +70,9 @@ def create_packages_table():
                 )
             """))
             conn.commit()
-            print("  ✅ packages table created")
+            print("   packages table created")
         except Exception as e:
-            print(f"  ❌ Error: {e}")
+            print(f"   Error: {e}")
 
 def update_organizations_table():
     """Add package fields to organizations"""
@@ -94,12 +94,12 @@ def update_organizations_table():
                     ADD COLUMN IF NOT EXISTS {field_name} {field_type}
                 """))
                 conn.commit()
-                print(f"  ✅ Added {field_name}")
+                print(f"   Added {field_name}")
             except Exception as e:
                 if 'already exists' in str(e):
-                    print(f"  ⚠️  {field_name} already exists")
+                    print(f"    {field_name} already exists")
                 else:
-                    print(f"  ❌ Error adding {field_name}: {e}")
+                    print(f"   Error adding {field_name}: {e}")
 
 def create_api_usage_tables():
     """Create API usage tables"""
@@ -124,9 +124,9 @@ def create_api_usage_tables():
                 )
             """))
             conn.commit()
-            print("  ✅ api_usage_logs table created")
+            print("   api_usage_logs table created")
         except Exception as e:
-            print(f"  ❌ Error: {e}")
+            print(f"   Error: {e}")
         
         # API Quotas
         try:
@@ -150,9 +150,9 @@ def create_api_usage_tables():
                 )
             """))
             conn.commit()
-            print("  ✅ api_quotas table created")
+            print("   api_quotas table created")
         except Exception as e:
-            print(f"  ❌ Error: {e}")
+            print(f"   Error: {e}")
         
         # API Notifications
         try:
@@ -170,9 +170,9 @@ def create_api_usage_tables():
                 )
             """))
             conn.commit()
-            print("  ✅ api_notifications table created")
+            print("   api_notifications table created")
         except Exception as e:
-            print(f"  ❌ Error: {e}")
+            print(f"   Error: {e}")
 
 def seed_default_packages():
     """Insert default packages"""
@@ -195,13 +195,13 @@ def seed_default_packages():
                 ON CONFLICT (name) DO NOTHING
             """))
             conn.commit()
-            print("  ✅ Default packages seeded")
+            print("   Default packages seeded")
         except Exception as e:
-            print(f"  ❌ Error: {e}")
+            print(f"   Error: {e}")
 
 def run_migration():
     print("=" * 60)
-    print("🚀 RUNNING SIMPLE MIGRATION")
+    print(" RUNNING SIMPLE MIGRATION")
     print("=" * 60)
     
     create_enums()
@@ -211,7 +211,7 @@ def run_migration():
     seed_default_packages()
     
     print("\n" + "=" * 60)
-    print("✅ MIGRATION COMPLETED!")
+    print(" MIGRATION COMPLETED!")
     print("=" * 60)
     print("\nNow run: python test_features.py")
 
@@ -219,6 +219,6 @@ if __name__ == "__main__":
     try:
         run_migration()
     except Exception as e:
-        print(f"\n💥 Fatal error: {str(e)}")
+        print(f"\n Fatal error: {str(e)}")
         import traceback
         traceback.print_exc()

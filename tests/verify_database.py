@@ -12,7 +12,7 @@ from app.core.config import settings
 
 def verify_database_tables():
     """Verify all required tables exist"""
-    print("🔍 Verifying Database Tables...")
+    print(" Verifying Database Tables...")
     print(f"Database: {settings.DATABASE_URL.split('@')[1] if '@' in settings.DATABASE_URL else 'local'}")
     print()
     
@@ -32,12 +32,12 @@ def verify_database_tables():
         'packages'
     ]
     
-    print("📋 Checking Required Tables:")
+    print(" Checking Required Tables:")
     all_exist = True
     
     for table in required_tables:
         exists = table in tables
-        status = "✅" if exists else "❌"
+        status = "" if exists else ""
         print(f"  {status} {table}")
         
         if not exists:
@@ -47,7 +47,7 @@ def verify_database_tables():
     
     # Check package_requests columns
     if 'package_requests' in tables:
-        print("🔍 Verifying package_requests enhanced columns:")
+        print(" Verifying package_requests enhanced columns:")
         columns = [col['name'] for col in inspector.get_columns('package_requests')]
         
         required_columns = [
@@ -64,7 +64,7 @@ def verify_database_tables():
         
         for col in required_columns:
             exists = col in columns
-            status = "✅" if exists else "❌"
+            status = "" if exists else ""
             print(f"  {status} {col}")
             
             if not exists:
@@ -74,7 +74,7 @@ def verify_database_tables():
     
     # Check notifications columns
     if 'notifications' in tables:
-        print("🔍 Verifying notifications table structure:")
+        print(" Verifying notifications table structure:")
         columns = [col['name'] for col in inspector.get_columns('notifications')]
         
         required_columns = [
@@ -85,7 +85,7 @@ def verify_database_tables():
         
         for col in required_columns:
             exists = col in columns
-            status = "✅" if exists else "❌"
+            status = "" if exists else ""
             print(f"  {status} {col}")
             
             if not exists:
@@ -95,7 +95,7 @@ def verify_database_tables():
     
     # Check email_queue columns
     if 'email_queue' in tables:
-        print("🔍 Verifying email_queue table structure:")
+        print(" Verifying email_queue table structure:")
         columns = [col['name'] for col in inspector.get_columns('email_queue')]
         
         required_columns = [
@@ -107,7 +107,7 @@ def verify_database_tables():
         
         for col in required_columns:
             exists = col in columns
-            status = "✅" if exists else "❌"
+            status = "" if exists else ""
             print(f"  {status} {col}")
             
             if not exists:
@@ -117,11 +117,11 @@ def verify_database_tables():
     print("=" * 60)
     
     if all_exist:
-        print("✅ ALL DATABASE TABLES AND COLUMNS VERIFIED!")
+        print(" ALL DATABASE TABLES AND COLUMNS VERIFIED!")
         print("=" * 60)
         return True
     else:
-        print("❌ SOME TABLES OR COLUMNS ARE MISSING!")
+        print(" SOME TABLES OR COLUMNS ARE MISSING!")
         print("=" * 60)
         return False
 

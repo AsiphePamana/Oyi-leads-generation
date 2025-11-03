@@ -27,13 +27,13 @@ def test_smtp_save():
         ).first()
         
         if not admin:
-            print("\n❌ Super admin not found: superadmin@sics.co.za")
+            print("\n Super admin not found: superadmin@sics.co.za")
             return False
         
-        print(f"\n✅ Found admin: {admin.email} (ID: {admin.id})")
+        print(f"\n Found admin: {admin.email} (ID: {admin.id})")
         
         # Show current SMTP settings
-        print("\n📧 Current SMTP Settings:")
+        print("\n Current SMTP Settings:")
         print(f"   Host: {admin.smtp_host or '[EMPTY]'}")
         print(f"   Port: {admin.smtp_port or '[EMPTY]'}")
         print(f"   Username: {admin.smtp_username or '[EMPTY]'}")
@@ -42,7 +42,7 @@ def test_smtp_save():
         print(f"   From Address: {admin.email_from_address or '[EMPTY]'}")
         
         # Update with test values (same as shown in UI screenshot)
-        print("\n📝 Updating SMTP settings...")
+        print("\n Updating SMTP settings...")
         print("   Setting values from UI screenshot...")
         
         admin.smtp_host = "mail.sics.co.za"
@@ -58,10 +58,10 @@ def test_smtp_save():
         db.commit()
         db.refresh(admin)
         
-        print("✅ Settings committed to database")
+        print(" Settings committed to database")
         
         # Verify saved
-        print("\n🔍 Verifying saved settings...")
+        print("\n Verifying saved settings...")
         print(f"   Host: {admin.smtp_host}")
         print(f"   Port: {admin.smtp_port}")
         print(f"   Username: {admin.smtp_username}")
@@ -72,18 +72,18 @@ def test_smtp_save():
         
         # Check if complete
         if admin.smtp_host and admin.smtp_username and admin.smtp_password:
-            print("\n✅ SMTP CONFIGURATION IS COMPLETE!")
-            print("\n📝 To use the real password from the UI:")
+            print("\n SMTP CONFIGURATION IS COMPLETE!")
+            print("\n To use the real password from the UI:")
             print("   1. The UI shows password is saved (masked as ********)")
             print("   2. But database has NULL - frontend may not be sending it")
             print("   3. Run this script again and update line 42 with real password")
             return True
         else:
-            print("\n❌ SMTP configuration still incomplete")
+            print("\n SMTP configuration still incomplete")
             return False
         
     except Exception as e:
-        print(f"\n❌ Error: {e}")
+        print(f"\n Error: {e}")
         import traceback
         traceback.print_exc()
         db.rollback()
@@ -101,7 +101,7 @@ def manual_password_update():
     password = input("\nEnter the SMTP password from the UI: ").strip()
     
     if not password:
-        print("❌ No password provided")
+        print(" No password provided")
         return False
     
     db = SessionLocal()
@@ -112,7 +112,7 @@ def manual_password_update():
         ).first()
         
         if not admin:
-            print("❌ Super admin not found")
+            print(" Super admin not found")
             return False
         
         # Update SMTP settings with password
@@ -128,22 +128,22 @@ def manual_password_update():
         db.commit()
         db.refresh(admin)
         
-        print(f"\n✅ SMTP settings saved for {admin.email}")
+        print(f"\n SMTP settings saved for {admin.email}")
         print(f"   Host: {admin.smtp_host}")
         print(f"   Username: {admin.smtp_username}")
         print(f"   Password: {'*' * len(admin.smtp_password)}")
         
         # Test if settings are complete
         if admin.smtp_host and admin.smtp_username and admin.smtp_password:
-            print("\n🎉 SMTP CONFIGURATION COMPLETE!")
+            print("\n SMTP CONFIGURATION COMPLETE!")
             print("\nYou can now run: python test_admin_smtp.py")
             return True
         else:
-            print("\n❌ Configuration still incomplete")
+            print("\n Configuration still incomplete")
             return False
         
     except Exception as e:
-        print(f"\n❌ Error: {e}")
+        print(f"\n Error: {e}")
         db.rollback()
         return False
     finally:
@@ -151,7 +151,7 @@ def manual_password_update():
 
 
 if __name__ == "__main__":
-    print("\n🔧 SMTP CONFIGURATION TOOL")
+    print("\n SMTP CONFIGURATION TOOL")
     print("\nThis tool will:")
     print("  1. Check current SMTP settings in database")
     print("  2. Allow you to manually save SMTP configuration")
@@ -163,9 +163,9 @@ if __name__ == "__main__":
         test_smtp_save()
     elif choice == "2":
         if manual_password_update():
-            print("\n✅ Configuration complete!")
+            print("\n Configuration complete!")
             print("\nNext steps:")
             print("  1. Run: python test_admin_smtp.py")
             print("  2. Or test by approving a package request")
     else:
-        print("❌ Invalid choice")
+        print(" Invalid choice")

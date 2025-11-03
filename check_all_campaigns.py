@@ -16,10 +16,10 @@ print("=" * 70)
 # Get all campaigns for organization 17
 campaigns = db.query(Campaign).filter(Campaign.organization_id == 17).order_by(desc(Campaign.created_at)).all()
 
-print(f"\n📊 Found {len(campaigns)} campaigns\n")
+print(f"\n Found {len(campaigns)} campaigns\n")
 
 for campaign in campaigns:
-    print(f"{'─' * 70}")
+    print(f"{'' * 70}")
     print(f"Campaign #{campaign.id}: {campaign.name}")
     print(f"   Status: {campaign.status}")
     print(f"   Created: {campaign.created_at}")

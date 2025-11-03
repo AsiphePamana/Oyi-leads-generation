@@ -6,7 +6,7 @@
 set -e  # Exit on error
 
 echo "================================"
-echo "🚀 OYI Lightsail Setup Script"
+echo " OYI Lightsail Setup Script"
 echo "================================"
 echo ""
 
@@ -102,7 +102,7 @@ GOOGLE_MAPS_API_KEY=
 # Monitoring (Optional)
 SENTRY_DSN=
 EOF
-    echo -e "${YELLOW}⚠️  .env file created! Please edit it with your actual values:${NC}"
+    echo -e "${YELLOW}  .env file created! Please edit it with your actual values:${NC}"
     echo "   nano .env"
 else
     echo ".env file already exists"
@@ -114,7 +114,7 @@ sudo apt install -y htop curl wget nano
 
 echo ""
 echo -e "${GREEN}================================${NC}"
-echo -e "${GREEN}✅ Setup Complete!${NC}"
+echo -e "${GREEN} Setup Complete!${NC}"
 echo -e "${GREEN}================================${NC}"
 echo ""
 echo "Next steps:"

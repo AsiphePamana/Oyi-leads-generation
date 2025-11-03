@@ -17,7 +17,7 @@ def check_campaigns():
         
         campaigns = list(result)
         
-        print(f"\n📋 Found {len(campaigns)} campaigns:\n")
+        print(f"\n Found {len(campaigns)} campaigns:\n")
         
         if campaigns:
             for row in campaigns:
@@ -38,7 +38,7 @@ def check_campaigns():
         """))
         
         types = [row[0] for row in result]
-        print(f"\n📊 campaigntype enum values: {types}")
+        print(f"\n campaigntype enum values: {types}")
         
         result = conn.execute(text("""
             SELECT enumlabel 
@@ -48,7 +48,7 @@ def check_campaigns():
         """))
         
         statuses = [row[0] for row in result]
-        print(f"📊 campaignstatus enum values: {statuses}\n")
+        print(f" campaignstatus enum values: {statuses}\n")
 
 if __name__ == "__main__":
     check_campaigns()

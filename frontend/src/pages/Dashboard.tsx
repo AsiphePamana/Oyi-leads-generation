@@ -185,7 +185,7 @@ export const Dashboard: React.FC = () => {
                         activeOrganization.trial_days_remaining <= 7 ? 'bg-orange-100 text-orange-700' :
                         'bg-blue-100 text-blue-700'
                       }`}>
-                        🎁 Free Trial: {activeOrganization.trial_days_remaining} {activeOrganization.trial_days_remaining === 1 ? 'day' : 'days'} left
+                         Free Trial: {activeOrganization.trial_days_remaining} {activeOrganization.trial_days_remaining === 1 ? 'day' : 'days'} left
                       </span>
                     )}
                   </div>
@@ -326,7 +326,7 @@ export const Dashboard: React.FC = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {user?.is_active ? '✓' : '!'}
+                {user?.is_active ? '' : '!'}
               </div>
               <p className="text-xs text-muted-foreground">
                 {user?.is_active ? 'Active' : 'Inactive'}

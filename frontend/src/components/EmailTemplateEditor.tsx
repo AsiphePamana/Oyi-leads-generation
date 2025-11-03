@@ -81,13 +81,13 @@ export const EmailTemplateEditor: React.FC<EmailTemplateEditorProps> = ({
   }, [template, isOpen, organizationId]);
 
   const templateTypes = [
-    { value: 'cold_outreach', label: 'Cold Outreach', icon: '📧' },
-    { value: 'follow_up', label: 'Follow-up', icon: '🔄' },
-    { value: 'meeting_request', label: 'Meeting Request', icon: '📅' },
-    { value: 'thank_you', label: 'Thank You', icon: '🙏' },
-    { value: 'nurture', label: 'Nurture', icon: '🌱' },
-    { value: 'promotional', label: 'Promotional', icon: '🎁' },
-    { value: 'custom', label: 'Custom', icon: '✨' }
+    { value: 'cold_outreach', label: 'Cold Outreach', icon: '' },
+    { value: 'follow_up', label: 'Follow-up', icon: '' },
+    { value: 'meeting_request', label: 'Meeting Request', icon: '' },
+    { value: 'thank_you', label: 'Thank You', icon: '' },
+    { value: 'nurture', label: 'Nurture', icon: '' },
+    { value: 'promotional', label: 'Promotional', icon: '' },
+    { value: 'custom', label: 'Custom', icon: '' }
   ];
 
   const handleChange = (field: string, value: any) => {

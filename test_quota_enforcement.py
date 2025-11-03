@@ -7,7 +7,7 @@ import json
 
 base_url = "http://localhost:8000"
 
-print("🧪 QUOTA ENFORCEMENT TESTS")
+print(" QUOTA ENFORCEMENT TESTS")
 print("=" * 80)
 
 # Login
@@ -18,7 +18,7 @@ login_response = requests.post(
     json={"email": "test@test.com", "password": "test123"}
 )
 token = login_response.json()['access_token']
-print(f"✅ Logged in as test@test.com")
+print(f" Logged in as test@test.com")
 
 headers = {"Authorization": f"Bearer {token}"}
 
@@ -54,14 +54,14 @@ for i in range(1, 4):
     )
     
     if response.status_code == 201:
-        print(f"  Campaign {i}: ✅ CREATED")
+        print(f"  Campaign {i}:  CREATED")
     elif response.status_code == 403:
         detail = response.json()['detail']
-        print(f"  Campaign {i}: ❌ BLOCKED - {detail['message']}")
+        print(f"  Campaign {i}:  BLOCKED - {detail['message']}")
         print(f"    Current: {detail['current']}, Limit: {detail['limit']}")
         break
     else:
-        print(f"  Campaign {i}: ⚠️  Error {response.status_code}")
+        print(f"  Campaign {i}:   Error {response.status_code}")
 
 # Try to invite team member
 print("\n4. INVITE TEAM MEMBER (Testing Quota)")
@@ -79,12 +79,12 @@ response = requests.post(
 
 if response.status_code == 403:
     detail = response.json()['detail']
-    print(f"✅ BLOCKED - {detail['message']}")
+    print(f" BLOCKED - {detail['message']}")
     print(f"  Current: {detail['current']}, Limit: {detail['limit']}")
 elif response.status_code == 201:
-    print(f"⚠️  ALLOWED (should be blocked)")
+    print(f"  ALLOWED (should be blocked)")
 else:
-    print(f"⚠️  Error {response.status_code}: {response.text[:100]}")
+    print(f"  Error {response.status_code}: {response.text[:100]}")
 
 # Try to create lead
 print("\n5. CREATE LEAD (Testing Quota)")
@@ -102,12 +102,12 @@ response = requests.post(
 )
 
 if response.status_code == 201:
-    print(f"✅ CREATED (within quota)")
+    print(f" CREATED (within quota)")
 elif response.status_code == 403:
     detail = response.json()['detail']
-    print(f"❌ BLOCKED - {detail['message']}")
+    print(f" BLOCKED - {detail['message']}")
 else:
-    print(f"⚠️  Error {response.status_code}: {response.text[:100]}")
+    print(f"  Error {response.status_code}: {response.text[:100]}")
 
 # Super admin test
 print("\n6. SUPER ADMIN MONITORING")
@@ -126,11 +126,11 @@ quotas_response = requests.get(
 
 if quotas_response.status_code == 200:
     data = quotas_response.json()
-    print(f"✅ Super admin can monitor quotas")
+    print(f" Super admin can monitor quotas")
     print(f"  Organizations monitored: {len(data.get('quotas', []))}")
 else:
-    print(f"❌ Failed: {quotas_response.status_code}")
+    print(f" Failed: {quotas_response.status_code}")
 
 print("\n" + "=" * 80)
-print("✅ TESTS COMPLETE")
+print(" TESTS COMPLETE")
 print("=" * 80)

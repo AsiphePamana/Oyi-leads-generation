@@ -23,7 +23,7 @@ def get_auth_token():
     if response.status_code == 200:
         return response.json()["access_token"]
     else:
-        print(f"❌ Failed to authenticate: {response.text}")
+        print(f" Failed to authenticate: {response.text}")
         return None
 
 def create_test_csv():
@@ -63,27 +63,27 @@ def test_import_api(token):
     """Test the import API endpoints"""
     headers = {"Authorization": f"Bearer {token}"}
     
-    print("\n📊 Testing Multi-Format Import API...")
+    print("\n Testing Multi-Format Import API...")
     
     # Get organizations first
     response = requests.get(f"{BASE_URL}/organizations/", headers=headers)
     if response.status_code != 200:
-        print(f"❌ Failed to get organizations: {response.text}")
+        print(f" Failed to get organizations: {response.text}")
         return
     
     organizations = response.json()
     if not organizations:
-        print("❌ No organizations found")
+        print(" No organizations found")
         return
     
     org_id = organizations[0]["id"]
-    print(f"✅ Using organization: {organizations[0]['name']} (ID: {org_id})")
+    print(f" Using organization: {organizations[0]['name']} (ID: {org_id})")
     
     # Create test CSV data
     csv_content = create_test_csv()
     
     # Test 1: Parse CSV file
-    print("\n📋 Step 1: Parsing CSV file...")
+    print("\n Step 1: Parsing CSV file...")
     
     files = {
         'file': ('test_leads.csv', csv_content, 'text/csv')
@@ -97,7 +97,7 @@ def test_import_api(token):
     if response.status_code == 200:
         parse_result = response.json()
         session_id = parse_result['session_id']
-        print(f"✅ File parsed successfully!")
+        print(f" File parsed successfully!")
         print(f"   - Session ID: {session_id}")
         print(f"   - File Type: {parse_result['file_info']['file_type']}")
         print(f"   - Total Records: {parse_result['total_records']}")
@@ -115,11 +115,11 @@ def test_import_api(token):
             print(f"     '{original}' -> '{mapped}'")
         
     else:
-        print(f"❌ Failed to parse file: {response.text}")
+        print(f" Failed to parse file: {response.text}")
         return
     
     # Test 2: Confirm and start import
-    print(f"\n🚀 Step 2: Starting import for session {session_id}...")
+    print(f"\n Step 2: Starting import for session {session_id}...")
     
     import_data = {
         'default_status': 'new',
@@ -131,11 +131,11 @@ def test_import_api(token):
     
     if response.status_code == 200:
         confirm_result = response.json()
-        print(f"✅ Import started successfully!")
+        print(f" Import started successfully!")
         print(f"   - Status: {confirm_result['status']}")
         print(f"   - Message: {confirm_result['message']}")
     else:
-        print(f"❌ Failed to start import: {response.text}")
+        print(f" Failed to start import: {response.text}")
         return
     
     # Test 3: Poll import status
@@ -160,31 +160,31 @@ def test_import_api(token):
                 print(f"   Failed: {status_result['failed_count']}")
             
             if status_result['status'] == 'completed':
-                print(f"✅ Import completed successfully!")
+                print(f" Import completed successfully!")
                 print(f"   - Total imported: {status_result['imported_count']}")
                 print(f"   - Total failed: {status_result['failed_count']}")
                 if status_result['errors']:
                     print(f"   - Errors: {status_result['errors'][:3]}")  # Show first 3 errors
                 break
             elif status_result['status'] == 'failed':
-                print(f"❌ Import failed!")
+                print(f" Import failed!")
                 print(f"   - Errors: {status_result['errors']}")
                 break
         else:
-            print(f"❌ Failed to get import status: {response.text}")
+            print(f" Failed to get import status: {response.text}")
             break
     
     if poll_count >= max_polls:
-        print("⚠️ Import monitoring timed out")
+        print(" Import monitoring timed out")
     
     # Test 4: Get import history
-    print(f"\n📚 Step 4: Checking import history...")
+    print(f"\n Step 4: Checking import history...")
     
     response = requests.get(f"{BASE_URL}/import/history", headers=headers)
     
     if response.status_code == 200:
         history = response.json()
-        print(f"✅ Retrieved import history: {len(history)} sessions")
+        print(f" Retrieved import history: {len(history)} sessions")
         
         for session in history[:3]:  # Show first 3 sessions
             print(f"   - {session['session_id'][:8]}... | "
@@ -192,16 +192,16 @@ def test_import_api(token):
                   f"{session['imported_count']}/{session['total_records']} | "
                   f"{session['file_info']['filename']}")
     else:
-        print(f"❌ Failed to get import history: {response.text}")
+        print(f" Failed to get import history: {response.text}")
     
     # Test 5: Verify imported leads
-    print(f"\n🔍 Step 5: Verifying imported leads...")
+    print(f"\n Step 5: Verifying imported leads...")
     
     response = requests.get(f"{BASE_URL}/leads/?limit=10", headers=headers)
     
     if response.status_code == 200:
         leads_data = response.json()
-        print(f"✅ Current leads count: {leads_data['total']}")
+        print(f" Current leads count: {leads_data['total']}")
         
         # Show some imported leads
         imported_leads = [lead for lead in leads_data['leads'] 
@@ -214,35 +214,35 @@ def test_import_api(token):
         else:
             print("   - No imported leads found in recent leads")
     else:
-        print(f"❌ Failed to verify leads: {response.text}")
+        print(f" Failed to verify leads: {response.text}")
     
     # Cleanup: Delete import session
-    print(f"\n🧹 Step 6: Cleaning up import session...")
+    print(f"\n Step 6: Cleaning up import session...")
     
     response = requests.delete(f"{BASE_URL}/import/session/{session_id}", headers=headers)
     
     if response.status_code == 200:
-        print(f"✅ Import session deleted successfully")
+        print(f" Import session deleted successfully")
     else:
-        print(f"⚠️ Failed to delete import session: {response.text}")
+        print(f" Failed to delete import session: {response.text}")
 
 def main():
     """Main test function"""
-    print("🚀 Testing Multi-Format Import API")
+    print(" Testing Multi-Format Import API")
     print("=" * 60)
     
     # Get authentication token
     token = get_auth_token()
     if not token:
-        print("❌ Cannot proceed without authentication")
+        print(" Cannot proceed without authentication")
         return
     
-    print("✅ Authentication successful")
+    print(" Authentication successful")
     
     # Test import functionality
     test_import_api(token)
     
-    print("\n🎉 Multi-Format Import API testing completed!")
+    print("\n Multi-Format Import API testing completed!")
     print("=" * 60)
 
 if __name__ == "__main__":

@@ -21,11 +21,11 @@ def reset_admin_password():
         admin.password_hash = get_password_hash(new_password)
         db.commit()
         
-        print(f"✅ Password reset successfully for {admin.email}")
+        print(f" Password reset successfully for {admin.email}")
         print(f"   New password: {new_password}")
         
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         db.rollback()
     finally:
         db.close()

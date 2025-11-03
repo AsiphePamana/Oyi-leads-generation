@@ -22,9 +22,9 @@ def upgrade():
                 ALTER TABLE packages 
                 ADD COLUMN IF NOT EXISTS dedicated_account_manager BOOLEAN DEFAULT FALSE
             """))
-            print("✅ Added dedicated_account_manager column")
+            print(" Added dedicated_account_manager column")
         except Exception as e:
-            print(f"⚠️  dedicated_account_manager column may already exist: {e}")
+            print(f"  dedicated_account_manager column may already exist: {e}")
         
         # Add white_label_options column
         try:
@@ -32,12 +32,12 @@ def upgrade():
                 ALTER TABLE packages 
                 ADD COLUMN IF NOT EXISTS white_label_options BOOLEAN DEFAULT FALSE
             """))
-            print("✅ Added white_label_options column")
+            print(" Added white_label_options column")
         except Exception as e:
-            print(f"⚠️  white_label_options column may already exist: {e}")
+            print(f"  white_label_options column may already exist: {e}")
         
         conn.commit()
-        print("\n🎉 Migration completed successfully!")
+        print("\n Migration completed successfully!")
         print("\nNew advanced features added:")
         print("  • Dedicated Account Manager")
         print("  • White-label Options")
@@ -49,10 +49,10 @@ def downgrade():
         conn.execute(text("ALTER TABLE packages DROP COLUMN IF EXISTS dedicated_account_manager"))
         conn.execute(text("ALTER TABLE packages DROP COLUMN IF EXISTS white_label_options"))
         conn.commit()
-        print("✅ Migration rolled back successfully!")
+        print(" Migration rolled back successfully!")
 
 
 if __name__ == "__main__":
-    print("🚀 Running migration: Add advanced features to packages...")
+    print(" Running migration: Add advanced features to packages...")
     print()
     upgrade()

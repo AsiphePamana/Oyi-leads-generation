@@ -17,7 +17,7 @@ print("=" * 60)
 # Check user
 user = db.query(User).filter(User.email == 'vukile@sics.co.za').first()
 if user:
-    print(f"\n✅ USER FOUND:")
+    print(f"\n USER FOUND:")
     print(f"   ID: {user.id}")
     print(f"   Email: {user.email}")
     
@@ -26,11 +26,11 @@ if user:
     org_ids = [uo.organization_id for uo in user_orgs]
     print(f"   Organization IDs: {org_ids}")
 else:
-    print("\n❌ USER NOT FOUND!")
+    print("\n USER NOT FOUND!")
     sys.exit(1)
 
 # Check all campaigns
-print(f"\n📊 ALL CAMPAIGNS IN DATABASE:")
+print(f"\n ALL CAMPAIGNS IN DATABASE:")
 all_campaigns = db.query(Campaign).order_by(Campaign.created_at.desc()).all()
 print(f"   Total: {len(all_campaigns)}")
 
@@ -45,12 +45,12 @@ for c in all_campaigns:
     
     # Check if this user should see this campaign
     if c.organization_id in org_ids:
-        print(f"     ✅ Belongs to user's org")
+        print(f"      Belongs to user's org")
     else:
-        print(f"     ❌ Different org (user has {org_ids})")
+        print(f"      Different org (user has {org_ids})")
 
 # Check leads for all user's orgs
-print(f"\n📊 LEADS CHECK:")
+print(f"\n LEADS CHECK:")
 for org_id in org_ids:
     total_leads = db.query(Lead).filter(Lead.organization_id == org_id).count()
     leads_with_email = db.query(Lead).filter(

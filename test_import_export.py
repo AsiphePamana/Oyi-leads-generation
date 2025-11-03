@@ -22,16 +22,16 @@ BLUE = '\033[94m'
 RESET = '\033[0m'
 
 def print_success(msg):
-    print(f"{GREEN}✓ {msg}{RESET}")
+    print(f"{GREEN} {msg}{RESET}")
 
 def print_error(msg):
-    print(f"{RED}✗ {msg}{RESET}")
+    print(f"{RED} {msg}{RESET}")
 
 def print_info(msg):
     print(f"{BLUE}ℹ {msg}{RESET}")
 
 def print_warning(msg):
-    print(f"{YELLOW}⚠ {msg}{RESET}")
+    print(f"{YELLOW} {msg}{RESET}")
 
 class TestImportExport:
     def __init__(self):
@@ -381,9 +381,9 @@ class TestImportExport:
         print(f"\n{BLUE}Results: {passed}/{total} tests passed{RESET}")
         
         if passed == total:
-            print_success("\n🎉 All tests passed!")
+            print_success("\n All tests passed!")
         else:
-            print_warning(f"\n⚠️  {total - passed} test(s) failed")
+            print_warning(f"\n  {total - passed} test(s) failed")
         
         return passed == total
 

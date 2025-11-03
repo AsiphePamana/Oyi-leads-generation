@@ -1,7 +1,7 @@
 #!/bin/bash
 # Start Celery worker and beat scheduler for automated follow-ups
 
-echo "🚀 Starting Celery services..."
+echo " Starting Celery services..."
 
 # Start Celery worker in background
 echo "Starting Celery worker..."
@@ -13,12 +13,12 @@ echo "Starting Celery Beat scheduler..."
 celery -A app.workers.celery_app beat --loglevel=info &
 BEAT_PID=$!
 
-echo "✅ Celery services started!"
+echo " Celery services started!"
 echo "   Worker PID: $WORKER_PID"
 echo "   Beat PID: $BEAT_PID"
 echo ""
-echo "📊 Monitor tasks: celery -A app.workers.celery_app flower"
-echo "🛑 Stop services: kill $WORKER_PID $BEAT_PID"
+echo " Monitor tasks: celery -A app.workers.celery_app flower"
+echo " Stop services: kill $WORKER_PID $BEAT_PID"
 echo ""
 echo "Press Ctrl+C to stop all services..."
 

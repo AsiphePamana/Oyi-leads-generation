@@ -6,9 +6,9 @@ echo ""
 
 # Check if Redis is running
 if redis-cli ping > /dev/null 2>&1; then
-    echo "✓ Redis is running"
+    echo " Redis is running"
 else
-    echo "✗ Redis is not running. Start it with: redis-server"
+    echo " Redis is not running. Start it with: redis-server"
     exit 1
 fi
 

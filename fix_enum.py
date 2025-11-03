@@ -32,7 +32,7 @@ with engine.connect() as conn:
         conn.execute(text("ALTER TABLE invitations ALTER COLUMN status TYPE invitationstatus USING status::invitationstatus"))
         
         trans.commit()
-        print("✅ SUCCESS! Enum values fixed")
+        print(" SUCCESS! Enum values fixed")
         
         # Verify
         result = conn.execute(text("SELECT unnest(enum_range(NULL::invitationtype))"))
@@ -41,5 +41,5 @@ with engine.connect() as conn:
         
     except Exception as e:
         trans.rollback()
-        print(f"❌ ERROR: {e}")
+        print(f" ERROR: {e}")
         raise

@@ -102,25 +102,25 @@ def main():
     print("=" * 70)
     
     # Read existing .env
-    print("\n📖 Reading existing .env file...")
+    print("\n Reading existing .env file...")
     env_dict = read_env_file(env_file)
     print(f"   Found {len(env_dict)} existing settings")
     
     # Update with new configuration
-    print("\n📝 Updating email configuration...")
+    print("\n Updating email configuration...")
     updated_count = 0
     added_count = 0
     
     for key, value in CONFIG.items():
         if key in env_dict:
             if env_dict[key] != value:
-                print(f"   ✏️  Updating {key}")
+                print(f"     Updating {key}")
                 env_dict[key] = value
                 updated_count += 1
             else:
-                print(f"   ✓  {key} already correct")
+                print(f"     {key} already correct")
         else:
-            print(f"   ➕ Adding {key}")
+            print(f"    Adding {key}")
             env_dict[key] = value
             added_count += 1
     
@@ -128,36 +128,36 @@ def main():
     if "ENCRYPTION_SECRET_KEY" not in env_dict or env_dict["ENCRYPTION_SECRET_KEY"] == "your-random-secret-key-min-32-chars":
         encryption_key = generate_encryption_key()
         env_dict["ENCRYPTION_SECRET_KEY"] = encryption_key
-        print(f"   🔐 Generated new encryption key")
+        print(f"    Generated new encryption key")
         added_count += 1
     else:
-        print(f"   ✓  Encryption key already set")
+        print(f"     Encryption key already set")
     
     # Backup existing .env
     if env_file.exists():
         backup_file = Path(".env.backup")
-        print(f"\n💾 Creating backup: .env.backup")
+        print(f"\n Creating backup: .env.backup")
         with open(env_file, 'r') as src, open(backup_file, 'w') as dst:
             dst.write(src.read())
     
     # Write updated .env
-    print(f"\n💾 Writing updated .env file...")
+    print(f"\n Writing updated .env file...")
     write_env_file(env_file, env_dict)
     
     print("\n" + "=" * 70)
     print("  SUMMARY")
     print("=" * 70)
-    print(f"\n✅ Configuration updated successfully!")
-    print(f"   📝 Added: {added_count}")
-    print(f"   ✏️  Updated: {updated_count}")
-    print(f"   ✓  Total settings: {len(env_dict)}")
+    print(f"\n Configuration updated successfully!")
+    print(f"    Added: {added_count}")
+    print(f"     Updated: {updated_count}")
+    print(f"     Total settings: {len(env_dict)}")
     
-    print("\n📋 Email Configuration:")
+    print("\n Email Configuration:")
     print(f"   System SMTP: {env_dict.get('SYSTEM_SMTP_USERNAME')}")
     print(f"   Sales Email: {env_dict.get('SALES_EMAIL')}")
     print(f"   Admin Notifications: {env_dict.get('ADMIN_NOTIFICATION_EMAILS')}")
     print(f"   Frontend URL: {env_dict.get('FRONTEND_URL')}")
-    print(f"   Encryption Key: {'✓ Set' if env_dict.get('ENCRYPTION_SECRET_KEY') else '✗ Missing'}")
+    print(f"   Encryption Key: {' Set' if env_dict.get('ENCRYPTION_SECRET_KEY') else ' Missing'}")
     
     print("\n" + "=" * 70)
     print("  NEXT STEPS")

@@ -22,11 +22,11 @@ print("Testing connection...")
 result = email_service.test_email_connection()
 
 if result["success"]:
-    print("✓ SUCCESS! SMTP connection working!")
+    print(" SUCCESS! SMTP connection working!")
     print()
     print("Your email infrastructure is ready to send emails!")
 else:
-    print(f"✗ FAILED: {result.get('error', 'Unknown error')}")
+    print(f" FAILED: {result.get('error', 'Unknown error')}")
     print()
     print("Common issues:")
     print("  - Check username and password")

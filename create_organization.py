@@ -26,11 +26,11 @@ def main():
     )
     
     if register_response.status_code in [200, 201]:
-        print("✅ User registered successfully!")
+        print(" User registered successfully!")
     elif "already registered" in register_response.text:
-        print("ℹ️  User already exists, proceeding to login...")
+        print("ℹ  User already exists, proceeding to login...")
     else:
-        print(f"⚠️  Registration response: {register_response.text}")
+        print(f"  Registration response: {register_response.text}")
     
     # Login
     print(f"\nLogging in as {email}...")
@@ -43,13 +43,13 @@ def main():
     )
     
     if login_response.status_code != 200:
-        print(f"❌ Login failed: {login_response.text}")
+        print(f" Login failed: {login_response.text}")
         print("\nPlease check your credentials and try again.")
         sys.exit(1)
     
     token = login_response.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
-    print("✅ Login successful!")
+    print(" Login successful!")
     
     # Check if organization already exists
     print("\nChecking for existing organizations...")
@@ -58,7 +58,7 @@ def main():
     if orgs_response.status_code == 200:
         orgs = orgs_response.json()
         if orgs and len(orgs) > 0:
-            print(f"✅ Organization already exists: {orgs[0]['name']} (ID: {orgs[0]['id']})")
+            print(f" Organization already exists: {orgs[0]['name']} (ID: {orgs[0]['id']})")
             return
     
     # Create organization
@@ -78,11 +78,11 @@ def main():
     
     if create_response.status_code in [200, 201]:
         org = create_response.json()
-        print(f"✅ Organization created successfully!")
+        print(f" Organization created successfully!")
         print(f"   Name: {org['name']}")
         print(f"   ID: {org['id']}")
     else:
-        print(f"❌ Failed to create organization: {create_response.text}")
+        print(f" Failed to create organization: {create_response.text}")
         sys.exit(1)
 
 if __name__ == "__main__":

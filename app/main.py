@@ -26,7 +26,7 @@ allowed_origins = settings.ALLOWED_ORIGINS.split(",") if settings.ALLOWED_ORIGIN
     "http://192.168.0.145:5173",
 ]
 
-print(f"🔧 [CORS] Allowed origins configured: {allowed_origins}")
+print(f" [CORS] Allowed origins configured: {allowed_origins}")
 
 app.add_middleware(
     CORSMiddleware,

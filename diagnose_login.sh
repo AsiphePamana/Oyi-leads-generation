@@ -2,17 +2,17 @@
 
 # Diagnose Login Issue
 
-echo "🔍 Diagnosing Login Issue..."
+echo " Diagnosing Login Issue..."
 echo ""
 
 cd "$(dirname "$0")"
 source venv/bin/activate
 
-echo "1️⃣ Testing backend health..."
+echo "1⃣ Testing backend health..."
 curl -s http://localhost:8000/health | python -m json.tool
 echo ""
 
-echo "2️⃣ Testing login endpoint with test credentials..."
+echo "2⃣ Testing login endpoint with test credentials..."
 response=$(curl -s -w "\n%{http_code}" -X POST http://localhost:8000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"support@sics.co.za","password":"testpassword"}')
@@ -25,12 +25,12 @@ echo "Response: $body"
 echo ""
 
 if [ "$http_code" = "200" ]; then
-    echo "✅ Login successful!"
+    echo " Login successful!"
 elif [ "$http_code" = "401" ]; then
-    echo "❌ Unauthorized - Wrong email or password"
+    echo " Unauthorized - Wrong email or password"
 elif [ "$http_code" = "500" ]; then
-    echo "❌ Server error - Check backend logs"
+    echo " Server error - Check backend logs"
     echo ""
-    echo "3️⃣ Checking if user exists in database..."
+    echo "3⃣ Checking if user exists in database..."
     python test_login.py
 fi

@@ -130,7 +130,7 @@ async def invite_super_admin(
     if email_sent:
         logger.info(f" Super Admin invitation email sent to {request.email}")
     else:
-        logger.warning(f"️ Super Admin invitation created but email failed to send to {request.email}")
+        logger.warning(f" Super Admin invitation created but email failed to send to {request.email}")
     
     return {
         "success": True,

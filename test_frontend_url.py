@@ -12,14 +12,14 @@ print("Expected: https://oyi-frontend-v2r6.onrender.com")
 print("")
 
 if "localhost" in settings.FRONTEND_URL:
-    print("❌ ERROR: FRONTEND_URL is set to localhost!")
+    print(" ERROR: FRONTEND_URL is set to localhost!")
     print("   Verification emails will have broken links!")
     print("")
     print("Fix: Set environment variable on Render:")
     print('   FRONTEND_URL=https://oyi-frontend-v2r6.onrender.com')
 elif "oyi-frontend" in settings.FRONTEND_URL:
-    print("✅ CORRECT: FRONTEND_URL points to production")
+    print(" CORRECT: FRONTEND_URL points to production")
 else:
-    print("⚠️  WARNING: Unknown FRONTEND_URL")
+    print("  WARNING: Unknown FRONTEND_URL")
 
 print("=" * 50)

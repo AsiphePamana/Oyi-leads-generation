@@ -1,7 +1,7 @@
 #!/bin/bash
 
 echo "=========================================="
-echo "🔐 TESTING LOGIN"
+echo " TESTING LOGIN"
 echo "=========================================="
 
 # Login as Super Admin
@@ -18,19 +18,19 @@ RESPONSE=$(curl -s -X POST http://localhost:8000/api/v1/auth/login \
 TOKEN=$(echo $RESPONSE | grep -o '"access_token":"[^"]*' | cut -d'"' -f4)
 
 if [ -z "$TOKEN" ]; then
-    echo "❌ Login failed!"
+    echo " Login failed!"
     echo "Response: $RESPONSE"
     exit 1
 fi
 
-echo "✅ Login successful!"
+echo " Login successful!"
 echo ""
 echo "Token: ${TOKEN:0:50}..."
 
 # Test authenticated endpoint
 echo ""
 echo "=========================================="
-echo "🧪 TESTING AUTHENTICATED ENDPOINTS"
+echo " TESTING AUTHENTICATED ENDPOINTS"
 echo "=========================================="
 
 echo ""
@@ -50,7 +50,7 @@ curl -s http://localhost:8000/api/v1/super-admin/super-admins \
 
 echo ""
 echo "=========================================="
-echo "✅ ALL TESTS PASSED!"
+echo " ALL TESTS PASSED!"
 echo "=========================================="
 echo ""
 echo "Your token (save this):"

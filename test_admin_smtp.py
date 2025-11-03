@@ -35,15 +35,15 @@ def test_admin_smtp_config():
         ).first()
         
         if not admin:
-            print("❌ No Super Admin found in database")
+            print(" No Super Admin found in database")
             return False, None
         
-        print(f"\n✅ Found Super Admin: {admin.email}")
+        print(f"\n Found Super Admin: {admin.email}")
         print(f"   Name: {admin.first_name} {admin.last_name}")
         print(f"   ID: {admin.id}")
         
         # Check SMTP configuration
-        print("\n📧 SMTP Configuration:")
+        print("\n SMTP Configuration:")
         print(f"   Host: {admin.smtp_host or '[NOT SET]'}")
         print(f"   Port: {admin.smtp_port or '[NOT SET]'}")
         print(f"   Username: {admin.smtp_username or '[NOT SET]'}")
@@ -55,7 +55,7 @@ def test_admin_smtp_config():
         
         # Validate
         if not admin.smtp_host or not admin.smtp_username or not admin.smtp_password:
-            print("\n❌ SMTP configuration INCOMPLETE!")
+            print("\n SMTP configuration INCOMPLETE!")
             print("\nRequired fields missing:")
             if not admin.smtp_host:
                 print("  - SMTP Host")
@@ -65,7 +65,7 @@ def test_admin_smtp_config():
                 print("  - SMTP Password")
             return False, None
         
-        print("\n✅ SMTP configuration is COMPLETE")
+        print("\n SMTP configuration is COMPLETE")
         return True, admin
         
     finally:
@@ -96,9 +96,9 @@ Admin Details:
 - SMTP: {admin.smtp_host}
 
 If you received this email, it means:
-✅ Admin SMTP credentials are saved correctly
-✅ Email service can retrieve admin settings
-✅ Emails can be sent via admin's personal SMTP
+ Admin SMTP credentials are saved correctly
+ Email service can retrieve admin settings
+ Emails can be sent via admin's personal SMTP
 
 Test Time: {datetime.now(timezone.utc).isoformat()}
 
@@ -108,7 +108,7 @@ Oyi Drive System Test
             html_body=f"""
 <html>
 <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;">
-    <h2 style="color: #667eea;">✅ SMTP Test Successful!</h2>
+    <h2 style="color: #667eea;"> SMTP Test Successful!</h2>
     
     <p>This is a test email to verify that Super Admin SMTP configuration is working correctly.</p>
     
@@ -123,9 +123,9 @@ Oyi Drive System Test
     
     <p><strong>If you received this email, it means:</strong></p>
     <ul>
-        <li>✅ Admin SMTP credentials are saved correctly</li>
-        <li>✅ Email service can retrieve admin settings</li>
-        <li>✅ Emails can be sent via admin's personal SMTP</li>
+        <li> Admin SMTP credentials are saved correctly</li>
+        <li> Email service can retrieve admin settings</li>
+        <li> Emails can be sent via admin's personal SMTP</li>
     </ul>
     
     <p style="color: #666; font-size: 12px; margin-top: 30px;">
@@ -138,17 +138,17 @@ Oyi Drive System Test
         )
         
         if success:
-            print("\n✅ EMAIL SENT SUCCESSFULLY!")
-            print(f"\n📬 Check inbox: {test_email}")
+            print("\n EMAIL SENT SUCCESSFULLY!")
+            print(f"\n Check inbox: {test_email}")
             print(f"   Expected From: {admin.email_from_name or admin.first_name} <{admin.email_from_address or admin.email}>")
             return True
         else:
-            print("\n❌ EMAIL SENDING FAILED!")
+            print("\n EMAIL SENDING FAILED!")
             print("   Check backend logs for detailed error")
             return False
             
     except Exception as e:
-        print(f"\n❌ ERROR: {e}")
+        print(f"\n ERROR: {e}")
         import traceback
         traceback.print_exc()
         return False
@@ -180,24 +180,24 @@ Test Time: {datetime.now(timezone.utc).isoformat()}
             priority=1
         )
         
-        print(f"\n✅ Email queued successfully!")
+        print(f"\n Email queued successfully!")
         print(f"   Queue ID: {queued.id}")
         print(f"   Status: {queued.status}")
         print(f"   SMTP User ID: {queued.smtp_user_id}")
         print(f"   Scheduled For: {queued.scheduled_for}")
         
         # Process queue
-        print("\n📨 Processing email queue...")
+        print("\n Processing email queue...")
         stats = EnhancedEmailService.process_email_queue(db, max_emails=1)
         
-        print(f"\n📊 Queue Processing Results:")
+        print(f"\n Queue Processing Results:")
         print(f"   Processed: {stats['processed']}")
         print(f"   Sent: {stats['sent']}")
         print(f"   Failed: {stats['failed']}")
         
         # Check email status
         db.refresh(queued)
-        print(f"\n📧 Email Status After Processing:")
+        print(f"\n Email Status After Processing:")
         print(f"   Status: {queued.status}")
         print(f"   Attempts: {queued.attempts}")
         print(f"   Sent At: {queued.sent_at or 'Not sent'}")
@@ -205,11 +205,11 @@ Test Time: {datetime.now(timezone.utc).isoformat()}
             print(f"   Last Error: {queued.last_error}")
         
         if queued.status == "sent":
-            print("\n✅ QUEUE TEST PASSED!")
-            print(f"📬 Check inbox: {test_email}")
+            print("\n QUEUE TEST PASSED!")
+            print(f" Check inbox: {test_email}")
             return True
         else:
-            print("\n❌ QUEUE TEST FAILED!")
+            print("\n QUEUE TEST FAILED!")
             print(f"   Email status: {queued.status}")
             return False
         
@@ -228,7 +228,7 @@ def test_approval_workflow_simulation(admin, test_email):
         print(f"User Email: {test_email}")
         
         # This mimics what happens in PackageRequestWorkflowService._send_approval_email()
-        subject = "Your Premium Package request is approved! 🎉"
+        subject = "Your Premium Package request is approved! "
         body = f"""Hello Test User,
 
 Your request for Premium Package has been approved by {admin.first_name}.
@@ -250,23 +250,23 @@ Best regards,
             priority=1
         )
         
-        print(f"✅ Approval email queued (ID: {queued.id})")
+        print(f" Approval email queued (ID: {queued.id})")
         
         # Process queue
-        print("\n📨 Processing approval email...")
+        print("\n Processing approval email...")
         stats = EnhancedEmailService.process_email_queue(db, max_emails=1)
         
         # Check status
         db.refresh(queued)
         
         if queued.status == "sent":
-            print("\n✅ APPROVAL WORKFLOW TEST PASSED!")
-            print(f"\n📬 Check inbox: {test_email}")
+            print("\n APPROVAL WORKFLOW TEST PASSED!")
+            print(f"\n Check inbox: {test_email}")
             print(f"   Expected From: {admin.email_from_name or admin.first_name} <{admin.email_from_address or admin.email}>")
             print(f"   Subject: {subject}")
             return True
         else:
-            print(f"\n❌ APPROVAL WORKFLOW TEST FAILED!")
+            print(f"\n APPROVAL WORKFLOW TEST FAILED!")
             print(f"   Status: {queued.status}")
             if queued.last_error:
                 print(f"   Error: {queued.last_error}")
@@ -285,7 +285,7 @@ def main():
     config_ok, admin = test_admin_smtp_config()
     if not config_ok:
         print("\n" + "=" * 70)
-        print("  ❌ TEST ABORTED - SMTP NOT CONFIGURED")
+        print("   TEST ABORTED - SMTP NOT CONFIGURED")
         print("=" * 70)
         print("\nPlease configure SMTP in Settings > Email Configuration")
         sys.exit(1)
@@ -295,7 +295,7 @@ def main():
     test_email = input("\nEnter email address to receive test emails: ").strip()
     
     if not test_email or '@' not in test_email:
-        print("❌ Invalid email address")
+        print(" Invalid email address")
         sys.exit(1)
     
     print(f"\nTest emails will be sent to: {test_email}")
@@ -324,26 +324,26 @@ def main():
     
     print(f"\nTests Passed: {passed}/{total}")
     print("\nDetailed Results:")
-    print(f"  1. Database SMTP Config:     {'✅ PASS' if config_ok else '❌ FAIL'}")
-    print(f"  2. Direct Email Send:        {'✅ PASS' if results.get('direct_send') else '❌ FAIL'}")
-    print(f"  3. Queue Email Send:         {'✅ PASS' if results.get('queue_send') else '❌ FAIL'}")
-    print(f"  4. Approval Workflow:        {'✅ PASS' if results.get('approval_workflow') else '❌ FAIL'}")
+    print(f"  1. Database SMTP Config:     {' PASS' if config_ok else ' FAIL'}")
+    print(f"  2. Direct Email Send:        {' PASS' if results.get('direct_send') else ' FAIL'}")
+    print(f"  3. Queue Email Send:         {' PASS' if results.get('queue_send') else ' FAIL'}")
+    print(f"  4. Approval Workflow:        {' PASS' if results.get('approval_workflow') else ' FAIL'}")
     
     if passed == total:
-        print("\n🎉 ALL TESTS PASSED!")
+        print("\n ALL TESTS PASSED!")
         print("\nSuper Admin SMTP is configured correctly!")
         print("\nWhat this means:")
-        print("  ✅ Admin's SMTP credentials are saved in database")
-        print("  ✅ Email service can retrieve and use admin's SMTP")
-        print("  ✅ When admin approves a request, email will be sent from their account")
-        print("  ✅ Users will receive emails FROM the admin's personal email")
+        print("   Admin's SMTP credentials are saved in database")
+        print("   Email service can retrieve and use admin's SMTP")
+        print("   When admin approves a request, email will be sent from their account")
+        print("   Users will receive emails FROM the admin's personal email")
         
-        print(f"\n📬 Check your inbox: {test_email}")
+        print(f"\n Check your inbox: {test_email}")
         print(f"   You should have received {total} test emails")
         print(f"   All from: {admin.email_from_name or admin.first_name} <{admin.email_from_address or admin.email}>")
         
     else:
-        print("\n⚠️  SOME TESTS FAILED")
+        print("\n  SOME TESTS FAILED")
         print("\nTroubleshooting:")
         if not results.get('direct_send'):
             print("  1. Check SMTP credentials in database")
@@ -362,10 +362,10 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        print("\n\n❌ Test cancelled by user")
+        print("\n\n Test cancelled by user")
         sys.exit(1)
     except Exception as e:
-        print(f"\n\n❌ Unexpected error: {e}")
+        print(f"\n\n Unexpected error: {e}")
         import traceback
         traceback.print_exc()
         sys.exit(1)

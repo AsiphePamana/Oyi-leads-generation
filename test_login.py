@@ -16,7 +16,7 @@ def test_user_exists():
         user = db.query(User).filter(User.email == "support@sics.co.za").first()
         
         if user:
-            print(f"✅ User found:")
+            print(f" User found:")
             print(f"   Email: {user.email}")
             print(f"   Name: {user.first_name} {user.last_name}")
             print(f"   Active: {user.is_active}")
@@ -25,12 +25,12 @@ def test_user_exists():
             # Test password verification
             test_password = "testpassword"
             if verify_password(test_password, user.password_hash):
-                print(f"   ✅ Password 'testpassword' is correct")
+                print(f"    Password 'testpassword' is correct")
             else:
-                print(f"   ❌ Password 'testpassword' is incorrect")
+                print(f"    Password 'testpassword' is incorrect")
                 print(f"   Try creating a new user or resetting password")
         else:
-            print(f"❌ User 'support@sics.co.za' not found in database")
+            print(f" User 'support@sics.co.za' not found in database")
             print(f"\nAvailable users:")
             users = db.query(User).limit(5).all()
             for u in users:
@@ -40,7 +40,7 @@ def test_user_exists():
                 print(f"   No users in database. You need to register first!")
                 
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         import traceback
         traceback.print_exc()
     finally:

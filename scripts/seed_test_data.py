@@ -81,15 +81,15 @@ def main():
         user = db.query(User).first()
         
         if not user:
-            print("❌ No users found! Please register a user first.")
+            print(" No users found! Please register a user first.")
             return
         
-        print(f"✅ Found user: {user.email} (ID: {user.id})")
+        print(f" Found user: {user.email} (ID: {user.id})")
         
         # Get or create organization
         org = db.query(Organization).first()
         if not org:
-            print("📝 Creating default organization...")
+            print(" Creating default organization...")
             org = Organization(
                 name="SICS Digital Agency",
                 description="Default organization for testing",
@@ -98,36 +98,36 @@ def main():
             db.add(org)
             db.commit()
             db.refresh(org)
-            print(f"✅ Created organization: {org.name} (ID: {org.id})")
+            print(f" Created organization: {org.name} (ID: {org.id})")
         else:
-            print(f"✅ Found organization: {org.name} (ID: {org.id})")
+            print(f" Found organization: {org.name} (ID: {org.id})")
         
         # Check if leads already exist
         existing_leads = db.query(Lead).count()
         if existing_leads > 0:
-            print(f"⚠️  Database already has {existing_leads} leads.")
+            print(f"  Database already has {existing_leads} leads.")
             response = input("Do you want to add more test leads? (y/n): ")
             if response.lower() != 'y':
                 print("Cancelled.")
                 return
         
         # Create test leads
-        print("\n🔄 Creating 20 test leads...")
+        print("\n Creating 20 test leads...")
         leads = create_test_leads(db, user.id, org.id, count=20)
         
-        print(f"\n✅ Successfully created {len(leads)} test leads!")
-        print("\n📊 Lead Summary:")
+        print(f"\n Successfully created {len(leads)} test leads!")
+        print("\n Lead Summary:")
         print(f"   - Total leads: {db.query(Lead).count()}")
         print(f"   - New: {db.query(Lead).filter(Lead.status == LeadStatus.NEW).count()}")
         print(f"   - Contacted: {db.query(Lead).filter(Lead.status == LeadStatus.CONTACTED).count()}")
         print(f"   - Qualified: {db.query(Lead).filter(Lead.status == LeadStatus.QUALIFIED).count()}")
         print(f"   - Proposal: {db.query(Lead).filter(Lead.status == LeadStatus.PROPOSAL).count()}")
         
-        print("\n✨ Test data seeded successfully!")
-        print("🌐 You can now test the dashboard at: http://localhost:3000/dashboard")
+        print("\n Test data seeded successfully!")
+        print(" You can now test the dashboard at: http://localhost:3000/dashboard")
         
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         import traceback
         traceback.print_exc()
         db.rollback()

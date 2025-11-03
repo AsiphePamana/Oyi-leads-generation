@@ -32,10 +32,10 @@ def main():
         ).all()
         
         if not users_with_smtp:
-            print("\n✅ No users with SMTP passwords found")
+            print("\n No users with SMTP passwords found")
             return
         
-        print(f"\n📊 Found {len(users_with_smtp)} users with SMTP passwords\n")
+        print(f"\n Found {len(users_with_smtp)} users with SMTP passwords\n")
         
         encrypted_count = 0
         already_encrypted_count = 0
@@ -44,7 +44,7 @@ def main():
         for user in users_with_smtp:
             # Check if already encrypted
             if is_encrypted(user.smtp_password):
-                print(f"  ⏭️  {user.email}: Already encrypted")
+                print(f"  ⏭  {user.email}: Already encrypted")
                 already_encrypted_count += 1
                 continue
             
@@ -55,44 +55,44 @@ def main():
                 
                 if encrypted_password:
                     user.smtp_password = encrypted_password
-                    print(f"  ✅ {user.email}: Encrypted successfully")
+                    print(f"   {user.email}: Encrypted successfully")
                     encrypted_count += 1
                 else:
-                    print(f"  ❌ {user.email}: Encryption failed")
+                    print(f"   {user.email}: Encryption failed")
                     failed_count += 1
             
             except Exception as e:
-                print(f"  ❌ {user.email}: Error - {e}")
+                print(f"   {user.email}: Error - {e}")
                 failed_count += 1
         
         # Commit all changes
         if encrypted_count > 0:
-            print(f"\n💾 Committing changes...")
+            print(f"\n Committing changes...")
             db.commit()
-            print(f"✅ Successfully committed {encrypted_count} encrypted passwords")
+            print(f" Successfully committed {encrypted_count} encrypted passwords")
         
         # Summary
         print("\n" + "=" * 70)
         print("  MIGRATION SUMMARY")
         print("=" * 70)
-        print(f"\n📊 Results:")
-        print(f"  ✅ Newly Encrypted: {encrypted_count}")
-        print(f"  ⏭️  Already Encrypted: {already_encrypted_count}")
-        print(f"  ❌ Failed: {failed_count}")
-        print(f"  📝 Total Processed: {len(users_with_smtp)}")
+        print(f"\n Results:")
+        print(f"   Newly Encrypted: {encrypted_count}")
+        print(f"  ⏭  Already Encrypted: {already_encrypted_count}")
+        print(f"   Failed: {failed_count}")
+        print(f"   Total Processed: {len(users_with_smtp)}")
         
         if encrypted_count > 0:
-            print(f"\n🎉 Migration completed successfully!")
+            print(f"\n Migration completed successfully!")
             print(f"   {encrypted_count} passwords are now encrypted")
         
         if failed_count > 0:
-            print(f"\n⚠️  Warning: {failed_count} passwords failed to encrypt")
+            print(f"\n  Warning: {failed_count} passwords failed to encrypt")
             print(f"   Check the error messages above")
         
         print("\n" + "=" * 70)
         
     except Exception as e:
-        print(f"\n❌ Migration failed: {e}")
+        print(f"\n Migration failed: {e}")
         import traceback
         traceback.print_exc()
         db.rollback()

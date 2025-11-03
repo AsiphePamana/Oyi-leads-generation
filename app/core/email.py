@@ -98,7 +98,7 @@ If you did not create an account, please ignore this email.
 Best regards,
 OYI Drive Team
 
-═══════════════════════════════════════════════
+
 This is an automated message. Please do not reply to this email.
 """
         
@@ -159,7 +159,7 @@ If you did not request a password reset, please ignore this email and your passw
 Best regards,
 OYI Drive Team
 
-═══════════════════════════════════════════════
+
 This is an automated message. Please do not reply to this email.
 """
         
@@ -313,16 +313,16 @@ OYI Drive Team
 
 You have been invited to become a Super Admin for OYI Drive Lead Generation Platform.
 
-═══════════════════════════════════════════════
+
 
 INVITATION DETAILS:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 Invited by: {invited_by_name}
 Role: Super Administrator
 Access Level: Full System Access
 
 WHAT IS A SUPER ADMIN?
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 As a Super Admin, you will have:
  Full access to the platform
  Ability to manage all organizations
@@ -331,14 +331,14 @@ As a Super Admin, you will have:
  Access to analytics and reports
 
 ACCEPT YOUR INVITATION:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 Click the link below to accept this invitation and set your password:
 
 {invitation_link}
 
 ⏰ This invitation will expire in 7 days.
 
-═══════════════════════════════════════════════
+
 
 If you did not expect this invitation or have any questions, 
 please contact {invited_by_name}.
@@ -346,7 +346,7 @@ please contact {invited_by_name}.
 Best regards,
 OYI Drive Team
 
-═══════════════════════════════════════════════
+
 This is an automated message. Please do not reply to this email.
 """
         
@@ -383,19 +383,19 @@ This is an automated message. Please do not reply to this email.
         body = f"""New Enterprise Package Inquiry
 
 COMPANY INFORMATION:
-━━━━━━━━━━━━━━━━━━━━━
+
 Company Name: {company_name}
 Industry: {industry}
 Company Size: {company_size}
 
 USAGE REQUIREMENTS:
-━━━━━━━━━━━━━━━━━━━━━
+
 Sales/Marketing Team Members: {team_members}
 Current Lead Volume: {lead_volume} per month
 Expected Email Volume: {email_volume} per month
 
 CONTACT DETAILS:
-━━━━━━━━━━━━━━━━━━━━━
+
 Name: {contact_name}
 Email: {contact_email}
 Phone: {phone or 'Not provided'}
@@ -408,7 +408,7 @@ Phone: {phone or 'Not provided'}
 
 """
         
-        body += f"""━━━━━━━━━━━━━━━━━━━━━
+        body += f"""
 Submitted by User ID: {submitted_by_user_id}
 Submitted by: {submitted_by_email}
 Package: {package_name}

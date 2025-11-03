@@ -64,7 +64,7 @@ def create_default_lead_sources():
         created_count = 0
         
         for org in organizations:
-            print(f"\n📊 Creating lead sources for organization: {org.name}")
+            print(f"\n Creating lead sources for organization: {org.name}")
             
             # Get the first admin/owner user for this organization
             from app.models.associations import UserOrganization
@@ -74,7 +74,7 @@ def create_default_lead_sources():
             ).first()
             
             if not admin_user:
-                print(f"⚠️  No active users found for organization {org.name}, skipping...")
+                print(f"  No active users found for organization {org.name}, skipping...")
                 continue
             
             for source_data in default_sources:
@@ -85,7 +85,7 @@ def create_default_lead_sources():
                 ).first()
                 
                 if existing_source:
-                    print(f"   ⏭️  {source_data['name']} already exists")
+                    print(f"   ⏭  {source_data['name']} already exists")
                     continue
                 
                 # Create new lead source
@@ -99,14 +99,14 @@ def create_default_lead_sources():
                 
                 db.add(lead_source)
                 created_count += 1
-                print(f"   ✅ Created: {source_data['name']}")
+                print(f"    Created: {source_data['name']}")
         
         db.commit()
-        print(f"\n🎉 Successfully created {created_count} lead sources!")
+        print(f"\n Successfully created {created_count} lead sources!")
         
     except Exception as e:
         db.rollback()
-        print(f"❌ Error creating lead sources: {e}")
+        print(f" Error creating lead sources: {e}")
     finally:
         db.close()
 

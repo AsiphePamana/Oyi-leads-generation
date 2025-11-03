@@ -17,27 +17,27 @@ def check_smtp_config(user_email):
     user = db.query(User).filter(User.email == user_email).first()
     
     print('=' * 80)
-    print('📧 SMTP CONFIGURATION CHECK')
+    print(' SMTP CONFIGURATION CHECK')
     print('=' * 80)
     print()
     
     if not user:
-        print(f'❌ User {user_email} not found')
+        print(f' User {user_email} not found')
         return False
     
-    print(f'✅ User: {user.email}')
+    print(f' User: {user.email}')
     print()
     print('SMTP Settings:')
-    print(f'  Host:     {user.smtp_host or "❌ Not configured"}')
-    print(f'  Port:     {user.smtp_port or "❌ Not configured"}')
-    print(f'  Username: {user.smtp_username or "❌ Not configured"}')
-    print(f'  Password: {"✅ Set" if user.smtp_password else "❌ Not set"}')
+    print(f'  Host:     {user.smtp_host or " Not configured"}')
+    print(f'  Port:     {user.smtp_port or " Not configured"}')
+    print(f'  Username: {user.smtp_username or " Not configured"}')
+    print(f'  Password: {" Set" if user.smtp_password else " Not set"}')
     print(f'  Use TLS:  {user.smtp_use_tls}')
     print(f'  From:     {user.email_from_address or user.email}')
     print()
     
     if not all([user.smtp_host, user.smtp_port, user.smtp_username, user.smtp_password]):
-        print('❌ SMTP configuration incomplete!')
+        print(' SMTP configuration incomplete!')
         print('   → Go to Settings and configure email settings')
         return False
     
@@ -49,7 +49,7 @@ def check_failed_emails():
     db = SessionLocal()
     
     print('=' * 80)
-    print('📨 EMAIL SEND STATUS')
+    print(' EMAIL SEND STATUS')
     print('=' * 80)
     print()
     
@@ -66,7 +66,7 @@ def check_failed_emails():
     
     print('Email Status Summary:')
     for status, count in status_counts.items():
-        icon = '✅' if status in ['sent', 'delivered', 'opened', 'clicked'] else '⚠️'
+        icon = '' if status in ['sent', 'delivered', 'opened', 'clicked'] else ''
         print(f'  {icon} {status.upper()}: {count}')
     print()
     
@@ -76,7 +76,7 @@ def check_failed_emails():
     ).all()
     
     if pending:
-        print(f'⚠️  {len(pending)} emails need attention:')
+        print(f'  {len(pending)} emails need attention:')
         for email in pending[:5]:  # Show first 5
             campaign = db.query(Campaign).filter(Campaign.id == email.campaign_id).first()
             print(f'   [{email.id}] Campaign: {campaign.name if campaign else "Unknown"}')
@@ -95,11 +95,11 @@ def test_smtp_connection(user_email):
     user = db.query(User).filter(User.email == user_email).first()
     
     if not user:
-        print(f'❌ User {user_email} not found')
+        print(f' User {user_email} not found')
         return False
     
     print('=' * 80)
-    print('🔌 TESTING SMTP CONNECTION')
+    print(' TESTING SMTP CONNECTION')
     print('=' * 80)
     print()
     
@@ -114,7 +114,7 @@ def test_smtp_connection(user_email):
         server.login(user.smtp_username, user.smtp_password)
         
         print()
-        print('✅ SUCCESS! SMTP connection working perfectly')
+        print(' SUCCESS! SMTP connection working perfectly')
         print('   Emails should send without issues')
         print()
         
@@ -123,10 +123,10 @@ def test_smtp_connection(user_email):
         
     except smtplib.SMTPAuthenticationError as e:
         print()
-        print('❌ AUTHENTICATION FAILED')
+        print(' AUTHENTICATION FAILED')
         print(f'   Error: {e}')
         print()
-        print('💡 FIX:')
+        print(' FIX:')
         print('   1. Go to Settings → Email Configuration')
         print('   2. Update SMTP password')
         print('   3. Test connection')
@@ -135,10 +135,10 @@ def test_smtp_connection(user_email):
         
     except smtplib.SMTPConnectError as e:
         print()
-        print('❌ CONNECTION FAILED')
+        print(' CONNECTION FAILED')
         print(f'   Error: {e}')
         print()
-        print('💡 FIX:')
+        print(' FIX:')
         print('   1. Check SMTP host and port')
         print('   2. Verify firewall allows SMTP')
         print()
@@ -146,7 +146,7 @@ def test_smtp_connection(user_email):
         
     except Exception as e:
         print()
-        print('❌ UNEXPECTED ERROR')
+        print(' UNEXPECTED ERROR')
         print(f'   Error: {e}')
         print()
         return False
@@ -157,7 +157,7 @@ def test_smtp_connection(user_email):
 def suggest_fixes():
     """Suggest fixes for common issues"""
     print('=' * 80)
-    print('🔧 RECOMMENDED FIXES')
+    print(' RECOMMENDED FIXES')
     print('=' * 80)
     print()
     print('1. UPDATE SMTP PASSWORD:')
@@ -184,7 +184,7 @@ if __name__ == '__main__':
     user_email = sys.argv[1] if len(sys.argv) > 1 else 'billy@sics.co.za'
     
     print()
-    print('🔍 EMAIL DIAGNOSTIC TOOL')
+    print(' EMAIL DIAGNOSTIC TOOL')
     print()
     
     # Run checks
@@ -201,5 +201,5 @@ if __name__ == '__main__':
     suggest_fixes()
     
     print('=' * 80)
-    print('✅ DIAGNOSTIC COMPLETE')
+    print(' DIAGNOSTIC COMPLETE')
     print('=' * 80)

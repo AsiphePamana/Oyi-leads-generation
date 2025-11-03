@@ -480,7 +480,7 @@ export const TrialManagement: React.FC = () => {
                     {stats?.total_conversions || 0} organizations have successfully converted from trial to paid plans
                   </p>
                   <div className="text-sm text-gray-500">
-                    <p>💡 <strong>Tip:</strong> Organizations that had trial periods and are now on paid packages are considered "converted"</p>
+                    <p> <strong>Tip:</strong> Organizations that had trial periods and are now on paid packages are considered "converted"</p>
                     <p className="mt-2">This includes organizations with active paid subscriptions who previously had trial periods</p>
                   </div>
                 </div>
@@ -560,10 +560,10 @@ export const TrialManagement: React.FC = () => {
                             ? 'bg-orange-100 text-orange-800'
                             : 'bg-green-100 text-green-800'
                         }`}>
-                          {selectedOrg.is_trial_expired ? '❌ Expired' :
-                           selectedOrg.days_remaining <= 3 ? '🔴 Critical' :
-                           selectedOrg.days_remaining <= 7 ? '🟠 Warning' :
-                           '✅ Active'}
+                          {selectedOrg.is_trial_expired ? ' Expired' :
+                           selectedOrg.days_remaining <= 3 ? ' Critical' :
+                           selectedOrg.days_remaining <= 7 ? ' Warning' :
+                           ' Active'}
                         </span>
                       </div>
                     </div>
@@ -599,7 +599,7 @@ export const TrialManagement: React.FC = () => {
                       className="w-full mt-3"
                       onClick={() => window.open(`mailto:?subject=Trial Extension for ${selectedOrg.name}`, '_blank')}
                     >
-                      📧 Contact Organization
+                       Contact Organization
                     </Button>
                   </div>
                 </div>

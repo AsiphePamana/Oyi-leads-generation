@@ -22,9 +22,9 @@ export const AIEmailGenerator: React.FC<AIEmailGeneratorProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const toneOptions = [
-    { value: 'professional', label: 'Professional', emoji: '💼' },
-    { value: 'casual', label: 'Casual', emoji: '😊' },
-    { value: 'friendly', label: 'Friendly', emoji: '🤝' }
+    { value: 'professional', label: 'Professional', emoji: '' },
+    { value: 'casual', label: 'Casual', emoji: '' },
+    { value: 'friendly', label: 'Friendly', emoji: '' }
   ];
 
   const purposeOptions = [
@@ -254,7 +254,7 @@ export const AIEmailGenerator: React.FC<AIEmailGeneratorProps> = ({
       {/* Info Box */}
       <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
         <p className="text-xs text-blue-800">
-          <strong>💡 Tip:</strong> The AI will personalize the email based on the lead's information
+          <strong> Tip:</strong> The AI will personalize the email based on the lead's information
           (name, company, job title, etc.). You can always edit the generated content before sending.
         </p>
       </div>

@@ -189,7 +189,7 @@ const LeadDetails = ({ leadId, onEdit, onClose }) => {
               {lead.priority.toUpperCase()} PRIORITY
             </span>
             {lead.is_qualified && <span className="badge badge-green">QUALIFIED</span>}
-            {lead.is_hot_lead && <span className="badge badge-red">HOT LEAD 🔥</span>}
+            {lead.is_hot_lead && <span className="badge badge-red">HOT LEAD </span>}
           </div>
         </div>
         
@@ -484,7 +484,7 @@ const LeadDetails = ({ leadId, onEdit, onClose }) => {
                     <div className="note-header">
                       <div className="note-meta">
                         <span className="note-type">{note.note_type.toUpperCase()}</span>
-                        {note.is_important && <span className="important-flag">⭐</span>}
+                        {note.is_important && <span className="important-flag"></span>}
                         <span className="note-date">{formatDate(note.created_at)}</span>
                         <span className="note-author">by {note.created_by_name || 'Unknown'}</span>
                       </div>
@@ -501,7 +501,7 @@ const LeadDetails = ({ leadId, onEdit, onClose }) => {
                       <div className="follow-up-info">
                         Follow-up required
                         {note.follow_up_date && ` by ${formatDate(note.follow_up_date)}`}
-                        {note.follow_up_completed && ' ✓ Completed'}
+                        {note.follow_up_completed && '  Completed'}
                       </div>
                     )}
                   </div>
@@ -521,7 +521,7 @@ const LeadDetails = ({ leadId, onEdit, onClose }) => {
                 {activities.map(activity => (
                   <div key={activity.id} className={`activity-item ${activity.is_system_generated ? 'system' : 'manual'}`}>
                     <div className="activity-icon">
-                      {activity.is_system_generated ? '🤖' : '👤'}
+                      {activity.is_system_generated ? '' : ''}
                     </div>
                     <div className="activity-content">
                       <div className="activity-header">

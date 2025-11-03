@@ -25,7 +25,7 @@ with engine.connect() as conn:
     for sql in sql_commands:
         print(f"\nExecuting: {sql}")
         result = conn.execute(text(sql))
-        print(f"   ✅ {result.rowcount} rows updated")
+        print(f"    {result.rowcount} rows updated")
     
     conn.commit()
 

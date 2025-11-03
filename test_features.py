@@ -12,7 +12,7 @@ from app.models.api_usage import APIQuota, APIUsageLog, APINotification
 
 def test_database_tables():
     """Test if all tables exist"""
-    print("\n🔍 Testing Database Tables...")
+    print("\n Testing Database Tables...")
     inspector = inspect(engine)
     tables = inspector.get_table_names()
     
@@ -27,23 +27,23 @@ def test_database_tables():
     missing = []
     for table in required_tables:
         if table in tables:
-            print(f"  ✅ {table} exists")
+            print(f"   {table} exists")
         else:
-            print(f"  ❌ {table} MISSING")
+            print(f"   {table} MISSING")
             missing.append(table)
     
     if missing:
-        print(f"\n❌ Missing tables: {missing}")
+        print(f"\n Missing tables: {missing}")
         print("Run: alembic upgrade head")
         return False
     
-    print("\n✅ All required tables exist!")
+    print("\n All required tables exist!")
     return True
 
 
 def test_package_model():
     """Test Package model"""
-    print("\n🔍 Testing Package Model...")
+    print("\n Testing Package Model...")
     db = SessionLocal()
     
     try:
@@ -59,16 +59,16 @@ def test_package_model():
         required_columns = ['is_trial', 'trial_duration_days']
         for col in required_columns:
             if col in columns:
-                print(f"  ✅ Column '{col}' exists")
+                print(f"   Column '{col}' exists")
             else:
-                print(f"  ❌ Column '{col}' MISSING")
+                print(f"   Column '{col}' MISSING")
                 return False
         
-        print("\n✅ Package model has trial fields!")
+        print("\n Package model has trial fields!")
         return True
     
     except Exception as e:
-        print(f"\n❌ Error: {str(e)}")
+        print(f"\n Error: {str(e)}")
         return False
     finally:
         db.close()
@@ -76,7 +76,7 @@ def test_package_model():
 
 def test_organization_model():
     """Test Organization model"""
-    print("\n🔍 Testing Organization Model...")
+    print("\n Testing Organization Model...")
     db = SessionLocal()
     
     try:
@@ -91,16 +91,16 @@ def test_organization_model():
         required_columns = ['package_id', 'trial_start_date', 'trial_end_date', 'is_trial_expired']
         for col in required_columns:
             if col in columns:
-                print(f"  ✅ Column '{col}' exists")
+                print(f"   Column '{col}' exists")
             else:
-                print(f"  ❌ Column '{col}' MISSING")
+                print(f"   Column '{col}' MISSING")
                 return False
         
-        print("\n✅ Organization model has package and trial fields!")
+        print("\n Organization model has package and trial fields!")
         return True
     
     except Exception as e:
-        print(f"\n❌ Error: {str(e)}")
+        print(f"\n Error: {str(e)}")
         return False
     finally:
         db.close()
@@ -108,7 +108,7 @@ def test_organization_model():
 
 def test_api_usage_models():
     """Test API Usage models"""
-    print("\n🔍 Testing API Usage Models...")
+    print("\n Testing API Usage Models...")
     db = SessionLocal()
     
     try:
@@ -117,15 +117,15 @@ def test_api_usage_models():
         log_count = db.query(APIUsageLog).count()
         notif_count = db.query(APINotification).count()
         
-        print(f"  ✅ API Quotas table accessible ({quota_count} records)")
-        print(f"  ✅ API Usage Logs table accessible ({log_count} records)")
-        print(f"  ✅ API Notifications table accessible ({notif_count} records)")
+        print(f"   API Quotas table accessible ({quota_count} records)")
+        print(f"   API Usage Logs table accessible ({log_count} records)")
+        print(f"   API Notifications table accessible ({notif_count} records)")
         
-        print("\n✅ API Usage models working!")
+        print("\n API Usage models working!")
         return True
     
     except Exception as e:
-        print(f"\n❌ Error: {str(e)}")
+        print(f"\n Error: {str(e)}")
         return False
     finally:
         db.close()
@@ -133,7 +133,7 @@ def test_api_usage_models():
 
 def test_package_creation():
     """Test creating a package"""
-    print("\n🔍 Testing Package Creation...")
+    print("\n Testing Package Creation...")
     db = SessionLocal()
     
     try:
@@ -158,19 +158,19 @@ def test_package_creation():
         db.commit()
         db.refresh(package)
         
-        print(f"  ✅ Package created with ID: {package.id}")
-        print(f"  ✅ Trial duration: {package.trial_duration_days} days")
-        print(f"  ✅ Is trial: {package.is_trial}")
+        print(f"   Package created with ID: {package.id}")
+        print(f"   Trial duration: {package.trial_duration_days} days")
+        print(f"   Is trial: {package.is_trial}")
         
         # Clean up
         db.delete(package)
         db.commit()
         
-        print("\n✅ Package creation working!")
+        print("\n Package creation working!")
         return True
     
     except Exception as e:
-        print(f"\n❌ Error: {str(e)}")
+        print(f"\n Error: {str(e)}")
         db.rollback()
         return False
     finally:
@@ -179,30 +179,30 @@ def test_package_creation():
 
 def test_imports():
     """Test if all imports work"""
-    print("\n🔍 Testing Imports...")
+    print("\n Testing Imports...")
     
     try:
         from app.services.trial_service import trial_service
-        print("  ✅ trial_service imported")
+        print("   trial_service imported")
         
         from app.services.api_usage_service import api_usage_service
-        print("  ✅ api_usage_service imported")
+        print("   api_usage_service imported")
         
         from app.api.v1 import packages, api_usage, trials
-        print("  ✅ API modules imported")
+        print("   API modules imported")
         
-        print("\n✅ All imports working!")
+        print("\n All imports working!")
         return True
     
     except Exception as e:
-        print(f"\n❌ Import error: {str(e)}")
+        print(f"\n Import error: {str(e)}")
         return False
 
 
 def run_all_tests():
     """Run all tests"""
     print("=" * 60)
-    print("🧪 RUNNING COMPREHENSIVE TESTS")
+    print(" RUNNING COMPREHENSIVE TESTS")
     print("=" * 60)
     
     results = {
@@ -215,14 +215,14 @@ def run_all_tests():
     }
     
     print("\n" + "=" * 60)
-    print("📊 TEST RESULTS")
+    print(" TEST RESULTS")
     print("=" * 60)
     
     passed = 0
     failed = 0
     
     for test_name, result in results.items():
-        status = "✅ PASS" if result else "❌ FAIL"
+        status = " PASS" if result else " FAIL"
         print(f"{status} - {test_name}")
         if result:
             passed += 1
@@ -233,15 +233,15 @@ def run_all_tests():
     print(f"Total: {passed}/{len(results)} tests passed")
     
     if failed == 0:
-        print("\n🎉 ALL TESTS PASSED! System is ready!")
-        print("\n📋 Next Steps:")
+        print("\n ALL TESTS PASSED! System is ready!")
+        print("\n Next Steps:")
         print("1. Start server: uvicorn app.main:app --reload")
         print("2. Seed packages: POST /api/v1/super-admin/packages/seed-defaults")
         print("3. Initialize API quotas: POST /api/v1/super-admin/usage/initialize")
         print("4. Test endpoints using TEST_ALL_FEATURES.md guide")
     else:
-        print(f"\n⚠️  {failed} test(s) failed. Check errors above.")
-        print("\n🔧 Troubleshooting:")
+        print(f"\n  {failed} test(s) failed. Check errors above.")
+        print("\n Troubleshooting:")
         print("1. Run migrations: alembic upgrade head")
         print("2. Check database connection in .env")
         print("3. Verify all model files exist")
@@ -256,7 +256,7 @@ if __name__ == "__main__":
         success = run_all_tests()
         sys.exit(0 if success else 1)
     except Exception as e:
-        print(f"\n💥 Fatal error: {str(e)}")
+        print(f"\n Fatal error: {str(e)}")
         import traceback
         traceback.print_exc()
         sys.exit(1)

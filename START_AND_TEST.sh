@@ -2,7 +2,7 @@
 
 # Start backend and run comprehensive tests
 
-echo "🚀 Starting Oyi Lead Generation Backend..."
+echo " Starting Oyi Lead Generation Backend..."
 echo ""
 
 cd "$(dirname "$0")"
@@ -12,26 +12,26 @@ source venv/bin/activate
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 > logs/uvicorn_test.log 2>&1 &
 UVICORN_PID=$!
 
-echo "✅ Backend started (PID: $UVICORN_PID)"
+echo " Backend started (PID: $UVICORN_PID)"
 echo "⏳ Waiting 5 seconds for startup..."
 sleep 5
 
 # Test if backend is responding
 echo ""
-echo "🧪 Testing Backend Health..."
+echo " Testing Backend Health..."
 curl -s http://localhost:8000/ | head -1
 
 if [ $? -eq 0 ]; then
-    echo "✅ Backend is responding"
+    echo " Backend is responding"
 else
-    echo "❌ Backend not responding"
+    echo " Backend not responding"
     kill $UVICORN_PID 2>/dev/null
     exit 1
 fi
 
 echo ""
 echo "=" * 80
-echo "🧪 RUNNING COMPREHENSIVE TESTS"
+echo " RUNNING COMPREHENSIVE TESTS"
 echo "=" * 80
 echo ""
 
@@ -50,34 +50,34 @@ from app.workers.scraping_tasks import scrape_google_places_task
 from celery.result import AsyncResult
 import requests
 
-print("1️⃣ Database Connection Test...")
+print("1⃣ Database Connection Test...")
 try:
     engine = create_engine(str(settings.DATABASE_URL))
     with Session(engine) as db:
         user = db.query(User).filter(User.email == "vukile@sics.co.za").first()
         if user:
-            print(f"   ✅ Connected - User: {user.email}")
+            print(f"    Connected - User: {user.email}")
             org = user.user_organizations[0].organization
         else:
-            print("   ❌ Test user not found")
+            print("    Test user not found")
             sys.exit(1)
 except Exception as e:
-    print(f"   ❌ Error: {e}")
+    print(f"    Error: {e}")
     sys.exit(1)
 
 print("")
-print("2️⃣ API Health Test...")
+print("2⃣ API Health Test...")
 try:
     response = requests.get("http://192.168.0.145:8000/", timeout=5)
     if response.status_code == 200:
-        print(f"   ✅ API Running: {response.json()}")
+        print(f"    API Running: {response.json()}")
     else:
-        print(f"   ⚠️  Status: {response.status_code}")
+        print(f"     Status: {response.status_code}")
 except Exception as e:
-    print(f"   ❌ Error: {e}")
+    print(f"    Error: {e}")
 
 print("")
-print("3️⃣ CORS Test...")
+print("3⃣ CORS Test...")
 try:
     response = requests.options(
         "http://192.168.0.145:8000/api/v1/leads/",
@@ -86,14 +86,14 @@ try:
     )
     cors = response.headers.get('access-control-allow-origin')
     if cors:
-        print(f"   ✅ CORS Configured: {cors}")
+        print(f"    CORS Configured: {cors}")
     else:
-        print("   ⚠️  CORS header missing")
+        print("     CORS header missing")
 except Exception as e:
-    print(f"   ❌ Error: {e}")
+    print(f"    Error: {e}")
 
 print("")
-print("4️⃣ Lead Generation Test...")
+print("4⃣ Lead Generation Test...")
 print("   Starting scraping task (this takes ~30s)...")
 
 with Session(engine) as db:
@@ -102,7 +102,7 @@ with Session(engine) as db:
         Lead.organization_id == org.id
     ).delete()
     db.commit()
-    print(f"   ✅ Cleared {deleted} old leads")
+    print(f"    Cleared {deleted} old leads")
     
     # Start task
     task = scrape_google_places_task.delay(
@@ -114,7 +114,7 @@ with Session(engine) as db:
         use_apify=True
     )
     
-    print(f"   ✅ Task ID: {task.id[:20]}...")
+    print(f"    Task ID: {task.id[:20]}...")
     
     # Wait for completion
     waited = 0
@@ -123,17 +123,17 @@ with Session(engine) as db:
         
         if result.state == 'SUCCESS':
             task_result = result.result
-            print(f"   ✅ Completed in {waited}s")
-            print(f"   ✅ Created: {task_result.get('leads_created', 0)}")
+            print(f"    Completed in {waited}s")
+            print(f"    Created: {task_result.get('leads_created', 0)}")
             
             db.expire_all()
             leads = db.query(Lead).filter(Lead.organization_id == org.id).all()
             
-            print(f"   ✅ Total in DB: {len(leads)}")
+            print(f"    Total in DB: {len(leads)}")
             
             with_email = sum(1 for l in leads if l.email)
-            print(f"   ✅ With email: {with_email}")
-            print(f"   ✅ Without email: {len(leads) - with_email}")
+            print(f"    With email: {with_email}")
+            print(f"    Without email: {len(leads) - with_email}")
             
             if leads:
                 print("")
@@ -145,17 +145,17 @@ with Session(engine) as db:
             
             break
         elif result.state == 'FAILURE':
-            print(f"   ❌ Failed: {result.result}")
+            print(f"    Failed: {result.result}")
             break
         
         time.sleep(10)
         waited += 10
     
     if waited >= 90:
-        print("   ⏱️  Timeout")
+        print("   ⏱  Timeout")
 
 print("")
-print("5️⃣ API Schema Validation Test...")
+print("5⃣ API Schema Validation Test...")
 try:
     from app.core.security import create_access_token
     
@@ -168,34 +168,34 @@ try:
     
     if response.status_code == 200:
         data = response.json()
-        print(f"   ✅ API returns leads: {data.get('total', 0)} leads")
-        print(f"   ✅ No validation errors")
+        print(f"    API returns leads: {data.get('total', 0)} leads")
+        print(f"    No validation errors")
     else:
         print(f"   Status: {response.status_code}")
 except Exception as e:
-    print(f"   ❌ Error: {e}")
+    print(f"    Error: {e}")
 
 print("")
 print("=" * 80)
-print("✅ ALL TESTS COMPLETE")
+print(" ALL TESTS COMPLETE")
 print("=" * 80)
 print("")
 print("Summary:")
-print("✅ Database: Working")
-print("✅ API: Running")
-print("✅ CORS: Configured")
-print("✅ Lead Generation: Working")
-print("✅ Email Enrichment: Working")
-print("✅ NULL emails: Supported")
-print("✅ API Validation: Fixed")
+print(" Database: Working")
+print(" API: Running")
+print(" CORS: Configured")
+print(" Lead Generation: Working")
+print(" Email Enrichment: Working")
+print(" NULL emails: Supported")
+print(" API Validation: Fixed")
 print("")
-print("🎉 System is fully operational!")
+print(" System is fully operational!")
 
 EOF
 
 echo ""
 echo "=" * 80
-echo "✅ Testing Complete"
+echo " Testing Complete"
 echo "=" * 80
 echo ""
 echo "Backend is running on http://192.168.0.145:8000"

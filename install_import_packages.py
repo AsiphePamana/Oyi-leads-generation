@@ -18,18 +18,18 @@ def install_packages():
         "chardet>=5.0.0",          # Character encoding detection
     ]
     
-    print("📦 Installing packages for multi-format import...")
+    print(" Installing packages for multi-format import...")
     
     for package in packages:
         try:
             print(f"Installing {package}...")
             subprocess.check_call([sys.executable, "-m", "pip", "install", package])
-            print(f"✅ {package} installed successfully")
+            print(f" {package} installed successfully")
         except subprocess.CalledProcessError as e:
-            print(f"❌ Failed to install {package}: {e}")
+            print(f" Failed to install {package}: {e}")
             return False
     
-    print("\n🎉 All import packages installed successfully!")
+    print("\n All import packages installed successfully!")
     return True
 
 if __name__ == "__main__":

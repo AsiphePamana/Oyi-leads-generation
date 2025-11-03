@@ -12,7 +12,7 @@ def fix_campaign_table():
         trans = conn.begin()
         
         try:
-            print("🔧 Fixing campaigns table...")
+            print(" Fixing campaigns table...")
             
             # Check if status column exists
             result = conn.execute(text("""
@@ -24,7 +24,7 @@ def fix_campaign_table():
             has_status = result.fetchone() is not None
             
             if not has_status:
-                print("\n⚠️  Status column missing - adding it back...")
+                print("\n  Status column missing - adding it back...")
                 
                 # Add status column
                 conn.execute(text("""
@@ -32,9 +32,9 @@ def fix_campaign_table():
                     ADD COLUMN status campaignstatus DEFAULT 'draft' NOT NULL
                 """))
                 
-                print("✅ Status column added back to campaigns table")
+                print(" Status column added back to campaigns table")
             else:
-                print("✅ Status column already exists")
+                print(" Status column already exists")
             
             # Verify columns
             result = conn.execute(text("""
@@ -44,16 +44,16 @@ def fix_campaign_table():
                 ORDER BY ordinal_position
             """))
             
-            print("\n📋 Campaigns table columns:")
+            print("\n Campaigns table columns:")
             for row in result:
                 print(f"   - {row[0]}: {row[1]} (default: {row[2]})")
             
             trans.commit()
-            print("\n🎉 Campaigns table fixed successfully!")
+            print("\n Campaigns table fixed successfully!")
             
         except Exception as e:
             trans.rollback()
-            print(f"\n❌ Error: {e}")
+            print(f"\n Error: {e}")
             import traceback
             traceback.print_exc()
             raise

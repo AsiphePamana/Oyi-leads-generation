@@ -191,12 +191,12 @@ export function LeadGeneration() {
               const enriched = data.result.enriched || 0;
               
               setProgressMessage(
-                `✅ Successfully generated ${leadsCreated} new leads! ` +
+                ` Successfully generated ${leadsCreated} new leads! ` +
                 `(${enriched} with emails). Redirecting to Campaigns page...`
               );
               
               // Show success toast
-              setToastMessage(`🎉 Success! Generated ${leadsCreated} new leads with ${enriched} verified emails!`);
+              setToastMessage(` Success! Generated ${leadsCreated} new leads with ${enriched} verified emails!`);
               setToastType('success');
               setShowToast(true);
               
@@ -218,7 +218,7 @@ export function LeadGeneration() {
             setIsGenerating(false);
             
             // Show error toast
-            setToastMessage(`❌ Lead generation failed: ${data.message || 'Unknown error'}`);
+            setToastMessage(` Lead generation failed: ${data.message || 'Unknown error'}`);
             setToastType('error');
             setShowToast(true);
           }
@@ -559,7 +559,7 @@ export function LeadGeneration() {
                       {platform.requires_upgrade && (
                         <div className="mt-3">
                           <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                            🔒 Upgrade Required
+                             Upgrade Required
                           </span>
                           <p className="text-xs text-gray-500 mt-2">
                             Upgrade your plan to access this platform
@@ -569,7 +569,7 @@ export function LeadGeneration() {
                       {platform.available && (
                         <div className="mt-3">
                           <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                            ✓ Available
+                             Available
                           </span>
                         </div>
                       )}

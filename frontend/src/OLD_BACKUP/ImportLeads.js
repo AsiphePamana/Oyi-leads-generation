@@ -209,14 +209,14 @@ const ImportLeads = ({ organizations = [], onImportComplete, onCancel }) => {
   };
 
   const getFileIcon = (filename) => {
-    if (!filename) return '📄';
+    if (!filename) return '';
     const ext = filename.toLowerCase().split('.').pop();
     switch (ext) {
-      case 'csv': return '📊';
+      case 'csv': return '';
       case 'xlsx':
-      case 'xls': return '📈';
-      case 'pdf': return '📕';
-      default: return '📄';
+      case 'xls': return '';
+      case 'pdf': return '';
+      default: return '';
     }
   };
 
@@ -275,12 +275,12 @@ const ImportLeads = ({ organizations = [], onImportComplete, onCancel }) => {
               }}
               className="file-remove"
             >
-              ✕
+              
             </button>
           </div>
         ) : (
           <div className="file-drop-content">
-            <div className="file-drop-icon">📁</div>
+            <div className="file-drop-icon"></div>
             <div className="file-drop-text">
               <strong>Click to upload</strong> or drag and drop
             </div>
@@ -550,7 +550,7 @@ const ImportLeads = ({ organizations = [], onImportComplete, onCancel }) => {
 
           {importProgress.status === 'completed' && (
             <div className="import-complete">
-              <div className="success-icon">✅</div>
+              <div className="success-icon"></div>
               <h4>Import Completed Successfully!</h4>
               <p>
                 {importProgress.imported_count} leads imported successfully

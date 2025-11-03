@@ -18,11 +18,11 @@ def setup_super_admins():
     db = SessionLocal()
     
     print("=" * 60)
-    print("👑 SETTING UP SUPER ADMINS")
+    print(" SETTING UP SUPER ADMINS")
     print("=" * 60)
     
     for email in SUPER_ADMIN_EMAILS:
-        print(f"\n🔍 Checking {email}...")
+        print(f"\n Checking {email}...")
         
         # Check if user exists
         user = db.query(User).filter(User.email == email).first()
@@ -33,12 +33,12 @@ def setup_super_admins():
             user.role = UserRole.SUPER_ADMIN
             db.commit()
             
-            print(f"  ✅ Promoted existing user")
+            print(f"   Promoted existing user")
             print(f"     Old role: {old_role}")
             print(f"     New role: {user.role.value}")
         else:
             # User doesn't exist, create new Super Admin
-            print(f"  ⚠️  User not found. Creating new Super Admin...")
+            print(f"    User not found. Creating new Super Admin...")
             
             # Generate a temporary password (user should change it)
             temp_password = "ChangeMe123!"
@@ -61,39 +61,39 @@ def setup_super_admins():
             db.commit()
             db.refresh(new_user)
             
-            print(f"  ✅ Created new Super Admin")
+            print(f"   Created new Super Admin")
             print(f"     Email: {email}")
             print(f"     Temporary Password: {temp_password}")
-            print(f"     ⚠️  IMPORTANT: Change password after first login!")
+            print(f"       IMPORTANT: Change password after first login!")
     
     db.close()
     
     print("\n" + "=" * 60)
-    print("✅ SUPER ADMIN SETUP COMPLETE!")
+    print(" SUPER ADMIN SETUP COMPLETE!")
     print("=" * 60)
     
     # List all Super Admins
     db = SessionLocal()
     super_admins = db.query(User).filter(User.role == UserRole.SUPER_ADMIN).all()
     
-    print(f"\n📋 Super Admin Users ({len(super_admins)}):")
+    print(f"\n Super Admin Users ({len(super_admins)}):")
     for admin in super_admins:
-        print(f"  👑 {admin.email}")
+        print(f"   {admin.email}")
     
     db.close()
     
-    print("\n🎯 Next Steps:")
+    print("\n Next Steps:")
     print("1. Login with Super Admin credentials")
     print("2. Access package management: GET /api/v1/super-admin/packages")
     print("3. Initialize API quotas: POST /api/v1/super-admin/usage/initialize")
     print("4. Manage trial periods and packages")
     
-    print("\n📖 API Documentation: http://localhost:8000/docs")
+    print("\n API Documentation: http://localhost:8000/docs")
 
 if __name__ == "__main__":
     try:
         setup_super_admins()
     except Exception as e:
-        print(f"\n❌ Error: {str(e)}")
+        print(f"\n Error: {str(e)}")
         import traceback
         traceback.print_exc()

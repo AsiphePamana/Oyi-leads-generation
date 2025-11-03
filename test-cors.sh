@@ -1,6 +1,6 @@
 #!/bin/bash
 
-echo "🧪 TESTING CORS CONFIGURATION"
+echo " TESTING CORS CONFIGURATION"
 echo "================================"
 
 # Test 1: OPTIONS Request (Preflight)
@@ -31,7 +31,7 @@ curl -s http://localhost:8000/health | python3 -m json.tool
 
 echo ""
 echo "================================"
-echo "✅ CORS TEST COMPLETE"
+echo " CORS TEST COMPLETE"
 echo ""
 echo "Expected CORS Headers:"
 echo "  - access-control-allow-origin: *"
@@ -39,5 +39,5 @@ echo "  - access-control-allow-credentials: true"
 echo "  - access-control-allow-methods: *"
 echo "  - access-control-allow-headers: *"
 echo ""
-echo "If you see these headers above, CORS is working! ✅"
+echo "If you see these headers above, CORS is working! "
 echo "================================"

@@ -17,16 +17,16 @@ def test_invitation():
         super_admin = db.query(User).filter(User.email == "asiphe.pamana@sics.co.za").first()
         
         if not super_admin:
-            print("❌ Super admin not found")
+            print(" Super admin not found")
             return
         
-        print(f"✅ Found super admin: {super_admin.email}")
+        print(f" Found super admin: {super_admin.email}")
         
         # Generate invitation
         token = secrets.token_urlsafe(32)
         expires_at = datetime.now(timezone.utc) + timedelta(days=7)
         
-        print(f"✅ Generated token: {token[:20]}...")
+        print(f" Generated token: {token[:20]}...")
         
         # Create invitation - use .value to get the string value
         invitation = Invitation(
@@ -43,7 +43,7 @@ def test_invitation():
             message="Test invitation"
         )
         
-        print("✅ Created invitation object")
+        print(" Created invitation object")
         
         # Set extra_data
         invitation.extra_data = {
@@ -52,24 +52,24 @@ def test_invitation():
             "invited_by_email": super_admin.email
         }
         
-        print("✅ Set extra_data")
+        print(" Set extra_data")
         
         # Add to database
         db.add(invitation)
-        print("✅ Added to session")
+        print(" Added to session")
         
         # Commit
         db.commit()
-        print("✅ Committed to database")
+        print(" Committed to database")
         
         db.refresh(invitation)
-        print(f"✅ SUCCESS! Invitation ID: {invitation.id}")
+        print(f" SUCCESS! Invitation ID: {invitation.id}")
         print(f"   Email: {invitation.email}")
         print(f"   Token: {invitation.token[:20]}...")
         print(f"   Extra data: {invitation.extra_data}")
         
     except Exception as e:
-        print(f"❌ ERROR: {str(e)}")
+        print(f" ERROR: {str(e)}")
         import traceback
         traceback.print_exc()
         db.rollback()

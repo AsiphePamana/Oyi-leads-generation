@@ -19,11 +19,11 @@ def print_header(text):
 
 def print_test(name, status, message=""):
     if status:
-        print(f"{Fore.GREEN}✅ {name}{Style.RESET_ALL}")
+        print(f"{Fore.GREEN} {name}{Style.RESET_ALL}")
         if message:
             print(f"   {Fore.WHITE}{message}{Style.RESET_ALL}")
     else:
-        print(f"{Fore.RED}❌ {name}{Style.RESET_ALL}")
+        print(f"{Fore.RED} {name}{Style.RESET_ALL}")
         if message:
             print(f"   {Fore.YELLOW}{message}{Style.RESET_ALL}")
 
@@ -130,7 +130,7 @@ def check_env_variables():
     return True, message
 
 def main():
-    print_header("🧪 OYI LEAD GENERATION - HEALTH CHECK")
+    print_header(" OYI LEAD GENERATION - HEALTH CHECK")
     
     print(f"{Fore.YELLOW}Testing all services and implementations...{Style.RESET_ALL}\n")
     
@@ -156,7 +156,7 @@ def main():
         time.sleep(0.5)
     
     # Summary
-    print_header("📊 SUMMARY")
+    print_header(" SUMMARY")
     
     passed = sum(results)
     total = len(results)
@@ -166,14 +166,14 @@ def main():
     print(f"Success Rate: {Fore.GREEN}{percentage:.1f}%{Style.RESET_ALL}\n")
     
     if passed == total:
-        print(f"{Fore.GREEN}🎉 ALL SYSTEMS OPERATIONAL!{Style.RESET_ALL}\n")
+        print(f"{Fore.GREEN} ALL SYSTEMS OPERATIONAL!{Style.RESET_ALL}\n")
         print(f"{Fore.WHITE}You can now test the application:{Style.RESET_ALL}")
         print(f"  • Frontend: {Fore.CYAN}http://localhost:5173{Style.RESET_ALL}")
         print(f"  • Backend:  {Fore.CYAN}http://localhost:8000{Style.RESET_ALL}")
         print(f"  • API Docs: {Fore.CYAN}http://localhost:8000/docs{Style.RESET_ALL}\n")
         return 0
     else:
-        print(f"{Fore.RED}⚠️  SOME TESTS FAILED{Style.RESET_ALL}\n")
+        print(f"{Fore.RED}  SOME TESTS FAILED{Style.RESET_ALL}\n")
         print(f"{Fore.YELLOW}Please check the errors above and:{Style.RESET_ALL}")
         print(f"  1. Ensure all services are running")
         print(f"  2. Check .env configuration")

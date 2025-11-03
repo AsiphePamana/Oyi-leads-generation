@@ -11,7 +11,7 @@ password = "Oyintando@33"
 # Test different connection methods
 def test_direct_connection():
     """Test direct connection with psycopg2"""
-    print("🔗 Testing direct psycopg2 connection...")
+    print(" Testing direct psycopg2 connection...")
     
     try:
         conn = psycopg2.connect(
@@ -21,16 +21,16 @@ def test_direct_connection():
             user="postgres",
             password=password
         )
-        print("✅ Direct connection successful!")
+        print(" Direct connection successful!")
         conn.close()
         return True
     except Exception as e:
-        print(f"❌ Direct connection failed: {e}")
+        print(f" Direct connection failed: {e}")
         return False
 
 def test_url_encoded_connection():
     """Test URL encoded connection"""
-    print("\n🔗 Testing URL encoded connection...")
+    print("\n Testing URL encoded connection...")
     
     # Properly encode the password
     encoded_password = quote_plus(password)
@@ -40,25 +40,25 @@ def test_url_encoded_connection():
     
     try:
         conn = psycopg2.connect(connection_string)
-        print("✅ URL encoded connection successful!")
+        print(" URL encoded connection successful!")
         conn.close()
         return connection_string
     except Exception as e:
-        print(f"❌ URL encoded connection failed: {e}")
+        print(f" URL encoded connection failed: {e}")
         return None
 
 def main():
-    print("🚀 Testing Database Connection Methods...\n")
+    print(" Testing Database Connection Methods...\n")
     
     # Test direct connection first
     if test_direct_connection():
         # Test URL encoded connection
         connection_string = test_url_encoded_connection()
         if connection_string:
-            print(f"\n✅ Use this connection string in your config:")
+            print(f"\n Use this connection string in your config:")
             print(f"DATABASE_URL={connection_string}")
     
-    print("\n🏁 Connection tests completed!")
+    print("\n Connection tests completed!")
 
 if __name__ == "__main__":
     main()

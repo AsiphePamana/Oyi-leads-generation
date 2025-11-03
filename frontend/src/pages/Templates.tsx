@@ -204,7 +204,7 @@ export const Templates: React.FC = () => {
                 <Mail className="h-8 w-8 text-blue-600" />
               </div>
               {typeFilter === 'all' && (
-                <div className="mt-2 text-xs text-blue-600 font-medium">✓ Active Filter</div>
+                <div className="mt-2 text-xs text-blue-600 font-medium"> Active Filter</div>
               )}
             </CardContent>
           </Card>
@@ -224,7 +224,7 @@ export const Templates: React.FC = () => {
                 <Mail className="h-8 w-8 text-green-600" />
               </div>
               {typeFilter === 'cold_outreach' && (
-                <div className="mt-2 text-xs text-green-600 font-medium">✓ Active Filter</div>
+                <div className="mt-2 text-xs text-green-600 font-medium"> Active Filter</div>
               )}
             </CardContent>
           </Card>
@@ -244,7 +244,7 @@ export const Templates: React.FC = () => {
                 <Mail className="h-8 w-8 text-purple-600" />
               </div>
               {typeFilter === 'follow_up' && (
-                <div className="mt-2 text-xs text-purple-600 font-medium">✓ Active Filter</div>
+                <div className="mt-2 text-xs text-purple-600 font-medium"> Active Filter</div>
               )}
             </CardContent>
           </Card>
@@ -264,7 +264,7 @@ export const Templates: React.FC = () => {
                 <Mail className="h-8 w-8 text-orange-600" />
               </div>
               {typeFilter === 'meeting_request' && (
-                <div className="mt-2 text-xs text-orange-600 font-medium">✓ Active Filter</div>
+                <div className="mt-2 text-xs text-orange-600 font-medium"> Active Filter</div>
               )}
             </CardContent>
           </Card>

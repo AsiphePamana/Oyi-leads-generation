@@ -17,7 +17,7 @@ def print_header(title):
 
 def print_result(test_name, passed, details=""):
     """Print test result"""
-    status = "✅ PASS" if passed else "❌ FAIL"
+    status = " PASS" if passed else " FAIL"
     print(f"{status} - {test_name}")
     if details:
         for line in details.split('\n'):
@@ -40,7 +40,7 @@ def check_code_implementation(filepath, search_strings, description):
         all_found = True
         for search_str in search_strings:
             found = search_str in content
-            results.append(f"{'✓' if found else '✗'} {search_str[:50]}...")
+            results.append(f"{'' if found else ''} {search_str[:50]}...")
             if not found:
                 all_found = False
         
@@ -70,7 +70,7 @@ def check_service_running(command, service_name):
 
 def test_system_services():
     """Test 1: System Services"""
-    print_header("🔧 TEST 1: SYSTEM SERVICES")
+    print_header(" TEST 1: SYSTEM SERVICES")
     
     results = []
     
@@ -111,7 +111,7 @@ def test_system_services():
 
 def test_email_service_implementation():
     """Test 2: User-Specific SMTP Implementation"""
-    print_header("📧 TEST 2: USER-SPECIFIC SMTP IMPLEMENTATION")
+    print_header(" TEST 2: USER-SPECIFIC SMTP IMPLEMENTATION")
     
     filepath = "app/services/email_service.py"
     
@@ -128,7 +128,7 @@ def test_email_service_implementation():
 
 def test_email_tasks_implementation():
     """Test 3: Email Tasks Use User SMTP"""
-    print_header("✉️  TEST 3: EMAIL TASKS USE USER SMTP")
+    print_header("  TEST 3: EMAIL TASKS USE USER SMTP")
     
     filepath = "app/workers/email_tasks.py"
     
@@ -142,7 +142,7 @@ def test_email_tasks_implementation():
 
 def test_campaign_deletion_fix():
     """Test 4: Campaign Deletion Fix"""
-    print_header("🗑️  TEST 4: CAMPAIGN DELETION FIX")
+    print_header("  TEST 4: CAMPAIGN DELETION FIX")
     
     filepath = "app/api/v1/campaigns.py"
     
@@ -167,7 +167,7 @@ def test_campaign_deletion_fix():
 
 def test_package_quota_enforcement():
     """Test 5: Package Quota Enforcement"""
-    print_header("📦 TEST 5: PACKAGE QUOTA ENFORCEMENT")
+    print_header(" TEST 5: PACKAGE QUOTA ENFORCEMENT")
     
     filepath = "app/api/v1/campaigns.py"
     
@@ -184,7 +184,7 @@ def test_package_quota_enforcement():
 
 def test_followups_table():
     """Test 6: Followups Table Creation"""
-    print_header("📋 TEST 6: FOLLOWUPS TABLE")
+    print_header(" TEST 6: FOLLOWUPS TABLE")
     
     # Check if followups model exists
     filepath = "app/models/followup.py"
@@ -203,7 +203,7 @@ def test_followups_table():
 
 def test_celery_task_fix():
     """Test 7: Celery Task Blocking Fix"""
-    print_header("⚙️  TEST 7: CELERY TASK BLOCKING FIX")
+    print_header("  TEST 7: CELERY TASK BLOCKING FIX")
     
     filepath = "app/workers/email_tasks.py"
     
@@ -215,7 +215,7 @@ def test_celery_task_fix():
         has_blocking_call = "task_result.get(" in content
         fixed = not has_blocking_call
         
-        details = "✓ Blocking call removed" if fixed else "✗ Still has task_result.get()"
+        details = " Blocking call removed" if fixed else " Still has task_result.get()"
         print_result("Task blocking issue fixed", fixed, details)
         return fixed
     except Exception as e:
@@ -224,7 +224,7 @@ def test_celery_task_fix():
 
 def test_database_connection():
     """Test 8: Database Connection"""
-    print_header("🗄️  TEST 8: DATABASE CONNECTION")
+    print_header("  TEST 8: DATABASE CONNECTION")
     
     try:
         # Try to import and connect
@@ -254,7 +254,7 @@ def test_database_connection():
 
 def test_frontend_integration():
     """Test 9: Frontend Integration"""
-    print_header("🎨 TEST 9: FRONTEND INTEGRATION")
+    print_header(" TEST 9: FRONTEND INTEGRATION")
     
     # Check if toast notifications are installed
     filepath = "frontend/package.json"
@@ -274,9 +274,9 @@ def test_frontend_integration():
 
 def run_all_tests():
     """Run all tests and generate report"""
-    print("\n" + "🧪"*35)
+    print("\n" + ""*35)
     print("  FINAL IMPLEMENTATION TEST - ALL FEATURES")
-    print("🧪"*35)
+    print(""*35)
     print(f"\nTimestamp: {subprocess.run(['date'], capture_output=True, text=True).stdout.strip()}")
     print(f"Working Directory: {os.getcwd()}")
     
@@ -294,34 +294,34 @@ def run_all_tests():
     results["Frontend Integration"] = test_frontend_integration()
     
     # Summary
-    print_header("📊 TEST SUMMARY")
+    print_header(" TEST SUMMARY")
     
     total = len(results)
     passed = sum(1 for v in results.values() if v)
     failed = total - passed
     
     print(f"\nTotal Tests: {total}")
-    print(f"Passed: {passed} ✅")
-    print(f"Failed: {failed} ❌")
+    print(f"Passed: {passed} ")
+    print(f"Failed: {failed} ")
     print(f"Success Rate: {(passed/total)*100:.1f}%\n")
     
     print("Detailed Results:")
     for test_name, result in results.items():
-        status = "✅ PASS" if result else "❌ FAIL"
+        status = " PASS" if result else " FAIL"
         print(f"  {status} - {test_name}")
     
     # Overall status
     print("\n" + "="*70)
     if passed == total:
-        print("  🎉 ALL TESTS PASSED! SYSTEM READY FOR PRODUCTION!")
+        print("   ALL TESTS PASSED! SYSTEM READY FOR PRODUCTION!")
     elif passed >= total * 0.8:
-        print("  ⚠️  MOST TESTS PASSED - MINOR ISSUES TO FIX")
+        print("    MOST TESTS PASSED - MINOR ISSUES TO FIX")
     else:
-        print("  ❌ MULTIPLE FAILURES - REVIEW REQUIRED")
+        print("   MULTIPLE FAILURES - REVIEW REQUIRED")
     print("="*70)
     
     # Recommendations
-    print("\n📋 RECOMMENDATIONS:")
+    print("\n RECOMMENDATIONS:")
     if not results["System Services"]:
         print("  - Start all required services (Backend, Redis, Celery)")
     if not results["Database Connection"]:
@@ -330,11 +330,11 @@ def run_all_tests():
         print("  - Install frontend dependencies (npm install)")
     
     if passed == total:
-        print("  ✅ All implementations verified!")
-        print("  ✅ System ready for manual testing")
-        print("  ✅ Follow MANUAL_TEST_GUIDE.md for UI testing")
+        print("   All implementations verified!")
+        print("   System ready for manual testing")
+        print("   Follow MANUAL_TEST_GUIDE.md for UI testing")
     
-    print("\n📝 Documentation:")
+    print("\n Documentation:")
     print("  - MANUAL_TEST_GUIDE.md - Manual testing instructions")
     print("  - USER_SMTP_IMPLEMENTATION_COMPLETE.md - SMTP details")
     print("  - check_system_status.sh - Quick status check")
@@ -346,10 +346,10 @@ if __name__ == "__main__":
         success = run_all_tests()
         sys.exit(0 if success else 1)
     except KeyboardInterrupt:
-        print("\n\n⚠️  Test interrupted by user")
+        print("\n\n  Test interrupted by user")
         sys.exit(1)
     except Exception as e:
-        print(f"\n\n❌ Test suite error: {e}")
+        print(f"\n\n Test suite error: {e}")
         import traceback
         traceback.print_exc()
         sys.exit(1)

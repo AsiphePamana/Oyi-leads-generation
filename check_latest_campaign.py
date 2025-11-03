@@ -17,7 +17,7 @@ print("=" * 70)
 latest = db.query(Campaign).order_by(desc(Campaign.created_at)).first()
 
 if latest:
-    print(f"\n📧 LATEST CAMPAIGN:")
+    print(f"\n LATEST CAMPAIGN:")
     print(f"   ID: {latest.id}")
     print(f"   Name: {latest.name}")
     print(f"   Status: {latest.status}")
@@ -31,11 +31,11 @@ if latest:
     
     # Check email sends
     email_sends = db.query(EmailSend).filter(EmailSend.campaign_id == latest.id).all()
-    print(f"\n📨 EMAIL SEND RECORDS: {len(email_sends)}")
+    print(f"\n EMAIL SEND RECORDS: {len(email_sends)}")
     for es in email_sends:
         print(f"   - To: {es.recipient_email}, Status: {es.status}")
 else:
-    print("\n❌ No campaigns found!")
+    print("\n No campaigns found!")
 
 db.close()
 

@@ -12,7 +12,7 @@ def update_env_file(key: str, value: str):
     env_path = Path(__file__).parent.parent / '.env'
     
     if not env_path.exists():
-        print(f"❌ .env file not found at {env_path}")
+        print(f" .env file not found at {env_path}")
         return False
     
     # Read current content
@@ -38,7 +38,7 @@ def update_env_file(key: str, value: str):
 def configure_smtp():
     """Configure SMTP settings"""
     print("\n" + "="*60)
-    print("📧 SMTP EMAIL CONFIGURATION")
+    print(" SMTP EMAIL CONFIGURATION")
     print("="*60)
     
     print("\nChoose your email provider:")
@@ -51,12 +51,12 @@ def configure_smtp():
     choice = input("\nEnter choice (1-5): ").strip()
     
     if choice == '5':
-        print("⏭️  Skipping SMTP configuration")
+        print("⏭  Skipping SMTP configuration")
         return
     
     if choice == '1':
         # Gmail
-        print("\n📝 Gmail Configuration:")
+        print("\n Gmail Configuration:")
         print("   1. Go to: https://myaccount.google.com/apppasswords")
         print("   2. Generate an App Password")
         print("   3. Enter details below:\n")
@@ -74,11 +74,11 @@ def configure_smtp():
         update_env_file('EMAIL_FROM_ADDRESS', email)
         update_env_file('EMAIL_REPLY_TO', email)
         
-        print(f"\n✅ Gmail SMTP configured for: {email}")
+        print(f"\n Gmail SMTP configured for: {email}")
     
     elif choice == '2':
         # SendGrid
-        print("\n📝 SendGrid Configuration:")
+        print("\n SendGrid Configuration:")
         api_key = input("SendGrid API Key: ").strip()
         from_email = input("From email address: ").strip()
         
@@ -90,11 +90,11 @@ def configure_smtp():
         update_env_file('SMTP_USE_SSL', 'false')
         update_env_file('EMAIL_FROM_ADDRESS', from_email)
         
-        print(f"\n✅ SendGrid SMTP configured")
+        print(f"\n SendGrid SMTP configured")
     
     elif choice == '3':
         # Mailgun
-        print("\n📝 Mailgun Configuration:")
+        print("\n Mailgun Configuration:")
         smtp_user = input("SMTP Username: ").strip()
         smtp_pass = input("SMTP Password: ").strip()
         from_email = input("From email address: ").strip()
@@ -106,11 +106,11 @@ def configure_smtp():
         update_env_file('SMTP_USE_TLS', 'true')
         update_env_file('EMAIL_FROM_ADDRESS', from_email)
         
-        print(f"\n✅ Mailgun SMTP configured")
+        print(f"\n Mailgun SMTP configured")
     
     elif choice == '4':
         # Custom
-        print("\n📝 Custom SMTP Configuration:")
+        print("\n Custom SMTP Configuration:")
         host = input("SMTP Host: ").strip()
         port = input("SMTP Port (usually 587): ").strip()
         username = input("SMTP Username: ").strip()
@@ -123,12 +123,12 @@ def configure_smtp():
         update_env_file('SMTP_PASSWORD', password)
         update_env_file('SMTP_USE_TLS', 'true' if use_tls else 'false')
         
-        print(f"\n✅ Custom SMTP configured")
+        print(f"\n Custom SMTP configured")
 
 def configure_openai():
     """Configure OpenAI API"""
     print("\n" + "="*60)
-    print("🤖 OPENAI API CONFIGURATION")
+    print(" OPENAI API CONFIGURATION")
     print("="*60)
     
     print("\nTo get your OpenAI API key:")
@@ -139,25 +139,25 @@ def configure_openai():
     
     skip = input("Skip OpenAI configuration? (y/n): ").strip().lower()
     if skip == 'y':
-        print("⏭️  Skipping OpenAI configuration")
+        print("⏭  Skipping OpenAI configuration")
         return
     
     api_key = input("OpenAI API Key (sk-...): ").strip()
     
     if not api_key.startswith('sk-'):
-        print("⚠️  Warning: API key should start with 'sk-'")
+        print("  Warning: API key should start with 'sk-'")
         confirm = input("Continue anyway? (y/n): ").strip().lower()
         if confirm != 'y':
-            print("❌ Cancelled")
+            print(" Cancelled")
             return
     
     update_env_file('OPENAI_API_KEY', api_key)
-    print("\n✅ OpenAI API key configured")
+    print("\n OpenAI API key configured")
 
 def test_smtp():
     """Test SMTP connection"""
     print("\n" + "="*60)
-    print("🧪 TESTING SMTP CONNECTION")
+    print(" TESTING SMTP CONNECTION")
     print("="*60)
     
     test = input("\nDo you want to send a test email? (y/n): ").strip().lower()
@@ -166,7 +166,7 @@ def test_smtp():
     
     to_email = input("Send test email to: ").strip()
     
-    print("\n🔄 Sending test email...")
+    print("\n Sending test email...")
     print("   (This will use the configured SMTP settings)")
     
     # Import here to avoid issues if not configured
@@ -188,7 +188,7 @@ def test_smtp():
         body = """
         <html>
         <body>
-            <h2>✅ SMTP Configuration Successful!</h2>
+            <h2> SMTP Configuration Successful!</h2>
             <p>This is a test email from your Oyi Lead Generation system.</p>
             <p>Your email configuration is working correctly.</p>
             <br>
@@ -206,16 +206,16 @@ def test_smtp():
         server.send_message(msg)
         server.quit()
         
-        print(f"\n✅ Test email sent successfully to {to_email}!")
+        print(f"\n Test email sent successfully to {to_email}!")
         print("   Check your inbox (and spam folder)")
         
     except Exception as e:
-        print(f"\n❌ Failed to send test email: {e}")
+        print(f"\n Failed to send test email: {e}")
         print("   Please check your SMTP credentials")
 
 def main():
     print("\n" + "="*60)
-    print("🚀 OYI LEAD GENERATOR - SERVICE CONFIGURATION")
+    print(" OYI LEAD GENERATOR - SERVICE CONFIGURATION")
     print("="*60)
     
     print("\nThis script will help you configure:")
@@ -234,13 +234,13 @@ def main():
     test_smtp()
     
     print("\n" + "="*60)
-    print("✅ CONFIGURATION COMPLETE!")
+    print(" CONFIGURATION COMPLETE!")
     print("="*60)
-    print("\n📝 Next steps:")
+    print("\n Next steps:")
     print("   1. Restart the backend server to load new settings")
     print("   2. Test email campaigns in the dashboard")
     print("   3. Test AI email generation")
-    print("\n🔄 To restart backend:")
+    print("\n To restart backend:")
     print("   pkill -f uvicorn && uvicorn app.main:app --reload")
     print("\n")
 

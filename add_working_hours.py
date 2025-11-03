@@ -18,12 +18,12 @@ def add_working_hours_column():
             if result.fetchone() is None:
                 # Column doesn't exist, add it
                 conn.execute(text("ALTER TABLE users ADD COLUMN working_hours TEXT"))
-                print("✅ working_hours column added successfully!")
+                print(" working_hours column added successfully!")
             else:
-                print("✅ working_hours column already exists!")
+                print(" working_hours column already exists!")
                 
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         raise
 
 if __name__ == "__main__":

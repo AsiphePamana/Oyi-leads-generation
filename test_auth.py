@@ -9,7 +9,7 @@ BASE_URL = "http://localhost:8000"
 
 def test_registration():
     """Test user registration"""
-    print("🧪 Testing User Registration...")
+    print(" Testing User Registration...")
     
     user_data = {
         "email": "test@example.com",
@@ -23,22 +23,22 @@ def test_registration():
         print(f"Response: {response.json()}")
         
         if response.status_code == 200:
-            print("✅ Registration successful!")
+            print(" Registration successful!")
             return True
         elif response.status_code == 400 and "Email already registered" in response.json().get("detail", ""):
-            print("✅ User already exists (expected)!")
+            print(" User already exists (expected)!")
             return True
         else:
-            print("❌ Registration failed!")
+            print(" Registration failed!")
             return False
             
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         return False
 
 def test_login():
     """Test user login"""
-    print("\n🧪 Testing User Login...")
+    print("\n Testing User Login...")
     
     login_data = {
         "email": "test@example.com",
@@ -51,20 +51,20 @@ def test_login():
         print(f"Response: {response.json()}")
         
         if response.status_code == 200:
-            print("✅ Login successful!")
+            print(" Login successful!")
             token = response.json().get("access_token")
             return token
         else:
-            print("❌ Login failed!")
+            print(" Login failed!")
             return None
             
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         return None
 
 def test_protected_endpoint(token):
     """Test protected endpoint"""
-    print("\n🧪 Testing Protected Endpoint...")
+    print("\n Testing Protected Endpoint...")
     
     headers = {"Authorization": f"Bearer {token}"}
     
@@ -74,18 +74,18 @@ def test_protected_endpoint(token):
         print(f"Response: {response.json()}")
         
         if response.status_code == 200:
-            print("✅ Protected endpoint access successful!")
+            print(" Protected endpoint access successful!")
             return True
         else:
-            print("❌ Protected endpoint access failed!")
+            print(" Protected endpoint access failed!")
             return False
             
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         return False
 
 def main():
-    print("🚀 Starting Authentication System Tests...\n")
+    print(" Starting Authentication System Tests...\n")
     
     # Test registration
     if test_registration():
@@ -95,7 +95,7 @@ def main():
             # Test protected endpoint
             test_protected_endpoint(token)
     
-    print("\n🏁 Tests completed!")
+    print("\n Tests completed!")
 
 if __name__ == "__main__":
     main()

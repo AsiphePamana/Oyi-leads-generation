@@ -21,10 +21,10 @@ def login():
     )
     if response.status_code == 200:
         token = response.json()["access_token"]
-        print("✅ Login successful")
+        print(" Login successful")
         return token
     else:
-        print(f"❌ Login failed: {response.text}")
+        print(f" Login failed: {response.text}")
         return None
 
 def get_organization(token):
@@ -37,18 +37,18 @@ def get_organization(token):
         if orgs:
             org_id = orgs[0]["id"]
             org_name = orgs[0]["name"]
-            print(f"✅ Organization found: {org_name} (ID: {org_id})")
+            print(f" Organization found: {org_name} (ID: {org_id})")
             return org_id
         else:
-            print("❌ No organizations found")
+            print(" No organizations found")
             return None
     else:
-        print(f"❌ Failed to get organizations: {response.text}")
+        print(f" Failed to get organizations: {response.text}")
         return None
 
 def test_list_members(token, org_id):
     """Test listing organization members"""
-    print("\n📋 Testing: List Members")
+    print("\n Testing: List Members")
     headers = {"Authorization": f"Bearer {token}"}
     response = requests.get(
         f"{BASE_URL}/team/organizations/{org_id}/members",
@@ -57,17 +57,17 @@ def test_list_members(token, org_id):
     
     if response.status_code == 200:
         data = response.json()
-        print(f"✅ Success: Found {data['count']} members")
+        print(f" Success: Found {data['count']} members")
         for member in data['members']:
             print(f"   - {member['email']} ({member['role']})")
         return True
     else:
-        print(f"❌ Failed: {response.text}")
+        print(f" Failed: {response.text}")
         return False
 
 def test_export_members(token, org_id):
     """Test exporting members to CSV"""
-    print("\n📤 Testing: Export Members")
+    print("\n Testing: Export Members")
     headers = {"Authorization": f"Bearer {token}"}
     response = requests.get(
         f"{BASE_URL}/team/organizations/{org_id}/members/export",
@@ -79,21 +79,21 @@ def test_export_members(token, org_id):
         csv_content = response.text
         reader = csv.DictReader(io.StringIO(csv_content))
         rows = list(reader)
-        print(f"✅ Success: Exported {len(rows)} members")
+        print(f" Success: Exported {len(rows)} members")
         print(f"   Columns: {', '.join(reader.fieldnames)}")
         
         # Save to file
         with open('exported_members.csv', 'w') as f:
             f.write(csv_content)
-        print("   📁 Saved to: exported_members.csv")
+        print("    Saved to: exported_members.csv")
         return True
     else:
-        print(f"❌ Failed: {response.text}")
+        print(f" Failed: {response.text}")
         return False
 
 def test_download_template(token, org_id):
     """Test downloading import template"""
-    print("\n📄 Testing: Download Template")
+    print("\n Testing: Download Template")
     headers = {"Authorization": f"Bearer {token}"}
     response = requests.get(
         f"{BASE_URL}/team/organizations/{org_id}/members/template",
@@ -102,21 +102,21 @@ def test_download_template(token, org_id):
     
     if response.status_code == 200:
         csv_content = response.text
-        print("✅ Success: Template downloaded")
+        print(" Success: Template downloaded")
         print(f"   Content preview:\n{csv_content[:200]}...")
         
         # Save to file
         with open('import_template.csv', 'w') as f:
             f.write(csv_content)
-        print("   📁 Saved to: import_template.csv")
+        print("    Saved to: import_template.csv")
         return True
     else:
-        print(f"❌ Failed: {response.text}")
+        print(f" Failed: {response.text}")
         return False
 
 def test_import_members(token, org_id):
     """Test importing members from CSV"""
-    print("\n📥 Testing: Import Members")
+    print("\n Testing: Import Members")
     
     # Create test CSV
     csv_content = """Email,First Name,Last Name,Role
@@ -141,52 +141,52 @@ invalid-email,Bad,User,member
     
     if response.status_code == 200:
         data = response.json()
-        print("✅ Success: Import completed")
+        print(" Success: Import completed")
         print(f"   Message: {data['message']}")
         
         results = data['results']
-        print(f"\n   📊 Results:")
+        print(f"\n    Results:")
         print(f"      Total processed: {results['total_processed']}")
         print(f"      Success: {len(results['success'])}")
         print(f"      Failed: {len(results['failed'])}")
         print(f"      Skipped: {len(results['skipped'])}")
         
         if results['success']:
-            print(f"\n   ✅ Successful:")
+            print(f"\n    Successful:")
             for item in results['success']:
                 print(f"      - {item['email']}: {item['action']}")
         
         if results['failed']:
-            print(f"\n   ❌ Failed:")
+            print(f"\n    Failed:")
             for item in results['failed']:
                 print(f"      - {item['email']}: {item['reason']}")
         
         if results['skipped']:
-            print(f"\n   ⏭️  Skipped:")
+            print(f"\n   ⏭  Skipped:")
             for item in results['skipped']:
                 print(f"      - {item['email']}: {item['reason']}")
         
         return True
     else:
-        print(f"❌ Failed: {response.text}")
+        print(f" Failed: {response.text}")
         return False
 
 def main():
     """Run all tests"""
     print("=" * 70)
-    print("🧪 IMPORT/EXPORT API TESTS")
+    print(" IMPORT/EXPORT API TESTS")
     print("=" * 70)
     
     # Login
     token = login()
     if not token:
-        print("\n❌ Cannot proceed without authentication")
+        print("\n Cannot proceed without authentication")
         return
     
     # Get organization
     org_id = get_organization(token)
     if not org_id:
-        print("\n❌ Cannot proceed without organization")
+        print("\n Cannot proceed without organization")
         return
     
     # Run tests
@@ -199,22 +199,22 @@ def main():
     
     # Summary
     print("\n" + "=" * 70)
-    print("📊 TEST SUMMARY")
+    print(" TEST SUMMARY")
     print("=" * 70)
     
     passed = sum(1 for v in results.values() if v)
     total = len(results)
     
     for test_name, result in results.items():
-        status = "✅ PASS" if result else "❌ FAIL"
+        status = " PASS" if result else " FAIL"
         print(f"{status} - {test_name}")
     
-    print(f"\n🎯 Results: {passed}/{total} tests passed")
+    print(f"\n Results: {passed}/{total} tests passed")
     
     if passed == total:
-        print("✅ All tests passed!")
+        print(" All tests passed!")
     else:
-        print(f"⚠️  {total - passed} test(s) failed")
+        print(f"  {total - passed} test(s) failed")
 
 if __name__ == "__main__":
     main()

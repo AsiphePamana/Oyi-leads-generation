@@ -25,22 +25,22 @@ def main():
         billy = db.query(User).filter(User.email == "billy@sics.co.za").first()
         
         if not billy:
-            print("\n❌ Billy not found!")
+            print("\n Billy not found!")
             return
         
-        print(f"\n✅ Found: {billy.email} (ID: {billy.id})")
+        print(f"\n Found: {billy.email} (ID: {billy.id})")
         
         # Show SMTP config
-        print(f"\n📧 Billy's SMTP:")
+        print(f"\n Billy's SMTP:")
         print(f"   Host: {billy.smtp_host}")
         print(f"   Username: {billy.smtp_username}")
         print(f"   From: {billy.email_from_name} <{billy.email_from_address}>")
-        print(f"   Password: {'✓ Configured' if billy.smtp_password else '❌ Missing'}")
+        print(f"   Password: {' Configured' if billy.smtp_password else ' Missing'}")
         
         # Test recipient
         test_email = "asiphe.pamana@sics.co.za"  # Send to Asiphe to verify
         
-        print(f"\n📨 Sending test invitation...")
+        print(f"\n Sending test invitation...")
         print(f"   From: Billy (via {billy.smtp_username})")
         print(f"   To: {test_email}")
         
@@ -60,22 +60,22 @@ def main():
         print(f"=" * 70)
         
         if success:
-            print(f"\n✅ SUCCESS! Invitation sent")
-            print(f"\n📬 Check: {test_email}")
+            print(f"\n SUCCESS! Invitation sent")
+            print(f"\n Check: {test_email}")
             print(f"\nExpected Email Details:")
             print(f"  From: {billy.email_from_address}")
             print(f"  From Name: {billy.email_from_name}")
             print(f"  Subject: Invitation to join Billy's Test Organization")
             print(f"  Body: Contains invitation link and Billy's message")
-            print(f"\n🎯 This proves invitations use SENDER's SMTP, not system SMTP!")
+            print(f"\n This proves invitations use SENDER's SMTP, not system SMTP!")
         else:
-            print(f"\n❌ FAILED to send invitation")
+            print(f"\n FAILED to send invitation")
             print(f"   Check backend logs for error details")
         
         print(f"\n" + "=" * 70)
         
     except Exception as e:
-        print(f"\n❌ Error: {e}")
+        print(f"\n Error: {e}")
         import traceback
         traceback.print_exc()
     

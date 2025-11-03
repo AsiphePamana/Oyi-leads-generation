@@ -22,7 +22,7 @@ stuck_campaigns = db.query(Campaign).filter(
     Campaign.total_recipients > 0
 ).all()
 
-print(f"\n📊 Found {len(stuck_campaigns)} campaigns stuck in RUNNING status:\n")
+print(f"\n Found {len(stuck_campaigns)} campaigns stuck in RUNNING status:\n")
 
 fixed_count = 0
 
@@ -36,7 +36,7 @@ for campaign in stuck_campaigns:
     campaign.status = CampaignStatus.COMPLETED
     campaign.completed_at = datetime.now(timezone.utc)
     
-    print(f"   ✅ Marked as COMPLETED")
+    print(f"    Marked as COMPLETED")
     print(f"   Completed at: {campaign.completed_at}")
     print()
     
@@ -45,11 +45,11 @@ for campaign in stuck_campaigns:
 if fixed_count > 0:
     db.commit()
     print("=" * 70)
-    print(f"✅ Fixed {fixed_count} campaigns!")
+    print(f" Fixed {fixed_count} campaigns!")
     print("=" * 70)
 else:
     print("=" * 70)
-    print("✅ No stuck campaigns found - all good!")
+    print(" No stuck campaigns found - all good!")
     print("=" * 70)
 
 db.close()

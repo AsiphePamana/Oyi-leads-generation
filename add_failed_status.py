@@ -14,9 +14,9 @@ with engine.connect() as conn:
     try:
         conn.execute(text("ALTER TYPE campaignstatus ADD VALUE 'FAILED'"))
         conn.commit()
-        print("✅ FAILED status added successfully!")
+        print(" FAILED status added successfully!")
     except Exception as e:
         if "already exists" in str(e):
-            print("✅ FAILED status already exists")
+            print(" FAILED status already exists")
         else:
-            print(f"❌ Error: {e}")
+            print(f" Error: {e}")

@@ -9,7 +9,7 @@ sys.path.append(str(Path(__file__).parent.parent))
 
 def verify_api_routes():
     """Verify all new API routes are registered"""
-    print("🔍 Verifying API Routes Registration...")
+    print(" Verifying API Routes Registration...")
     print()
     
     try:
@@ -37,13 +37,13 @@ def verify_api_routes():
             '/api/v1/notifications/mark-all-read',
         ]
         
-        print("📋 Checking API Routes:")
+        print(" Checking API Routes:")
         all_registered = True
         
         for expected in expected_routes:
             # Check if route exists (exact match or parameterized match)
             exists = any(expected in route or route in expected for route in routes)
-            status = "✅" if exists else "❌"
+            status = "" if exists else ""
             print(f"  {status} {expected}")
             
             if not exists:
@@ -53,17 +53,17 @@ def verify_api_routes():
         print("=" * 60)
         
         if all_registered:
-            print("✅ ALL API ROUTES REGISTERED SUCCESSFULLY!")
+            print(" ALL API ROUTES REGISTERED SUCCESSFULLY!")
             print(f"Total routes in API: {len(routes)}")
             print("=" * 60)
             return True
         else:
-            print("❌ SOME API ROUTES ARE MISSING!")
+            print(" SOME API ROUTES ARE MISSING!")
             print("=" * 60)
             return False
             
     except Exception as e:
-        print(f"❌ Error verifying routes: {e}")
+        print(f" Error verifying routes: {e}")
         return False
 
 

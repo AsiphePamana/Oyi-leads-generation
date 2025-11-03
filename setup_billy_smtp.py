@@ -24,14 +24,14 @@ def main():
         billy = db.query(User).filter(User.email == "billy@sics.co.za").first()
         
         if not billy:
-            print("\n❌ Billy's account not found: billy@sics.co.za")
+            print("\n Billy's account not found: billy@sics.co.za")
             print("   Create the account first")
             return
         
-        print(f"\n✅ Found user: {billy.email} (ID: {billy.id})")
+        print(f"\n Found user: {billy.email} (ID: {billy.id})")
         
         # Show current settings
-        print(f"\n📧 Current SMTP Settings:")
+        print(f"\n Current SMTP Settings:")
         print(f"   Host: {billy.smtp_host or '[NOT SET]'}")
         print(f"   Port: {billy.smtp_port or '[NOT SET]'}")
         print(f"   Username: {billy.smtp_username or '[NOT SET]'}")
@@ -40,17 +40,17 @@ def main():
         print(f"   From Email: {billy.email_from_address or '[NOT SET]'}")
         
         # Get password
-        print(f"\n🔐 Enter Billy's SMTP Password:")
+        print(f"\n Enter Billy's SMTP Password:")
         print(f"   Email: billy@sics.co.za")
         print(f"   Host: mail.sics.co.za")
         password = input("   Password: ").strip()
         
         if not password:
-            print("\n❌ No password provided. Cancelled.")
+            print("\n No password provided. Cancelled.")
             return
         
         # Update SMTP settings
-        print(f"\n📝 Updating SMTP settings...")
+        print(f"\n Updating SMTP settings...")
         
         billy.smtp_host = "mail.sics.co.za"
         billy.smtp_port = 587
@@ -64,10 +64,10 @@ def main():
         db.commit()
         db.refresh(billy)
         
-        print(f"\n✅ SMTP configured successfully!")
+        print(f"\n SMTP configured successfully!")
         
         # Verify
-        print(f"\n🔍 Verification:")
+        print(f"\n Verification:")
         print(f"   Host: {billy.smtp_host}")
         print(f"   Port: {billy.smtp_port}")
         print(f"   Username: {billy.smtp_username}")
@@ -83,7 +83,7 @@ def main():
         print(f"\n" + "=" * 70)
         
     except Exception as e:
-        print(f"\n❌ Error: {e}")
+        print(f"\n Error: {e}")
         import traceback
         traceback.print_exc()
         db.rollback()

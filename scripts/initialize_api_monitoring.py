@@ -21,12 +21,12 @@ def init_db():
     """Create tables"""
     print("Creating database tables...")
     Base.metadata.create_all(bind=engine)
-    print("✅ Tables created successfully")
+    print(" Tables created successfully")
 
 def initialize_api_quotas(db: Session):
     """Initialize API quotas from environment variables"""
     
-    print("\n🔧 Initializing API quotas from environment...")
+    print("\n Initializing API quotas from environment...")
     
     # Configuration for each API provider
     providers_config = [
@@ -93,7 +93,7 @@ def initialize_api_quotas(db: Session):
                 is_active=is_configured,
             )
             db.add(quota)
-            print(f"  ✅ Created quota for {provider.value} {'✓ Configured' if is_configured else '✗ Not configured'}")
+            print(f"   Created quota for {provider.value} {' Configured' if is_configured else ' Not configured'}")
         else:
             # Update existing quota
             quota.api_key = api_key or f"not_configured_{provider.value}"
@@ -101,10 +101,10 @@ def initialize_api_quotas(db: Session):
             quota.daily_limit = config.get("daily_limit")
             quota.is_active = is_configured
             quota.notify_at_percentage = config.get("notify_at_percentage", 80)
-            print(f"  ✅ Updated quota for {provider.value} {'✓ Configured' if is_configured else '✗ Not configured'}")
+            print(f"   Updated quota for {provider.value} {' Configured' if is_configured else ' Not configured'}")
     
     db.commit()
-    print("\n✅ API quotas initialized successfully!")
+    print("\n API quotas initialized successfully!")
 
 def display_summary(db: Session):
     """Display summary of configured APIs"""
@@ -116,22 +116,22 @@ def display_summary(db: Session):
     
     configured_count = sum(1 for q in quotas if q.is_active)
     
-    print(f"\n📊 Total API Services: {len(quotas)}")
-    print(f"✅ Configured: {configured_count}")
-    print(f"⚠️  Not Configured: {len(quotas) - configured_count}")
+    print(f"\n Total API Services: {len(quotas)}")
+    print(f" Configured: {configured_count}")
+    print(f"  Not Configured: {len(quotas) - configured_count}")
     
     print("\n" + "-"*60)
     print(f"{'Provider':<25} {'Status':<15} {'Monthly Limit':<15}")
     print("-"*60)
     
     for quota in quotas:
-        status = "✓ Active" if quota.is_active else "✗ Inactive"
+        status = " Active" if quota.is_active else " Inactive"
         status_color = status
         print(f"{quota.provider.value:<25} {status_color:<15} {quota.monthly_limit:<15.0f}")
     
     print("-"*60)
     
-    print("\n💡 NEXT STEPS:")
+    print("\n NEXT STEPS:")
     if configured_count < len(quotas):
         print("  1. Add missing API keys to your .env file:")
         for quota in quotas:
@@ -145,14 +145,14 @@ def display_summary(db: Session):
         print("  2. Restart the application")
         print("  3. Re-run this script to update configuration")
     else:
-        print("  ✅ All API services are configured!")
-        print("  📊 View monitoring at: http://localhost:3000/super-admin/api-usage")
+        print("   All API services are configured!")
+        print("   View monitoring at: http://localhost:3000/super-admin/api-usage")
     
     print("\n" + "="*60)
 
 def main():
     """Main initialization function"""
-    print("\n🚀 API Usage Monitoring Initialization")
+    print("\n API Usage Monitoring Initialization")
     print("="*60)
     
     # Create database tables
@@ -168,12 +168,12 @@ def main():
         # Display summary
         display_summary(db)
         
-        print("\n✅ Initialization complete!")
-        print("\n📍 Access the monitoring dashboard at:")
+        print("\n Initialization complete!")
+        print("\n Access the monitoring dashboard at:")
         print("   http://localhost:3000/super-admin/api-usage\n")
         
     except Exception as e:
-        print(f"\n❌ Error during initialization: {str(e)}")
+        print(f"\n Error during initialization: {str(e)}")
         db.rollback()
         import traceback
         traceback.print_exc()

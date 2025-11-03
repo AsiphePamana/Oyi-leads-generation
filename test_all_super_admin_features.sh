@@ -1,7 +1,7 @@
 #!/bin/bash
 
 echo "=========================================="
-echo "🧪 TESTING ALL SUPER ADMIN FEATURES"
+echo " TESTING ALL SUPER ADMIN FEATURES"
 echo "=========================================="
 
 # Colors
@@ -12,7 +12,7 @@ NC='\033[0m' # No Color
 
 # Login and get token
 echo ""
-echo "🔐 Step 1: Login as Super Admin..."
+echo " Step 1: Login as Super Admin..."
 LOGIN_RESPONSE=$(curl -s -X POST http://localhost:8000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{
@@ -23,12 +23,12 @@ LOGIN_RESPONSE=$(curl -s -X POST http://localhost:8000/api/v1/auth/login \
 TOKEN=$(echo $LOGIN_RESPONSE | grep -o '"access_token":"[^"]*' | cut -d'"' -f4)
 
 if [ -z "$TOKEN" ]; then
-    echo -e "${RED}❌ Login failed!${NC}"
+    echo -e "${RED} Login failed!${NC}"
     echo "Response: $LOGIN_RESPONSE"
     exit 1
 fi
 
-echo -e "${GREEN}✅ Login successful!${NC}"
+echo -e "${GREEN} Login successful!${NC}"
 echo "Token: ${TOKEN:0:50}..."
 
 # Test counter
@@ -54,11 +54,11 @@ test_endpoint() {
     BODY=$(echo "$RESPONSE" | sed '$d')
     
     if [ "$HTTP_CODE" = "200" ]; then
-        echo -e "${GREEN}  ✅ $name - Status: $HTTP_CODE${NC}"
+        echo -e "${GREEN}   $name - Status: $HTTP_CODE${NC}"
         ((PASSED++))
         return 0
     else
-        echo -e "${RED}  ❌ $name - Status: $HTTP_CODE${NC}"
+        echo -e "${RED}   $name - Status: $HTTP_CODE${NC}"
         echo "  Response: ${BODY:0:200}"
         ((FAILED++))
         return 1
@@ -67,7 +67,7 @@ test_endpoint() {
 
 echo ""
 echo "=========================================="
-echo "📦 TESTING PACKAGE MANAGEMENT"
+echo " TESTING PACKAGE MANAGEMENT"
 echo "=========================================="
 
 test_endpoint "Get All Packages" "http://localhost:8000/api/v1/super-admin/packages"
@@ -75,7 +75,7 @@ test_endpoint "Get Package Stats" "http://localhost:8000/api/v1/super-admin/pack
 
 echo ""
 echo "=========================================="
-echo "📈 TESTING API USAGE MONITORING"
+echo " TESTING API USAGE MONITORING"
 echo "=========================================="
 
 test_endpoint "Get API Usage Stats" "http://localhost:8000/api/v1/super-admin/usage/stats"
@@ -92,7 +92,7 @@ test_endpoint "Get Expiring Trials" "http://localhost:8000/api/v1/super-admin/tr
 
 echo ""
 echo "=========================================="
-echo "🛡️  TESTING SUPER ADMIN INVITES"
+echo "  TESTING SUPER ADMIN INVITES"
 echo "=========================================="
 
 test_endpoint "Get All Super Admins" "http://localhost:8000/api/v1/super-admin/super-admins"
@@ -100,14 +100,14 @@ test_endpoint "Get Super Admin Invitations" "http://localhost:8000/api/v1/super-
 
 echo ""
 echo "=========================================="
-echo "📊 TESTING SYSTEM STATS"
+echo " TESTING SYSTEM STATS"
 echo "=========================================="
 
 test_endpoint "Get Dashboard Stats" "http://localhost:8000/api/v1/super-admin/dashboard/stats"
 
 echo ""
 echo "=========================================="
-echo "👥 TESTING ALL USERS"
+echo " TESTING ALL USERS"
 echo "=========================================="
 
 test_endpoint "Get All Users" "http://localhost:8000/api/v1/super-admin/users?per_page=100"
@@ -115,7 +115,7 @@ test_endpoint "Get Pending Users" "http://localhost:8000/api/v1/super-admin/user
 
 echo ""
 echo "=========================================="
-echo "🧪 TESTING INTERACTIVE FEATURES"
+echo " TESTING INTERACTIVE FEATURES"
 echo "=========================================="
 
 # Test invite Super Admin (will fail if user exists, but tests the endpoint)
@@ -132,15 +132,15 @@ INVITE_RESPONSE=$(curl -s -w "\n%{http_code}" -X POST http://localhost:8000/api/
 
 INVITE_CODE=$(echo "$INVITE_RESPONSE" | tail -n1)
 if [ "$INVITE_CODE" = "200" ]; then
-    echo -e "${GREEN}  ✅ Invite Super Admin - Status: $INVITE_CODE${NC}"
+    echo -e "${GREEN}   Invite Super Admin - Status: $INVITE_CODE${NC}"
     ((PASSED++))
 else
-    echo -e "${YELLOW}  ⚠️  Invite Super Admin - Status: $INVITE_CODE (may be expected)${NC}"
+    echo -e "${YELLOW}    Invite Super Admin - Status: $INVITE_CODE (may be expected)${NC}"
 fi
 
 echo ""
 echo "=========================================="
-echo "🌐 TESTING FRONTEND PAGES"
+echo " TESTING FRONTEND PAGES"
 echo "=========================================="
 
 # Test if frontend pages are accessible
@@ -152,21 +152,21 @@ PAGES=(
 for page in "${PAGES[@]}"; do
     echo "Testing: $page"
     if curl -s "$page" > /dev/null 2>&1; then
-        echo -e "${GREEN}  ✅ Page accessible${NC}"
+        echo -e "${GREEN}   Page accessible${NC}"
         ((PASSED++))
     else
-        echo -e "${RED}  ❌ Page not accessible${NC}"
+        echo -e "${RED}   Page not accessible${NC}"
         ((FAILED++))
     fi
 done
 
 echo ""
 echo "=========================================="
-echo "📋 TEST SUMMARY"
+echo " TEST SUMMARY"
 echo "=========================================="
 echo ""
-echo -e "${GREEN}✅ Passed: $PASSED${NC}"
-echo -e "${RED}❌ Failed: $FAILED${NC}"
+echo -e "${GREEN} Passed: $PASSED${NC}"
+echo -e "${RED} Failed: $FAILED${NC}"
 echo ""
 
 TOTAL=$((PASSED + FAILED))
@@ -176,11 +176,11 @@ echo "Success Rate: $PERCENTAGE%"
 echo ""
 
 if [ $FAILED -eq 0 ]; then
-    echo -e "${GREEN}🎉 ALL TESTS PASSED!${NC}"
+    echo -e "${GREEN} ALL TESTS PASSED!${NC}"
     echo ""
-    echo "✅ All Super Admin features are working correctly!"
+    echo " All Super Admin features are working correctly!"
     echo ""
-    echo "📱 Frontend Pages to Test Manually:"
+    echo " Frontend Pages to Test Manually:"
     echo "   1. http://localhost:3000/super-admin/dashboard"
     echo "   2. http://localhost:3000/super-admin/packages"
     echo "   3. http://localhost:3000/super-admin/api-usage"
@@ -189,12 +189,12 @@ if [ $FAILED -eq 0 ]; then
     echo "   6. http://localhost:3000/super-admin/stats"
     echo "   7. http://localhost:3000/super-admin/users"
     echo ""
-    echo "🔐 Login with:"
+    echo " Login with:"
     echo "   Email: asiphe.pamana@sics.co.za"
     echo "   Password: ChangeMe123!"
     exit 0
 else
-    echo -e "${RED}⚠️  SOME TESTS FAILED${NC}"
+    echo -e "${RED}  SOME TESTS FAILED${NC}"
     echo ""
     echo "Please check the errors above and fix them."
     exit 1

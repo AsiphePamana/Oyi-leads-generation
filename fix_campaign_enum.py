@@ -12,7 +12,7 @@ def fix_campaign_enum():
         trans = conn.begin()
         
         try:
-            print("🔧 Fixing campaignstatus enum...")
+            print(" Fixing campaignstatus enum...")
             
             # Check current enum values
             result = conn.execute(text("""
@@ -23,10 +23,10 @@ def fix_campaign_enum():
             """))
             
             current_values = [row[0] for row in result]
-            print(f"\n📋 Current enum values: {current_values}")
+            print(f"\n Current enum values: {current_values}")
             
             if 'sending' in current_values or 'sent' in current_values:
-                print("\n⚠️  Found 'sending' and/or 'sent' in enum - removing them...")
+                print("\n  Found 'sending' and/or 'sent' in enum - removing them...")
                 
                 # Recreate enum without sending and sent
                 conn.execute(text("DROP TYPE IF EXISTS campaignstatus CASCADE"))
@@ -41,9 +41,9 @@ def fix_campaign_enum():
                     )
                 """))
                 
-                print("✅ Enum recreated without 'sending' and 'sent'")
+                print(" Enum recreated without 'sending' and 'sent'")
             else:
-                print("✅ Enum already correct - no 'sending' or 'sent' values found")
+                print(" Enum already correct - no 'sending' or 'sent' values found")
             
             # Verify new values
             result = conn.execute(text("""
@@ -54,14 +54,14 @@ def fix_campaign_enum():
             """))
             
             new_values = [row[0] for row in result]
-            print(f"\n✅ New enum values: {new_values}")
+            print(f"\n New enum values: {new_values}")
             
             trans.commit()
-            print("\n🎉 Campaign enum fixed successfully!")
+            print("\n Campaign enum fixed successfully!")
             
         except Exception as e:
             trans.rollback()
-            print(f"\n❌ Error: {e}")
+            print(f"\n Error: {e}")
             raise
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 
 set -e
 
-echo "🔧 Fixing PostgreSQL database permissions..."
+echo " Fixing PostgreSQL database permissions..."
 
 # Drop and recreate database with proper ownership
 sudo -u postgres psql <<EOF
@@ -17,6 +17,6 @@ GRANT ALL ON SCHEMA public TO oyi_user;
 ALTER SCHEMA public OWNER TO oyi_user;
 EOF
 
-echo "✅ Database permissions fixed!"
+echo " Database permissions fixed!"
 echo ""
 echo "Now run: source venv/bin/activate && alembic upgrade head"

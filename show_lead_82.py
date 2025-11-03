@@ -17,7 +17,7 @@ if lead:
     print(f"Email: {lead.email}")
     print(f"Company: {lead.company}")
     print(f"Organization ID: {lead.organization_id}")
-    print(f"Has email: {'✅ YES' if lead.email and lead.email.strip() else '❌ NO'}")
+    print(f"Has email: {' YES' if lead.email and lead.email.strip() else ' NO'}")
     print("=" * 70)
 else:
     print("Lead #82 not found!")

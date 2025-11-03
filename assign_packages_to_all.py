@@ -15,15 +15,15 @@ def assign_packages_to_all():
         free_trial = db.query(Package).filter(Package.name == "free_trial").first()
         
         if not free_trial:
-            print("❌ Free Trial package not found!")
+            print(" Free Trial package not found!")
             return
         
-        print(f"✅ Found package: {free_trial.display_name}\n")
+        print(f" Found package: {free_trial.display_name}\n")
         
         # Get all users
         all_users = db.query(User).all()
         
-        print(f"📋 Processing {len(all_users)} users:\n")
+        print(f" Processing {len(all_users)} users:\n")
         
         for user in all_users:
             print(f"Processing: {user.email}")
@@ -42,13 +42,13 @@ def assign_packages_to_all():
                 if org:
                     if org.package_id:
                         package = db.query(Package).filter(Package.id == org.package_id).first()
-                        print(f"  ✅ Already has: {package.display_name if package else 'Unknown'}")
+                        print(f"   Already has: {package.display_name if package else 'Unknown'}")
                     else:
                         # Assign package to organization
                         org.package_id = free_trial.id
-                        print(f"  ✅ Assigned: {free_trial.display_name}")
+                        print(f"   Assigned: {free_trial.display_name}")
                 else:
-                    print(f"  ⚠️  Organization not found")
+                    print(f"    Organization not found")
             else:
                 # User doesn't have organization, create one
                 org_name = user.company_name or f"{user.first_name}'s Organization"
@@ -66,15 +66,15 @@ def assign_packages_to_all():
                     role=OrganizationRole.OWNER
                 )
                 db.add(user_org)
-                print(f"  ✅ Created organization '{org_name}' with {free_trial.display_name}")
+                print(f"   Created organization '{org_name}' with {free_trial.display_name}")
             
             print()
         
         db.commit()
-        print(f"✅ All users now have packages!\n")
+        print(f" All users now have packages!\n")
         
         # Show final summary
-        print("📊 Final Summary:")
+        print(" Final Summary:")
         for user in all_users:
             user_org = db.query(UserOrganization).filter(
                 UserOrganization.user_id == user.id
@@ -87,16 +87,16 @@ def assign_packages_to_all():
                 
                 if org and org.package_id:
                     package = db.query(Package).filter(Package.id == org.package_id).first()
-                    print(f"  ✅ {user.email}")
+                    print(f"   {user.email}")
                     print(f"     Organization: {org.name}")
                     print(f"     Package: {package.display_name if package else 'Unknown'}")
                 else:
-                    print(f"  ❌ {user.email} → No package")
+                    print(f"   {user.email} → No package")
             else:
-                print(f"  ❌ {user.email} → No organization")
+                print(f"   {user.email} → No organization")
         
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         import traceback
         traceback.print_exc()
         db.rollback()

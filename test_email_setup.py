@@ -34,14 +34,14 @@ def check_smtp_config():
     print(f"Use SSL: {settings.SMTP_USE_SSL}")
     
     if not settings.SMTP_USERNAME or not settings.SMTP_PASSWORD:
-        print("\n❌ SMTP NOT CONFIGURED!")
+        print("\n SMTP NOT CONFIGURED!")
         print("\nTo fix:")
         print("1. Copy .env.example to .env")
         print("2. Add your SMTP_USERNAME and SMTP_PASSWORD")
         print("3. Restart this script")
         return False
     
-    print("\n✅ SMTP configuration found")
+    print("\n SMTP configuration found")
     return True
 
 
@@ -59,16 +59,16 @@ def test_verification_email(test_email):
         )
         
         if success:
-            print("✅ Verification email sent successfully!")
+            print(" Verification email sent successfully!")
             print(f"   Check inbox: {test_email}")
             return True
         else:
-            print("❌ Verification email failed")
+            print(" Verification email failed")
             print("   Check SMTP credentials in .env file")
             return False
             
     except Exception as e:
-        print(f"❌ Error sending verification email: {e}")
+        print(f" Error sending verification email: {e}")
         return False
 
 
@@ -87,16 +87,16 @@ def test_system_smtp(test_email):
         )
         
         if success:
-            print("✅ System SMTP email sent successfully!")
+            print(" System SMTP email sent successfully!")
             print(f"   Check inbox: {test_email}")
             return True
         else:
-            print("❌ System SMTP failed")
+            print(" System SMTP failed")
             print("   Check SMTP credentials in .env file")
             return False
             
     except Exception as e:
-        print(f"❌ Error sending system email: {e}")
+        print(f" Error sending system email: {e}")
         return False
 
 
@@ -117,7 +117,7 @@ def main():
     test_email = input("Enter your email address to receive test emails: ").strip()
     
     if not test_email or '@' not in test_email:
-        print("❌ Invalid email address")
+        print(" Invalid email address")
         sys.exit(1)
     
     print(f"\nTest emails will be sent to: {test_email}")
@@ -137,17 +137,17 @@ def main():
     
     print(f"\nTests Passed: {passed}/{total}")
     print("\nResults:")
-    print(f"  Verification Email: {'✅ PASS' if results['verification_email'] else '❌ FAIL'}")
-    print(f"  System SMTP:        {'✅ PASS' if results['system_smtp'] else '❌ FAIL'}")
+    print(f"  Verification Email: {' PASS' if results['verification_email'] else ' FAIL'}")
+    print(f"  System SMTP:        {' PASS' if results['system_smtp'] else ' FAIL'}")
     
     if passed == total:
-        print("\n🎉 ALL TESTS PASSED!")
+        print("\n ALL TESTS PASSED!")
         print("\nYour email configuration is working correctly.")
         print("You can now:")
         print("  - Register new users (they'll receive verification emails)")
         print("  - Create package requests (admins will receive notifications)")
     else:
-        print("\n⚠️  SOME TESTS FAILED")
+        print("\n  SOME TESTS FAILED")
         print("\nTroubleshooting:")
         print("  1. Check SMTP credentials in .env file")
         print("  2. Verify Gmail App Password (if using Gmail)")
@@ -163,10 +163,10 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        print("\n\n❌ Test cancelled by user")
+        print("\n\n Test cancelled by user")
         sys.exit(1)
     except Exception as e:
-        print(f"\n\n❌ Unexpected error: {e}")
+        print(f"\n\n Unexpected error: {e}")
         import traceback
         traceback.print_exc()
         sys.exit(1)

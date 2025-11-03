@@ -11,7 +11,7 @@ def fix_campaigntype_enum():
         trans = conn.begin()
         
         try:
-            print("🔧 Fixing campaigntype enum...")
+            print(" Fixing campaigntype enum...")
             
             # Check current values
             result = conn.execute(text("""
@@ -22,10 +22,10 @@ def fix_campaigntype_enum():
             """))
             
             current_values = [row[0] for row in result]
-            print(f"\n📋 Current enum values: {current_values}")
+            print(f"\n Current enum values: {current_values}")
             
             if 'ONE_TIME' in current_values:
-                print("\n⚠️  Found uppercase values - converting to lowercase...")
+                print("\n  Found uppercase values - converting to lowercase...")
                 
                 # Drop and recreate enum with lowercase values
                 conn.execute(text("DROP TYPE IF EXISTS campaigntype CASCADE"))
@@ -38,7 +38,7 @@ def fix_campaigntype_enum():
                     )
                 """))
                 
-                print("✅ Enum recreated with lowercase values")
+                print(" Enum recreated with lowercase values")
                 
                 # Add column back to campaigns table
                 conn.execute(text("""
@@ -46,9 +46,9 @@ def fix_campaigntype_enum():
                     ADD COLUMN campaign_type campaigntype DEFAULT 'one_time' NOT NULL
                 """))
                 
-                print("✅ campaign_type column added back")
+                print(" campaign_type column added back")
             else:
-                print("✅ Enum already has lowercase values")
+                print(" Enum already has lowercase values")
             
             # Verify
             result = conn.execute(text("""
@@ -59,14 +59,14 @@ def fix_campaigntype_enum():
             """))
             
             new_values = [row[0] for row in result]
-            print(f"\n✅ New enum values: {new_values}")
+            print(f"\n New enum values: {new_values}")
             
             trans.commit()
-            print("\n🎉 campaigntype enum fixed successfully!")
+            print("\n campaigntype enum fixed successfully!")
             
         except Exception as e:
             trans.rollback()
-            print(f"\n❌ Error: {e}")
+            print(f"\n Error: {e}")
             import traceback
             traceback.print_exc()
             raise

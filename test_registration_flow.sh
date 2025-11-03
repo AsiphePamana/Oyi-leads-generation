@@ -11,22 +11,22 @@ TEST_FIRST_NAME="Test"
 TEST_LAST_NAME="User"
 TEST_COMPANY="Test Company"
 
-echo "╔════════════════════════════════════════════════════════════════╗"
-echo "║   COMPLETE REGISTRATION & EMAIL VERIFICATION TEST              ║"
-echo "╚════════════════════════════════════════════════════════════════╝"
 echo ""
-echo "📧 Test Email: $TEST_EMAIL"
-echo "🔐 Test Password: $TEST_PASSWORD"
-echo "🌐 API URL: $API_URL"
-echo "🎨 Origin: $ORIGIN"
+echo "   COMPLETE REGISTRATION & EMAIL VERIFICATION TEST              "
+echo ""
+echo ""
+echo " Test Email: $TEST_EMAIL"
+echo " Test Password: $TEST_PASSWORD"
+echo " API URL: $API_URL"
+echo " Origin: $ORIGIN"
 echo ""
 
 # ============================================================================
 # TEST 1: CORS Preflight Check
 # ============================================================================
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 echo "TEST 1: CORS Preflight Check"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 
 CORS_CHECK=$(curl -s -X OPTIONS "$API_URL/api/v1/auth/register" \
   -H "Origin: $ORIGIN" \
@@ -35,10 +35,10 @@ CORS_CHECK=$(curl -s -X OPTIONS "$API_URL/api/v1/auth/register" \
   -I 2>&1)
 
 if echo "$CORS_CHECK" | grep -q "access-control-allow-origin"; then
-    echo "✅ CORS preflight passed"
+    echo " CORS preflight passed"
     echo "$CORS_CHECK" | grep "access-control"
 else
-    echo "❌ CORS preflight failed"
+    echo " CORS preflight failed"
     echo "$CORS_CHECK"
     exit 1
 fi
@@ -47,9 +47,9 @@ echo ""
 # ============================================================================
 # TEST 2: User Registration
 # ============================================================================
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 echo "TEST 2: User Registration"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 
 REGISTER_RESPONSE=$(curl -s -X POST "$API_URL/api/v1/auth/register" \
   -H "Origin: $ORIGIN" \
@@ -67,7 +67,7 @@ echo "$REGISTER_RESPONSE" | jq . 2>/dev/null || echo "$REGISTER_RESPONSE"
 echo ""
 
 if echo "$REGISTER_RESPONSE" | grep -q "\"email\""; then
-    echo "✅ Registration successful"
+    echo " Registration successful"
     USER_ID=$(echo "$REGISTER_RESPONSE" | jq -r '.id' 2>/dev/null)
     IS_VERIFIED=$(echo "$REGISTER_RESPONSE" | jq -r '.is_email_verified' 2>/dev/null)
     
@@ -75,12 +75,12 @@ if echo "$REGISTER_RESPONSE" | grep -q "\"email\""; then
     echo "   Email Verified: $IS_VERIFIED"
     
     if [ "$IS_VERIFIED" = "false" ]; then
-        echo "✅ User created with 'unverified' status"
+        echo " User created with 'unverified' status"
     else
-        echo "❌ User should be unverified but is: $IS_VERIFIED"
+        echo " User should be unverified but is: $IS_VERIFIED"
     fi
 else
-    echo "❌ Registration failed"
+    echo " Registration failed"
     exit 1
 fi
 echo ""
@@ -88,9 +88,9 @@ echo ""
 # ============================================================================
 # TEST 3: Login Before Verification (Should Fail)
 # ============================================================================
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 echo "TEST 3: Login Before Verification (Should Fail)"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 
 LOGIN_BEFORE=$(curl -s -X POST "$API_URL/api/v1/auth/login" \
   -H "Origin: $ORIGIN" \
@@ -102,18 +102,18 @@ echo "$LOGIN_BEFORE" | jq . 2>/dev/null || echo "$LOGIN_BEFORE"
 echo ""
 
 if echo "$LOGIN_BEFORE" | grep -qi "verify\|verification"; then
-    echo "✅ Login blocked before verification (as expected)"
+    echo " Login blocked before verification (as expected)"
 else
-    echo "❌ Login should be blocked before verification"
+    echo " Login should be blocked before verification"
 fi
 echo ""
 
 # ============================================================================
 # TEST 4: Get Verification Token from Database
 # ============================================================================
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 echo "TEST 4: Retrieve Verification Token"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 
 # Query database for verification token (using venv)
 source venv/bin/activate
@@ -140,12 +140,12 @@ EOF
 )
 
 if [ "$VERIFICATION_TOKEN" = "NOT_FOUND" ] || [ -z "$VERIFICATION_TOKEN" ]; then
-    echo "❌ Verification token not found in database"
-    echo "⚠️  Check if email sending is configured correctly"
-    echo "⚠️  Token should still be created even if email fails"
+    echo " Verification token not found in database"
+    echo "  Check if email sending is configured correctly"
+    echo "  Token should still be created even if email fails"
     exit 1
 else
-    echo "✅ Verification token retrieved from database"
+    echo " Verification token retrieved from database"
     echo "   Token: ${VERIFICATION_TOKEN:0:20}..."
 fi
 echo ""
@@ -153,9 +153,9 @@ echo ""
 # ============================================================================
 # TEST 5: Verify Email with Token
 # ============================================================================
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 echo "TEST 5: Email Verification"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 
 VERIFY_RESPONSE=$(curl -s -X POST "$API_URL/api/v1/users/verify-email" \
   -H "Origin: $ORIGIN" \
@@ -167,15 +167,15 @@ echo "$VERIFY_RESPONSE" | jq . 2>/dev/null || echo "$VERIFY_RESPONSE"
 echo ""
 
 if echo "$VERIFY_RESPONSE" | grep -q "access_token\|verified"; then
-    echo "✅ Email verification successful"
+    echo " Email verification successful"
     ACCESS_TOKEN=$(echo "$VERIFY_RESPONSE" | jq -r '.access_token' 2>/dev/null)
     
     if [ "$ACCESS_TOKEN" != "null" ] && [ -n "$ACCESS_TOKEN" ]; then
-        echo "✅ Access token received after verification"
+        echo " Access token received after verification"
         echo "   Token: ${ACCESS_TOKEN:0:20}..."
     fi
 else
-    echo "❌ Email verification failed"
+    echo " Email verification failed"
     exit 1
 fi
 echo ""
@@ -183,9 +183,9 @@ echo ""
 # ============================================================================
 # TEST 6: Verify Token is Single-Use
 # ============================================================================
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 echo "TEST 6: Token Single-Use Check"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 
 VERIFY_AGAIN=$(curl -s -X POST "$API_URL/api/v1/users/verify-email" \
   -H "Origin: $ORIGIN" \
@@ -193,18 +193,18 @@ VERIFY_AGAIN=$(curl -s -X POST "$API_URL/api/v1/users/verify-email" \
   -d "{\"token\": \"$VERIFICATION_TOKEN\"}")
 
 if echo "$VERIFY_AGAIN" | grep -qi "not found\|invalid\|expired\|already"; then
-    echo "✅ Token is single-use (cannot be reused)"
+    echo " Token is single-use (cannot be reused)"
 else
-    echo "⚠️  Token might be reusable (security concern)"
+    echo "  Token might be reusable (security concern)"
 fi
 echo ""
 
 # ============================================================================
 # TEST 7: Login After Verification (Should Succeed)
 # ============================================================================
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 echo "TEST 7: Login After Verification (Should Succeed)"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 
 LOGIN_AFTER=$(curl -s -X POST "$API_URL/api/v1/auth/login" \
   -H "Origin: $ORIGIN" \
@@ -216,11 +216,11 @@ echo "$LOGIN_AFTER" | jq . 2>/dev/null || echo "$LOGIN_AFTER"
 echo ""
 
 if echo "$LOGIN_AFTER" | grep -q "access_token"; then
-    echo "✅ Login successful after verification"
+    echo " Login successful after verification"
     LOGIN_TOKEN=$(echo "$LOGIN_AFTER" | jq -r '.access_token' 2>/dev/null)
     echo "   Token: ${LOGIN_TOKEN:0:20}..."
 else
-    echo "❌ Login failed after verification"
+    echo " Login failed after verification"
     exit 1
 fi
 echo ""
@@ -228,9 +228,9 @@ echo ""
 # ============================================================================
 # TEST 8: Verify User Status in Database
 # ============================================================================
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 echo "TEST 8: Database Status Check"
-echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
 
 DB_STATUS=$(python3 - <<EOF
 import sys
@@ -257,9 +257,9 @@ echo "$DB_STATUS"
 echo ""
 
 if echo "$DB_STATUS" | grep -q "Verified: True"; then
-    echo "✅ User status updated to 'verified' in database"
+    echo " User status updated to 'verified' in database"
 else
-    echo "❌ User status not updated correctly"
+    echo " User status not updated correctly"
     exit 1
 fi
 
@@ -267,20 +267,20 @@ fi
 # FINAL SUMMARY
 # ============================================================================
 echo ""
-echo "╔════════════════════════════════════════════════════════════════╗"
-echo "║                      TEST SUMMARY                              ║"
-echo "╚════════════════════════════════════════════════════════════════╝"
 echo ""
-echo "✅ CORS configured correctly"
-echo "✅ Registration creates unverified user"
-echo "✅ Verification email token generated"
-echo "✅ Login blocked before verification"
-echo "✅ Email verification succeeds"
-echo "✅ Token is single-use"
-echo "✅ Login works after verification"
-echo "✅ Database status updated correctly"
+echo "                      TEST SUMMARY                              "
 echo ""
-echo "🎉 ALL TESTS PASSED!"
+echo ""
+echo " CORS configured correctly"
+echo " Registration creates unverified user"
+echo " Verification email token generated"
+echo " Login blocked before verification"
+echo " Email verification succeeds"
+echo " Token is single-use"
+echo " Login works after verification"
+echo " Database status updated correctly"
+echo ""
+echo " ALL TESTS PASSED!"
 echo ""
 echo "Test User Credentials:"
 echo "  Email: $TEST_EMAIL"

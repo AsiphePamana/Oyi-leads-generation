@@ -14,7 +14,7 @@ print("Creating package_requests table...")
 
 try:
     Base.metadata.create_all(bind=engine)
-    print("✅ package_requests table created successfully!")
+    print(" package_requests table created successfully!")
 except Exception as e:
-    print(f"❌ Error creating table: {e}")
+    print(f" Error creating table: {e}")
     sys.exit(1)

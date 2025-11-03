@@ -8,7 +8,7 @@ from pathlib import Path
 
 def test_migration_file(file_path):
     """Test if a migration file has valid Python syntax"""
-    print(f"\n🔍 Testing: {file_path.name}")
+    print(f"\n Testing: {file_path.name}")
     
     try:
         # Load the module
@@ -18,44 +18,44 @@ def test_migration_file(file_path):
         
         # Check if required functions exist
         if not hasattr(module, 'upgrade'):
-            print(f"   ❌ Missing upgrade() function")
+            print(f"    Missing upgrade() function")
             return False
             
         if not hasattr(module, 'downgrade'):
-            print(f"   ❌ Missing downgrade() function")
+            print(f"    Missing downgrade() function")
             return False
         
         # Check if revision identifiers exist
         if not hasattr(module, 'revision'):
-            print(f"   ❌ Missing revision identifier")
+            print(f"    Missing revision identifier")
             return False
             
         if not hasattr(module, 'down_revision'):
-            print(f"   ❌ Missing down_revision identifier")
+            print(f"    Missing down_revision identifier")
             return False
         
-        print(f"   ✅ Syntax valid")
-        print(f"   📝 Revision: {module.revision}")
-        print(f"   📝 Down revision: {module.down_revision}")
+        print(f"    Syntax valid")
+        print(f"    Revision: {module.revision}")
+        print(f"    Down revision: {module.down_revision}")
         return True
         
     except SyntaxError as e:
-        print(f"   ❌ Syntax Error: {e}")
+        print(f"    Syntax Error: {e}")
         return False
     except Exception as e:
-        print(f"   ❌ Error: {e}")
+        print(f"    Error: {e}")
         return False
 
 def main():
     """Test all migration files"""
     print("=" * 60)
-    print("🧪 TESTING MIGRATION FILES")
+    print(" TESTING MIGRATION FILES")
     print("=" * 60)
     
     migrations_dir = Path(__file__).parent / "migrations" / "versions"
     
     if not migrations_dir.exists():
-        print(f"\n❌ Migrations directory not found: {migrations_dir}")
+        print(f"\n Migrations directory not found: {migrations_dir}")
         return 1
     
     # Get all Python migration files
@@ -65,7 +65,7 @@ def main():
     ])
     
     if not migration_files:
-        print(f"\n⚠️  No migration files found in {migrations_dir}")
+        print(f"\n  No migration files found in {migrations_dir}")
         return 1
     
     print(f"\nFound {len(migration_files)} migration files")
@@ -79,13 +79,13 @@ def main():
     # Summary
     print("\n" + "=" * 60)
     if failed_files:
-        print(f"❌ {len(failed_files)} MIGRATION(S) FAILED:")
+        print(f" {len(failed_files)} MIGRATION(S) FAILED:")
         for filename in failed_files:
             print(f"   - {filename}")
         print("=" * 60)
         return 1
     else:
-        print(f"✅ ALL {len(migration_files)} MIGRATIONS PASSED!")
+        print(f" ALL {len(migration_files)} MIGRATIONS PASSED!")
         print("=" * 60)
         return 0
 

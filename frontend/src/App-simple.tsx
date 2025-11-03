@@ -109,33 +109,33 @@ function App() {
       <div className="container">
         <div className="card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-            <h1>🚀 OYI Drive Dashboard</h1>
+            <h1> OYI Drive Dashboard</h1>
             <button className="btn btn-outline" onClick={handleLogout}>
               Logout
             </button>
           </div>
           
           <div className="alert alert-success">
-            ✅ Welcome back, {user.first_name || user.email}!
+             Welcome back, {user.first_name || user.email}!
           </div>
 
           <div className="grid grid-cols-3">
             <div className="card">
-              <h3>👤 Profile</h3>
+              <h3> Profile</h3>
               <p><strong>Email:</strong> {user.email}</p>
               <p><strong>Role:</strong> {user.role}</p>
-              <p><strong>Email Verified:</strong> {user.is_email_verified ? '✅' : '❌'}</p>
+              <p><strong>Email Verified:</strong> {user.is_email_verified ? '' : ''}</p>
             </div>
             
             <div className="card">
-              <h3>🏢 Organizations</h3>
+              <h3> Organizations</h3>
               <p>Organizations: 0</p>
               <p>Teams: 0</p>
               <button className="btn mt-4">Create Organization</button>
             </div>
             
             <div className="card">
-              <h3>📊 Quick Stats</h3>
+              <h3> Quick Stats</h3>
               <p>Leads: 0</p>
               <p>Campaigns: 0</p>
               <button className="btn mt-4">View Analytics</button>
@@ -143,12 +143,12 @@ function App() {
           </div>
 
           <div className="card">
-            <h2>🎯 Next Steps</h2>
+            <h2> Next Steps</h2>
             <ul style={{ marginLeft: '20px', marginTop: '16px' }}>
-              <li>✅ Authentication system working</li>
-              <li>✅ Backend API connected</li>
-              <li>✅ Database operational</li>
-              <li>🔄 Frontend React app (in progress)</li>
+              <li> Authentication system working</li>
+              <li> Backend API connected</li>
+              <li> Database operational</li>
+              <li> Frontend React app (in progress)</li>
               <li>⏳ Lead management system (Phase 2)</li>
             </ul>
           </div>
@@ -161,7 +161,7 @@ function App() {
     <div className="container">
       <div className="card" style={{ maxWidth: '400px', margin: '50px auto' }}>
         <div className="text-center mb-4">
-          <h1>🚀 OYI Drive</h1>
+          <h1> OYI Drive</h1>
           <p>{currentView === 'login' ? 'Sign in to your account' : 'Create your account'}</p>
         </div>
 

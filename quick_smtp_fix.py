@@ -27,9 +27,9 @@ if admin:
     
     db.commit()
     
-    print(f"\n✅ SMTP configured for {admin.email}")
+    print(f"\n SMTP configured for {admin.email}")
     print("Run: python test_admin_smtp.py to verify")
 else:
-    print("❌ Admin not found")
+    print(" Admin not found")
 
 db.close()

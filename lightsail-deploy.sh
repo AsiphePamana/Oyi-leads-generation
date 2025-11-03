@@ -6,7 +6,7 @@
 set -e
 
 echo "================================"
-echo "🚀 OYI Deployment Script"
+echo " OYI Deployment Script"
 echo "================================"
 echo ""
 
@@ -57,7 +57,7 @@ docker-compose ps
 
 echo ""
 echo -e "${GREEN}================================${NC}"
-echo -e "${GREEN}✅ Deployment Complete!${NC}"
+echo -e "${GREEN} Deployment Complete!${NC}"
 echo -e "${GREEN}================================${NC}"
 echo ""
 echo "Service URLs:"

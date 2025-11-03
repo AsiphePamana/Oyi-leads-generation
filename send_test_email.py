@@ -14,7 +14,7 @@ print()
 # Get recipient email
 recipient = input("Enter recipient email address: ").strip()
 if not recipient:
-    print("✗ No email address provided")
+    print(" No email address provided")
     exit(1)
 
 print()
@@ -26,11 +26,11 @@ print()
 result = email_service.send_email_sync(
     to_email=recipient,
     to_name="Test Recipient",
-    subject="🎉 Test Email from Oyi Lead Generator",
+    subject=" Test Email from Oyi Lead Generator",
     html_content="""
         <html>
         <body style="font-family: Arial, sans-serif; padding: 20px;">
-            <h1 style="color: #2563eb;">Hello from Oyi! 👋</h1>
+            <h1 style="color: #2563eb;">Hello from Oyi! </h1>
             
             <p>This is a test email from your Oyi Lead Generator system.</p>
             
@@ -41,7 +41,7 @@ result = email_service.send_email_sync(
                 <ul>
                     <li>SMTP Host: mail.sics.co.za</li>
                     <li>From: asiphe.pamana@sics.co.za</li>
-                    <li>Status: ✅ Operational</li>
+                    <li>Status:  Operational</li>
                 </ul>
             </div>
             
@@ -73,7 +73,7 @@ If you're reading this, your email infrastructure is working perfectly!
 Configuration Details:
 - SMTP Host: mail.sics.co.za
 - From: asiphe.pamana@sics.co.za
-- Status: ✅ Operational
+- Status:  Operational
 
 You can now:
 - Create email templates
@@ -89,7 +89,7 @@ Powered by mail.sics.co.za
 
 print()
 if result["success"]:
-    print("✓ SUCCESS! Email sent successfully!")
+    print(" SUCCESS! Email sent successfully!")
     print()
     print(f"Timestamp: {result['timestamp']}")
     if result.get('message_id'):
@@ -97,7 +97,7 @@ if result["success"]:
     print()
     print("Check your inbox (and spam folder) for the test email.")
 else:
-    print(f"✗ FAILED: {result.get('error', 'Unknown error')}")
+    print(f" FAILED: {result.get('error', 'Unknown error')}")
     print()
     print("Troubleshooting:")
     print("  - Verify recipient email address")

@@ -23,14 +23,14 @@ def print_header(title):
 
 def print_result(test_name, passed, details=""):
     """Print test result"""
-    status = "✅ PASS" if passed else "❌ FAIL"
+    status = " PASS" if passed else " FAIL"
     print(f"{status} - {test_name}")
     if details:
         print(f"     {details}")
 
 def login():
     """Login and get access token"""
-    print_header("🔐 AUTHENTICATION TEST")
+    print_header(" AUTHENTICATION TEST")
     
     response = requests.post(
         f"{BASE_URL}/auth/login",
@@ -48,7 +48,7 @@ def login():
 
 def test_campaign_deletion(token):
     """Test campaign deletion functionality"""
-    print_header("🗑️  TEST 1: CAMPAIGN DELETION")
+    print_header("  TEST 1: CAMPAIGN DELETION")
     
     headers = {"Authorization": f"Bearer {token}"}
     
@@ -85,7 +85,7 @@ def test_campaign_deletion(token):
 
 def test_package_quota(token):
     """Test package quota enforcement"""
-    print_header("📦 TEST 2: PACKAGE QUOTA ENFORCEMENT")
+    print_header(" TEST 2: PACKAGE QUOTA ENFORCEMENT")
     
     headers = {"Authorization": f"Bearer {token}"}
     
@@ -142,7 +142,7 @@ def test_package_quota(token):
 
 def test_user_smtp(token):
     """Test user-specific SMTP configuration"""
-    print_header("📧 TEST 3: USER-SPECIFIC SMTP")
+    print_header(" TEST 3: USER-SPECIFIC SMTP")
     
     headers = {"Authorization": f"Bearer {token}"}
     
@@ -163,7 +163,7 @@ def test_user_smtp(token):
 
 def test_celery_worker():
     """Test Celery worker status"""
-    print_header("⚙️  TEST 4: CELERY WORKER")
+    print_header("  TEST 4: CELERY WORKER")
     
     import subprocess
     
@@ -192,7 +192,7 @@ def test_celery_worker():
 
 def test_email_sending(token):
     """Test email sending with user SMTP"""
-    print_header("✉️  TEST 5: EMAIL SENDING (User SMTP)")
+    print_header("  TEST 5: EMAIL SENDING (User SMTP)")
     
     headers = {"Authorization": f"Bearer {token}"}
     
@@ -237,16 +237,16 @@ def test_email_sending(token):
 
 def main():
     """Run all tests"""
-    print("\n" + "🧪"*35)
+    print("\n" + ""*35)
     print("  COMPREHENSIVE TEST SUITE - ALL IMPLEMENTATIONS")
-    print("🧪"*35)
+    print(""*35)
     print(f"\nTimestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print(f"Base URL: {BASE_URL}")
     
     # Login
     token = login()
     if not token:
-        print("\n❌ Authentication failed. Cannot proceed with tests.")
+        print("\n Authentication failed. Cannot proceed with tests.")
         return
     
     # Run all tests
@@ -257,14 +257,14 @@ def main():
         test_celery_worker()
         test_email_sending(token)
     except Exception as e:
-        print(f"\n❌ Test suite error: {e}")
+        print(f"\n Test suite error: {e}")
     
     # Summary
     print("\n" + "="*70)
     print("  TEST SUITE COMPLETE")
     print("="*70)
-    print("\n✅ Check results above for detailed status of each test")
-    print("📝 Documentation: USER_SMTP_IMPLEMENTATION_COMPLETE.md\n")
+    print("\n Check results above for detailed status of each test")
+    print(" Documentation: USER_SMTP_IMPLEMENTATION_COMPLETE.md\n")
 
 if __name__ == "__main__":
     main()

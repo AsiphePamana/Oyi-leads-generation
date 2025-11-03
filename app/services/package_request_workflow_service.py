@@ -129,9 +129,9 @@ class PackageRequestWorkflowService:
         if success:
             request.user_notified_at = datetime.now(timezone.utc)
             db.commit()
-            logger.info(f"✅ Acknowledgment email sent IMMEDIATELY to: {user.email}")
+            logger.info(f" Acknowledgment email sent IMMEDIATELY to: {user.email}")
         else:
-            logger.error(f"❌ Failed to send acknowledgment email to: {user.email}")
+            logger.error(f" Failed to send acknowledgment email to: {user.email}")
     
     @staticmethod
     def _notify_admins(db: Session, request: PackageRequest, user: User, package: Package):
@@ -188,15 +188,15 @@ class PackageRequestWorkflowService:
             )
             
             if success:
-                logger.info(f"✅ Package request notification sent IMMEDIATELY to: {admin.email}")
+                logger.info(f" Package request notification sent IMMEDIATELY to: {admin.email}")
             else:
-                logger.error(f"❌ Failed to send notification to super admin: {admin.email}")
+                logger.error(f" Failed to send notification to super admin: {admin.email}")
         
         db.commit()
         request.admins_notified_at = datetime.now(timezone.utc)
         db.commit()
         
-        logger.info(f"✅ Notified {len(admins)} super admin(s) about package request #{request.id}")
+        logger.info(f" Notified {len(admins)} super admin(s) about package request #{request.id}")
     
     @staticmethod
     def approve_request(

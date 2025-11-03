@@ -20,7 +20,7 @@ def main():
     db = SessionLocal()
     
     try:
-        print("\n📧 Processing email queue...")
+        print("\n Processing email queue...")
         
         # Process all pending emails (up to 100)
         stats = EnhancedEmailService.process_email_queue(db, max_emails=100)
@@ -29,26 +29,26 @@ def main():
         print("  RESULTS")
         print("=" * 70)
         
-        print(f"\n📊 Email Processing Summary:")
+        print(f"\n Email Processing Summary:")
         print(f"  Processed: {stats['processed']}")
         print(f"  Sent: {stats['sent']}")
         print(f"  Failed: {stats['failed']}")
         print(f"  Skipped: {stats['skipped']}")
         
         if stats['sent'] > 0:
-            print(f"\n✅ {stats['sent']} emails sent successfully!")
-            print("\n📬 Check the following inboxes:")
+            print(f"\n {stats['sent']} emails sent successfully!")
+            print("\n Check the following inboxes:")
             print("  - User acknowledgment emails (from admin@sics.co.za)")
             print("  - Admin notification emails (from asiphe.pamana@sics.co.za)")
         
         if stats['failed'] > 0:
-            print(f"\n❌ {stats['failed']} emails failed to send")
+            print(f"\n {stats['failed']} emails failed to send")
             print("   Check backend logs for details")
         
         print("\n" + "=" * 70)
         
     except Exception as e:
-        print(f"\n❌ Error: {e}")
+        print(f"\n Error: {e}")
         import traceback
         traceback.print_exc()
     

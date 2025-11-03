@@ -67,14 +67,14 @@ def enrich_leads():
             print(f"  Website: {lead.website}")
             
             if not lead.website:
-                print(f"  ❌ No website - skipping")
+                print(f"   No website - skipping")
                 failed_count += 1
                 continue
             
             # Extract domain
             domain = extract_domain_from_website(lead.website)
             if not domain:
-                print(f"  ❌ Could not extract domain - skipping")
+                print(f"   Could not extract domain - skipping")
                 failed_count += 1
                 continue
             
@@ -104,17 +104,17 @@ def enrich_leads():
                         # Update lead score (add 20 points for having real email)
                         lead.lead_score = (lead.lead_score or 0) + 20
                         
-                        print(f"  ✅ Found email: {new_email} (confidence: {confidence}%)")
+                        print(f"   Found email: {new_email} (confidence: {confidence}%)")
                         updated_count += 1
                     else:
-                        print(f"  ⚠️  No email found")
+                        print(f"    No email found")
                         failed_count += 1
                 else:
-                    print(f"  ⚠️  No emails found for domain")
+                    print(f"    No emails found for domain")
                     failed_count += 1
                     
             except Exception as e:
-                print(f"  ❌ Error: {str(e)}")
+                print(f"   Error: {str(e)}")
                 failed_count += 1
                 continue
         
@@ -122,14 +122,14 @@ def enrich_leads():
         db.commit()
         
         print("\n" + "=" * 80)
-        print(f"✅ Enrichment complete!")
+        print(f" Enrichment complete!")
         print(f"   Updated: {updated_count} leads")
         print(f"   Failed: {failed_count} leads")
         print(f"   Total processed: {len(leads)} leads")
         print("=" * 80)
         
     except Exception as e:
-        print(f"\n❌ Error during enrichment: {str(e)}")
+        print(f"\n Error during enrichment: {str(e)}")
         db.rollback()
     finally:
         db.close()
@@ -138,11 +138,11 @@ if __name__ == "__main__":
     print("=" * 80)
     print("LEAD EMAIL ENRICHMENT SCRIPT")
     print("=" * 80)
-    print(f"Hunter.io API Key: {'✅ Configured' if os.getenv('HUNTER_IO_API_KEY') else '❌ Not configured'}")
+    print(f"Hunter.io API Key: {' Configured' if os.getenv('HUNTER_IO_API_KEY') else ' Not configured'}")
     print()
     
     if not os.getenv('HUNTER_IO_API_KEY'):
-        print("❌ ERROR: HUNTER_IO_API_KEY not found in environment variables")
+        print(" ERROR: HUNTER_IO_API_KEY not found in environment variables")
         print("Please add it to your .env file")
         sys.exit(1)
     

@@ -24,13 +24,13 @@ def print_header(text):
     print(f"{BOLD}{BLUE}{'='*60}{RESET}\n")
 
 def print_success(text):
-    print(f"{GREEN}✓{RESET} {text}")
+    print(f"{GREEN}{RESET} {text}")
 
 def print_error(text):
-    print(f"{RED}✗{RESET} {text}")
+    print(f"{RED}{RESET} {text}")
 
 def print_warning(text):
-    print(f"{YELLOW}⚠{RESET}  {text}")
+    print(f"{YELLOW}{RESET}  {text}")
 
 def print_info(text):
     print(f"{BLUE}ℹ{RESET}  {text}")
@@ -195,16 +195,16 @@ class EmailInfrastructureTest:
         passed = sum(1 for v in self.results.values() if v)
         
         for test_name, result in self.results.items():
-            status = f"{GREEN}✓ PASS{RESET}" if result else f"{RED}✗ FAIL{RESET}"
+            status = f"{GREEN} PASS{RESET}" if result else f"{RED} FAIL{RESET}"
             print(f"{status}  {test_name.replace('_', ' ').title()}")
         
         print(f"\n{BOLD}Results: {passed}/{total} tests passed{RESET}")
         
         if passed == total:
-            print(f"\n{GREEN}{BOLD}🎉 All tests passed! Email infrastructure is ready!{RESET}")
+            print(f"\n{GREEN}{BOLD} All tests passed! Email infrastructure is ready!{RESET}")
             return True
         else:
-            print(f"\n{YELLOW}{BOLD}⚠️  Some tests failed. See errors above.{RESET}")
+            print(f"\n{YELLOW}{BOLD}  Some tests failed. See errors above.{RESET}")
             return False
     
     def print_next_steps(self):

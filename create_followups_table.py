@@ -11,10 +11,10 @@ def create_followups_table():
         trans = conn.begin()
         
         try:
-            print("🔧 Creating followups table...")
+            print(" Creating followups table...")
             
             # Create enums first
-            print("\n📋 Creating enums...")
+            print("\n Creating enums...")
             conn.execute(text("""
                 DO $$ BEGIN
                     CREATE TYPE followuptype AS ENUM ('FIRST', 'SECOND', 'CUSTOM');
@@ -31,10 +31,10 @@ def create_followups_table():
                 END $$;
             """))
             
-            print("✅ Enums created")
+            print(" Enums created")
             
             # Create followups table
-            print("\n📋 Creating followups table...")
+            print("\n Creating followups table...")
             conn.execute(text("""
                 CREATE TABLE IF NOT EXISTS followups (
                     id SERIAL PRIMARY KEY,
@@ -60,10 +60,10 @@ def create_followups_table():
                 );
             """))
             
-            print("✅ Table created")
+            print(" Table created")
             
             # Create indexes
-            print("\n📋 Creating indexes...")
+            print("\n Creating indexes...")
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_followups_id ON followups(id);"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_followups_lead_id ON followups(lead_id);"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_followups_campaign_id ON followups(campaign_id);"))
@@ -72,7 +72,7 @@ def create_followups_table():
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_followups_status ON followups(status);"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_followups_scheduled_at ON followups(scheduled_at);"))
             
-            print("✅ Indexes created")
+            print(" Indexes created")
             
             # Verify table exists
             result = conn.execute(text("""
@@ -82,16 +82,16 @@ def create_followups_table():
                 ORDER BY ordinal_position;
             """))
             
-            print("\n📊 Followups table columns:")
+            print("\n Followups table columns:")
             for row in result:
                 print(f"   - {row[0]}: {row[1]}")
             
             trans.commit()
-            print("\n🎉 Followups table created successfully!")
+            print("\n Followups table created successfully!")
             
         except Exception as e:
             trans.rollback()
-            print(f"\n❌ Error: {e}")
+            print(f"\n Error: {e}")
             import traceback
             traceback.print_exc()
             raise

@@ -335,11 +335,11 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
                         </p>
                         {lead.email ? (
                           <p className="text-sm text-gray-600 flex items-center gap-1">
-                            <span className="text-green-600">✓</span> {lead.email}
+                            <span className="text-green-600"></span> {lead.email}
                           </p>
                         ) : (
                           <p className="text-sm text-orange-600 flex items-center gap-1">
-                            <span>⚠</span> No email - will be skipped
+                            <span></span> No email - will be skipped
                           </p>
                         )}
                         <p className="text-xs text-gray-500">{lead.company}</p>

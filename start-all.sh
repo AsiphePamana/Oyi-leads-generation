@@ -3,7 +3,7 @@
 # Start All Services Script
 # This script starts Backend, Celery Worker, and Frontend simultaneously
 
-echo "🚀 Starting All Services..."
+echo " Starting All Services..."
 echo "================================"
 
 # Get the script directory
@@ -14,7 +14,7 @@ cd "$SCRIPT_DIR"
 source venv/bin/activate
 
 # Start Backend (Uvicorn)
-echo "📡 Starting Backend on http://localhost:8000..."
+echo " Starting Backend on http://localhost:8000..."
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 &
 BACKEND_PID=$!
 
@@ -22,7 +22,7 @@ BACKEND_PID=$!
 sleep 3
 
 # Start Celery Worker
-echo "⚙️  Starting Celery Worker..."
+echo "  Starting Celery Worker..."
 celery -A app.core.celery_app worker --loglevel=info -Q campaigns,email,scraping,celery &
 CELERY_PID=$!
 
@@ -30,7 +30,7 @@ CELERY_PID=$!
 sleep 2
 
 # Start Frontend (in frontend directory)
-echo "🎨 Starting Frontend on http://localhost:3000..."
+echo " Starting Frontend on http://localhost:3000..."
 cd frontend
 npm run dev &
 FRONTEND_PID=$!
@@ -39,12 +39,12 @@ FRONTEND_PID=$!
 cd ..
 
 echo ""
-echo "✅ All Services Started!"
+echo " All Services Started!"
 echo "================================"
-echo "📡 Backend:  http://localhost:8000"
-echo "📚 API Docs: http://localhost:8000/docs"
-echo "🎨 Frontend: http://localhost:3000"
-echo "⚙️  Celery:  Running in background"
+echo " Backend:  http://localhost:8000"
+echo " API Docs: http://localhost:8000/docs"
+echo " Frontend: http://localhost:3000"
+echo "  Celery:  Running in background"
 echo ""
 echo "Process IDs:"
 echo "  Backend PID:  $BACKEND_PID"
@@ -57,11 +57,11 @@ echo "================================"
 # Function to cleanup on exit
 cleanup() {
     echo ""
-    echo "🛑 Stopping all services..."
+    echo " Stopping all services..."
     kill $BACKEND_PID 2>/dev/null
     kill $CELERY_PID 2>/dev/null
     kill $FRONTEND_PID 2>/dev/null
-    echo "✅ All services stopped"
+    echo " All services stopped"
     exit 0
 }
 

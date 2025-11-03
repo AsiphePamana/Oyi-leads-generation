@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 def fix_invitation_enum():
     with engine.begin() as conn:
-        print("🔧 Fixing invitation status enum...")
+        print(" Fixing invitation status enum...")
         
         # Step 1: Create the enum type if it doesn't exist
         print("Step 1: Creating invitationstatus enum type...")
@@ -25,7 +25,7 @@ def fix_invitation_enum():
                 WHEN duplicate_object THEN null;
             END $$;
         """))
-        print("✅ Enum type created/verified")
+        print(" Enum type created/verified")
         
         # Step 2: Check if status column needs to be altered
         print("\nStep 2: Checking status column...")
@@ -48,11 +48,11 @@ def fix_invitation_enum():
                     ALTER COLUMN status TYPE invitationstatus 
                     USING status::invitationstatus;
                 """))
-                print("✅ Column altered to use enum type")
+                print(" Column altered to use enum type")
             else:
-                print("✅ Column already uses correct enum type")
+                print(" Column already uses correct enum type")
         else:
-            print("⚠️  Status column doesn't exist - table may need to be created")
+            print("  Status column doesn't exist - table may need to be created")
         
         # Step 4: Set default value
         print("\nStep 4: Setting default value...")
@@ -60,15 +60,15 @@ def fix_invitation_enum():
             ALTER TABLE invitations 
             ALTER COLUMN status SET DEFAULT 'pending'::invitationstatus
         """))
-        print("✅ Default value set to 'pending'")
+        print(" Default value set to 'pending'")
         
-        print("\n🎉 Invitation enum fix complete!")
+        print("\n Invitation enum fix complete!")
 
 if __name__ == "__main__":
     try:
         fix_invitation_enum()
     except Exception as e:
-        print(f"\n❌ Error: {e}")
+        print(f"\n Error: {e}")
         print("\nTroubleshooting:")
         print("1. Make sure database is running")
         print("2. Check database credentials in .env")

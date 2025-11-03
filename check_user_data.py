@@ -15,10 +15,10 @@ def check_user_data(email: str):
         user = db.query(User).filter(User.email == email).first()
         
         if not user:
-            print(f"❌ User not found: {email}")
+            print(f" User not found: {email}")
             return
         
-        print(f"\n👤 User: {user.email}")
+        print(f"\n User: {user.email}")
         print(f"   Name: {user.first_name} {user.last_name}")
         print(f"   Company: {user.company_name}")
         print(f"   Role: {user.role}")
@@ -29,7 +29,7 @@ def check_user_data(email: str):
             UserOrganization.user_id == user.id
         ).all()
         
-        print(f"\n🏢 Organizations ({len(user_orgs)}):")
+        print(f"\n Organizations ({len(user_orgs)}):")
         for user_org in user_orgs:
             org = db.query(Organization).filter(
                 Organization.id == user_org.organization_id
@@ -54,7 +54,7 @@ def check_user_data(email: str):
                         print(f"     - {name} ({lead.company or 'No company'}) - {lead.status}")
         
         # Check if user has leads in other organizations
-        print(f"\n\n🔍 Checking all organizations for leads...")
+        print(f"\n\n Checking all organizations for leads...")
         all_orgs = db.query(Organization).all()
         
         for org in all_orgs:
@@ -63,7 +63,7 @@ def check_user_data(email: str):
             ).all()
             
             if leads:
-                print(f"\n   📊 Organization: {org.name} (ID: {org.id})")
+                print(f"\n    Organization: {org.name} (ID: {org.id})")
                 print(f"      Total Leads: {len(leads)}")
                 print(f"      Leads:")
                 for lead in leads[:10]:
@@ -71,7 +71,7 @@ def check_user_data(email: str):
                     print(f"        - {name} ({lead.email}) - {lead.company or 'No company'} - {lead.status}")
         
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         import traceback
         traceback.print_exc()
     finally:

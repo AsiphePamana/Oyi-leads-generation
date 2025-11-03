@@ -348,8 +348,8 @@ const LeadList = ({ onEditLead, onViewLead }) => {
                     <td>
                       <div className="lead-name">
                         <strong>{lead.full_name}</strong>
-                        {lead.is_qualified && <span className="qualified-badge">✓</span>}
-                        {lead.is_hot_lead && <span className="hot-badge">🔥</span>}
+                        {lead.is_qualified && <span className="qualified-badge"></span>}
+                        {lead.is_hot_lead && <span className="hot-badge"></span>}
                       </div>
                     </td>
                     <td>
@@ -388,21 +388,21 @@ const LeadList = ({ onEditLead, onViewLead }) => {
                           className="btn-icon"
                           title="View Lead"
                         >
-                          👁️
+                          
                         </button>
                         <button
                           onClick={() => onEditLead(lead)}
                           className="btn-icon"
                           title="Edit Lead"
                         >
-                          ✏️
+                          
                         </button>
                         <button
                           onClick={() => handleDeleteLead(lead.id)}
                           className="btn-icon btn-danger"
                           title="Delete Lead"
                         >
-                          🗑️
+                          
                         </button>
                       </div>
                     </td>

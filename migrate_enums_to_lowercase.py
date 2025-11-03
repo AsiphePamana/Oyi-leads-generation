@@ -15,7 +15,7 @@ print("=" * 70)
 print("MIGRATING POSTGRESQL ENUMS: UPPERCASE → lowercase")
 print("=" * 70)
 
-print("\n📋 STEP 1: Adding lowercase values to enum types...")
+print("\n STEP 1: Adding lowercase values to enum types...")
 print("=" * 70)
 
 # Add lowercase values to campaignstatus enum
@@ -28,14 +28,14 @@ with engine.begin() as conn:
         try:
             sql = f"ALTER TYPE campaignstatus ADD VALUE IF NOT EXISTS '{value}';"
             conn.execute(text(sql))
-            print(f"✅ Added '{value}' to campaignstatus enum")
+            print(f" Added '{value}' to campaignstatus enum")
         except Exception as e:
             if "already exists" in str(e).lower() or "if not exists" in str(e).lower():
                 print(f"   '{value}' already exists in campaignstatus enum")
             else:
-                print(f"❌ Error adding '{value}': {e}")
+                print(f" Error adding '{value}': {e}")
 
-print("\n📋 STEP 2: Adding lowercase values to campaigntype enum...")
+print("\n STEP 2: Adding lowercase values to campaigntype enum...")
 print("=" * 70)
 
 with engine.begin() as conn:
@@ -44,14 +44,14 @@ with engine.begin() as conn:
         try:
             sql = f"ALTER TYPE campaigntype ADD VALUE IF NOT EXISTS '{value}';"
             conn.execute(text(sql))
-            print(f"✅ Added '{value}' to campaigntype enum")
+            print(f" Added '{value}' to campaigntype enum")
         except Exception as e:
             if "already exists" in str(e).lower():
                 print(f"   '{value}' already exists in campaigntype enum")
             else:
-                print(f"❌ Error adding '{value}': {e}")
+                print(f" Error adding '{value}': {e}")
 
-print("\n📋 STEP 3: Updating campaign data to use lowercase values...")
+print("\n STEP 3: Updating campaign data to use lowercase values...")
 print("=" * 70)
 
 # Update campaign status values
@@ -70,13 +70,13 @@ with engine.begin() as conn:
         try:
             result = conn.execute(text(sql))
             if result.rowcount > 0:
-                print(f"✅ {description}: {result.rowcount} rows updated")
+                print(f" {description}: {result.rowcount} rows updated")
             else:
                 print(f"   {description}: 0 rows (already lowercase)")
         except Exception as e:
-            print(f"❌ Error updating {description}: {e}")
+            print(f" Error updating {description}: {e}")
 
-print("\n📋 STEP 4: Updating campaign types to lowercase...")
+print("\n STEP 4: Updating campaign types to lowercase...")
 print("=" * 70)
 
 type_updates = [
@@ -91,21 +91,21 @@ with engine.begin() as conn:
         try:
             result = conn.execute(text(sql))
             if result.rowcount > 0:
-                print(f"✅ {description}: {result.rowcount} rows updated")
+                print(f" {description}: {result.rowcount} rows updated")
             else:
                 print(f"   {description}: 0 rows (already lowercase)")
         except Exception as e:
-            print(f"❌ Error updating {description}: {e}")
+            print(f" Error updating {description}: {e}")
 
 print("\n" + "=" * 70)
-print("✅ MIGRATION COMPLETE!")
+print(" MIGRATION COMPLETE!")
 print("=" * 70)
-print("\n📝 RESULT:")
-print("   ✅ Lowercase enum values added to PostgreSQL types")
-print("   ✅ All campaign data updated to lowercase values")
-print("   ✅ Frontend will now correctly display campaign statuses")
-print("   ✅ 'running' status will match frontend checks")
-print("\n💡 NOTE:")
+print("\n RESULT:")
+print("    Lowercase enum values added to PostgreSQL types")
+print("    All campaign data updated to lowercase values")
+print("    Frontend will now correctly display campaign statuses")
+print("    'running' status will match frontend checks")
+print("\n NOTE:")
 print("   Uppercase enum values still exist in PostgreSQL (for backwards compatibility)")
 print("   New campaigns will use lowercase values")
 print("   Existing campaigns have been converted to lowercase")

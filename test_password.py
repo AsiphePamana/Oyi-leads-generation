@@ -13,10 +13,10 @@ def test_user_password(email: str, test_password: str):
         user = db.query(User).filter(User.email == email).first()
         
         if not user:
-            print(f"❌ User not found: {email}")
+            print(f" User not found: {email}")
             return
         
-        print(f"✅ User found: {email}")
+        print(f" User found: {email}")
         print(f"   - Active: {user.is_active}")
         print(f"   - Role: {user.role}")
         print(f"   - Password hash: {user.password_hash[:50]}...")
@@ -25,9 +25,9 @@ def test_user_password(email: str, test_password: str):
         is_valid = verify_password(test_password, user.password_hash)
         
         if is_valid:
-            print(f"✅ Password is CORRECT!")
+            print(f" Password is CORRECT!")
         else:
-            print(f"❌ Password is INCORRECT!")
+            print(f" Password is INCORRECT!")
             print(f"\nTrying to reset password to: {test_password}")
             
             # Reset password
@@ -35,18 +35,18 @@ def test_user_password(email: str, test_password: str):
             user.password_hash = new_hash
             db.commit()
             
-            print(f"✅ Password reset successfully!")
+            print(f" Password reset successfully!")
             print(f"   New hash: {new_hash[:50]}...")
             
             # Verify new password
             is_valid_now = verify_password(test_password, user.password_hash)
             if is_valid_now:
-                print(f"✅ New password verified successfully!")
+                print(f" New password verified successfully!")
             else:
-                print(f"❌ New password verification failed!")
+                print(f" New password verification failed!")
                 
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         import traceback
         traceback.print_exc()
     finally:

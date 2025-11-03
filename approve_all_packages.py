@@ -17,14 +17,14 @@ def approve_all_packages():
             PackageRequest.status == RequestStatus.PENDING
         ).all()
         
-        print(f"\n📋 Found {len(pending_requests)} pending package requests\n")
+        print(f"\n Found {len(pending_requests)} pending package requests\n")
         
         for request in pending_requests:
             user = db.query(User).filter(User.id == request.user_id).first()
             package = db.query(Package).filter(Package.id == request.package_id).first()
             
             if not user or not package:
-                print(f"❌ Skipping request {request.id} - user or package not found")
+                print(f" Skipping request {request.id} - user or package not found")
                 continue
             
             print(f"Processing: {user.email} → {package.display_name}")
@@ -42,7 +42,7 @@ def approve_all_packages():
                 
                 if org:
                     org.package_id = package.id
-                    print(f"  ✅ Updated organization '{org.name}' with package")
+                    print(f"   Updated organization '{org.name}' with package")
             else:
                 # User doesn't have organization, create one
                 org_name = user.company_name or f"{user.first_name}'s Organization"
@@ -61,20 +61,20 @@ def approve_all_packages():
                     role=OrganizationRole.OWNER
                 )
                 db.add(user_org)
-                print(f"  ✅ Created organization '{org_name}' with package")
+                print(f"   Created organization '{org_name}' with package")
             
             # Approve the request
             request.status = RequestStatus.APPROVED
             from datetime import datetime, timezone
             request.reviewed_at = datetime.now(timezone.utc)
             
-            print(f"  ✅ Approved package request\n")
+            print(f"   Approved package request\n")
         
         db.commit()
-        print(f"✅ All package requests approved!\n")
+        print(f" All package requests approved!\n")
         
         # Show summary
-        print("📊 Summary:")
+        print(" Summary:")
         all_users = db.query(User).all()
         for user in all_users:
             user_org = db.query(UserOrganization).filter(
@@ -88,14 +88,14 @@ def approve_all_packages():
                 
                 if org and org.package_id:
                     package = db.query(Package).filter(Package.id == org.package_id).first()
-                    print(f"  ✅ {user.email} → {package.display_name if package else 'Unknown'}")
+                    print(f"   {user.email} → {package.display_name if package else 'Unknown'}")
                 else:
-                    print(f"  ⚠️  {user.email} → No package assigned")
+                    print(f"    {user.email} → No package assigned")
             else:
-                print(f"  ⚠️  {user.email} → No organization")
+                print(f"    {user.email} → No organization")
         
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f" Error: {e}")
         import traceback
         traceback.print_exc()
         db.rollback()

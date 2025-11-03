@@ -8,7 +8,7 @@ from sqlalchemy import text
 
 def fix_enum():
     with engine.begin() as conn:
-        print("🔧 Fixing corrupted invitation status enum...")
+        print(" Fixing corrupted invitation status enum...")
         
         # Step 1: Change column to text temporarily
         print("\nStep 1: Converting status column to text...")
@@ -17,9 +17,9 @@ def fix_enum():
                 ALTER TABLE invitations 
                 ALTER COLUMN status TYPE VARCHAR(50);
             """))
-            print("✅ Column converted to text")
+            print(" Column converted to text")
         except Exception as e:
-            print(f"⚠️  Column conversion: {e}")
+            print(f"  Column conversion: {e}")
         
         # Step 2: Drop the corrupted enum
         print("\nStep 2: Dropping corrupted enum...")
@@ -27,9 +27,9 @@ def fix_enum():
             conn.execute(text("""
                 DROP TYPE IF EXISTS invitationstatus CASCADE;
             """))
-            print("✅ Enum dropped")
+            print(" Enum dropped")
         except Exception as e:
-            print(f"⚠️  Enum drop: {e}")
+            print(f"  Enum drop: {e}")
         
         # Step 3: Create enum with correct values
         print("\nStep 3: Creating new enum with values...")
@@ -42,7 +42,7 @@ def fix_enum():
                 'cancelled'
             );
         """))
-        print("✅ Enum created with values")
+        print(" Enum created with values")
         
         # Step 4: Convert column back to enum
         print("\nStep 4: Converting column back to enum...")
@@ -51,7 +51,7 @@ def fix_enum():
             ALTER COLUMN status TYPE invitationstatus 
             USING status::invitationstatus;
         """))
-        print("✅ Column converted to enum")
+        print(" Column converted to enum")
         
         # Step 5: Set default
         print("\nStep 5: Setting default value...")
@@ -59,7 +59,7 @@ def fix_enum():
             ALTER TABLE invitations 
             ALTER COLUMN status SET DEFAULT 'pending'::invitationstatus;
         """))
-        print("✅ Default set")
+        print(" Default set")
         
         # Step 6: Verify
         print("\nStep 6: Verifying...")
@@ -72,16 +72,16 @@ def fix_enum():
         """))
         
         values = [row[0] for row in result]
-        print("✅ Enum values in database:")
+        print(" Enum values in database:")
         for v in values:
             print(f"   - {v}")
         
-        print("\n🎉 Enum fix complete!")
+        print("\n Enum fix complete!")
 
 if __name__ == "__main__":
     try:
         fix_enum()
     except Exception as e:
-        print(f"\n❌ Error: {e}")
+        print(f"\n Error: {e}")
         import traceback
         traceback.print_exc()

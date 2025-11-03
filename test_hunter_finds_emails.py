@@ -19,14 +19,14 @@ print("=" * 70)
 # Get all leads for organization 17 (your org)
 leads = db.query(Lead).filter(Lead.organization_id == 17).all()
 
-print(f"\n📊 Found {len(leads)} leads in your organization\n")
+print(f"\n Found {len(leads)} leads in your organization\n")
 
 # Analyze current state
 leads_with_email = [l for l in leads if l.email and l.email.strip()]
 leads_without_email = [l for l in leads if not l.email or not l.email.strip()]
 leads_with_website = [l for l in leads if l.website and l.website.strip()]
 
-print(f"📈 CURRENT STATE:")
+print(f" CURRENT STATE:")
 print(f"   Total leads: {len(leads)}")
 print(f"   With email: {len(leads_with_email)}")
 print(f"   Without email: {len(leads_without_email)}")
@@ -57,14 +57,14 @@ found_emails = 0
 for lead in leads_without_email[:5]:  # Test first 5 leads without email
     tested_count += 1
     
-    print(f"\n{'─' * 70}")
+    print(f"\n{'' * 70}")
     print(f"Lead #{lead.id}: {lead.first_name} {lead.last_name}")
     print(f"   Company: {lead.company or 'N/A'}")
-    print(f"   Website: {lead.website or '❌ NO WEBSITE'}")
-    print(f"   Current email: {lead.email or '❌ NONE'}")
+    print(f"   Website: {lead.website or ' NO WEBSITE'}")
+    print(f"   Current email: {lead.email or ' NONE'}")
     
     if not lead.website:
-        print(f"   ⚠️  Cannot search - no website provided")
+        print(f"     Cannot search - no website provided")
         continue
     
     # Extract domain
@@ -72,20 +72,20 @@ for lead in leads_without_email[:5]:  # Test first 5 leads without email
     print(f"   Domain: {domain}")
     
     # Search for emails using Hunter.io
-    print(f"   🔍 Searching Hunter.io for emails...")
+    print(f"    Searching Hunter.io for emails...")
     emails = enrichment_service.hunter.domain_search(domain, limit=3)
     
     if emails:
         found_emails += 1
-        print(f"   ✅ FOUND {len(emails)} EMAIL(S):")
+        print(f"    FOUND {len(emails)} EMAIL(S):")
         for idx, email_data in enumerate(emails, 1):
             print(f"      {idx}. {email_data.get('email')}")
             print(f"         Name: {email_data.get('first_name', '')} {email_data.get('last_name', '')}")
             print(f"         Position: {email_data.get('position', 'N/A')}")
             print(f"         Confidence: {email_data.get('confidence', 0)}%")
-            print(f"         Verified: {'✅' if email_data.get('verified') else '❌'}")
+            print(f"         Verified: {'' if email_data.get('verified') else ''}")
     else:
-        print(f"   ❌ No emails found for this domain")
+        print(f"    No emails found for this domain")
 
 # Test enrichment on a lead without email
 print("\n" + "=" * 70)
@@ -101,7 +101,7 @@ if leads_with_website and leads_without_email:
             break
     
     if test_lead:
-        print(f"\n📋 Testing on: {test_lead.first_name} {test_lead.last_name}")
+        print(f"\n Testing on: {test_lead.first_name} {test_lead.last_name}")
         print(f"   Company: {test_lead.company}")
         print(f"   Website: {test_lead.website}")
         
@@ -114,17 +114,17 @@ if leads_with_website and leads_without_email:
             "last_name": test_lead.last_name
         }
         
-        print(f"\n🔄 Running enrichment...")
+        print(f"\n Running enrichment...")
         enriched = enrichment_service.enrich_lead(lead_data)
         
-        print(f"\n✅ ENRICHMENT RESULT:")
+        print(f"\n ENRICHMENT RESULT:")
         if enriched.get("email"):
             print(f"   Email found: {enriched['email']}")
             print(f"   Email verified: {enriched.get('email_verified', False)}")
             print(f"   Confidence: {enriched.get('email_confidence', 'N/A')}")
             print(f"   Verification score: {enriched.get('email_verification_score', 'N/A')}")
         else:
-            print(f"   ❌ No email found")
+            print(f"    No email found")
         
         print(f"   Enrichment source: {enriched.get('enrichment_source', 'N/A')}")
         print(f"   Lead score would be: {enrichment_service.calculate_lead_score(enriched)}/100")
@@ -134,38 +134,38 @@ print("\n" + "=" * 70)
 print("SUMMARY")
 print("=" * 70)
 
-print(f"\n📊 RESULTS:")
+print(f"\n RESULTS:")
 print(f"   Leads tested: {tested_count}")
 print(f"   Leads where Hunter.io found emails: {found_emails}")
 print(f"   Success rate: {(found_emails/tested_count*100) if tested_count > 0 else 0:.1f}%")
 
-print(f"\n💡 INSIGHTS:")
+print(f"\n INSIGHTS:")
 if found_emails == 0:
-    print("   ⚠️  Hunter.io couldn't find emails for tested domains")
+    print("     Hunter.io couldn't find emails for tested domains")
     print("   Reasons:")
     print("      - Domains might be small businesses not in Hunter.io database")
     print("      - Domains might not have public email patterns")
     print("      - Companies might use contact forms instead of public emails")
-    print("\n   ✅ This is NORMAL for:")
+    print("\n    This is NORMAL for:")
     print("      - Local small businesses")
     print("      - New/young companies")
     print("      - Companies with strict email privacy")
-    print("\n   💡 Hunter.io works BEST for:")
+    print("\n    Hunter.io works BEST for:")
     print("      - Large/established companies")
     print("      - Tech companies")
     print("      - Companies with public-facing teams")
 else:
-    print(f"   ✅ Hunter.io successfully found emails for {found_emails}/{tested_count} leads")
-    print("   ✅ Email enrichment is working during lead scraping")
+    print(f"    Hunter.io successfully found emails for {found_emails}/{tested_count} leads")
+    print("    Email enrichment is working during lead scraping")
 
-print(f"\n🎯 RECOMMENDATION:")
+print(f"\n RECOMMENDATION:")
 if len(leads_with_website) > len(leads_with_email):
     print("   Consider running enrichment on existing leads:")
     print("   - Many leads have websites but no emails")
     print("   - Hunter.io could potentially find more emails")
     print("   - Run: python enrich_existing_leads.py")
 else:
-    print("   ✅ Most leads with websites already have emails")
+    print("    Most leads with websites already have emails")
 
 db.close()
 
