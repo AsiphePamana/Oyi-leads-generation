@@ -1,9 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { CheckCircle, XCircle, Loader2 } from 'lucide-react';
-import axios from 'axios';
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+import api from '../lib/api';
 
 export const VerifyEmail: React.FC = () => {
   const navigate = useNavigate();
@@ -24,7 +22,7 @@ export const VerifyEmail: React.FC = () => {
       try {
         console.log('Verifying email with token:', token.substring(0, 10) + '...');
         
-        const response = await axios.post(`${API_BASE_URL}/api/v1/users/verify-email`, { token });
+        const response = await api.post('/users/verify-email', { token });
 
         console.log('Verification successful:', response.data);
 

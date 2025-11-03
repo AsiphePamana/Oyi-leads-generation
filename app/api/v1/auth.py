@@ -71,26 +71,54 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
         db.commit()
         
         # Create verification token
+        logger.info("=" * 70)
+        logger.info("🎫 CREATING VERIFICATION TOKEN")
+        logger.info("=" * 70)
+        
+        generated_token = VerificationToken.generate_token()
+        logger.info(f"📝 Generated token: {generated_token}")
+        logger.info(f"📝 Token length: {len(generated_token)}")
+        
         verification_token = VerificationToken(
-            token=VerificationToken.generate_token(),
+            token=generated_token,
             user_id=db_user.id,
             token_type=VerificationType.EMAIL_VERIFICATION,
             expires_at=datetime.now(timezone.utc) + timedelta(hours=24)
         )
         db.add(verification_token)
         db.commit()
+        db.refresh(verification_token)
         
-        logger.info(f"Created verification token for user {db_user.id} ({db_user.email}): {verification_token.token[:8]}... expires at {verification_token.expires_at}")
+        logger.info(f"✅ Token saved to database:")
+        logger.info(f"   Token ID: {verification_token.id}")
+        logger.info(f"   User ID: {verification_token.user_id}")
+        logger.info(f"   User Email: {db_user.email}")
+        logger.info(f"   Token: {verification_token.token}")
+        logger.info(f"   Token Type: {verification_token.token_type}")
+        logger.info(f"   Expires at: {verification_token.expires_at}")
+        logger.info(f"   Is used: {verification_token.is_used}")
         
         # Send verification email
         user_name = f"{db_user.first_name} {db_user.last_name}".strip() or None
-        email_service.send_verification_email(
+        
+        from app.core.config import settings
+        verification_url = f"{settings.FRONTEND_URL}/verify-email?token={verification_token.token}"
+        logger.info(f"📧 Verification URL that will be sent:")
+        logger.info(f"   {verification_url}")
+        logger.info(f"   FRONTEND_URL: {settings.FRONTEND_URL}")
+        
+        email_sent = email_service.send_verification_email(
             email=db_user.email,
             token=verification_token.token,
             user_name=user_name
         )
         
-        logger.info(f"Verification email sent to {db_user.email}")
+        if email_sent:
+            logger.info(f"✅ Verification email sent successfully to {db_user.email}")
+        else:
+            logger.error(f"❌ Failed to send verification email to {db_user.email}")
+        
+        logger.info("=" * 70)
         
         # Return success response without full user object (avoid Pydantic issues)
         return {
