@@ -80,6 +80,8 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
         db.add(verification_token)
         db.commit()
         
+        logger.info(f"Created verification token for user {db_user.id} ({db_user.email}): {verification_token.token[:8]}... expires at {verification_token.expires_at}")
+        
         # Send verification email
         user_name = f"{db_user.first_name} {db_user.last_name}".strip() or None
         email_service.send_verification_email(
@@ -87,6 +89,8 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
             token=verification_token.token,
             user_name=user_name
         )
+        
+        logger.info(f"Verification email sent to {db_user.email}")
         
         # Return success response without full user object (avoid Pydantic issues)
         return {

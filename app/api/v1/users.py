@@ -111,8 +111,11 @@ def send_verification_email(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Send email verification email to current user"""
+    """Send verification email to current user"""
+    import logging
+    logger = logging.getLogger(__name__)
     
+    # Check if already verified
     if current_user.is_email_verified:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -129,7 +132,14 @@ def send_verification_email(
     if existing_token and not existing_token.is_expired():
         # Use existing token
         token = existing_token
+        logger.info(f"Reusing existing token for user {current_user.id}")
     else:
+        # Mark old tokens as used if they exist
+        if existing_token:
+            existing_token.is_used = True
+            existing_token.used_at = datetime.now(timezone.utc)
+            logger.info(f"Marked expired token as used for user {current_user.id}")
+        
         # Create new token
         token = VerificationToken(
             token=VerificationToken.generate_token(),
@@ -139,7 +149,7 @@ def send_verification_email(
         )
         db.add(token)
         db.commit()
-        db.refresh(token)
+        logger.info(f"Created new verification token for user {current_user.id}: {token.token[:8]}...")
     
     # Send email
     user_name = f"{current_user.first_name} {current_user.last_name}".strip() or None
@@ -149,10 +159,125 @@ def send_verification_email(
         user_name=user_name
     )
     
+    logger.info(f"Verification email sent to {current_user.email}")
+    
     return VerificationTokenResponse(
         message="Verification email sent successfully",
         expires_at=token.expires_at
     )
+
+
+@router.post("/resend-verification-email", response_model=VerificationTokenResponse)
+def resend_verification_email_public(
+    request: EmailVerificationRequest,
+    db: Session = Depends(get_db)
+):
+    """Resend verification email to a specific email address (public endpoint)"""
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    # Find user
+    user = db.query(User).filter(User.email == request.email).first()
+    
+    if not user:
+        # Don't reveal if user exists or not for security
+        return VerificationTokenResponse(
+            message="If the email exists and is not verified, a verification link has been sent"
+        )
+    
+    # Check if already verified
+    if user.is_email_verified:
+        return VerificationTokenResponse(
+            message="Email is already verified"
+        )
+    
+    # Check for recent token to prevent spam
+    recent_token = db.query(VerificationToken).filter(
+        VerificationToken.user_id == user.id,
+        VerificationToken.token_type == VerificationType.EMAIL_VERIFICATION,
+        VerificationToken.created_at > datetime.now(timezone.utc) - timedelta(minutes=5)
+    ).first()
+    
+    if recent_token:
+        logger.warning(f"Rate limit: Recent token exists for user {user.id}")
+        return VerificationTokenResponse(
+            message="A verification email was recently sent. Please check your inbox or wait a few minutes before requesting another."
+        )
+    
+    # Mark all old unused tokens as used
+    old_tokens = db.query(VerificationToken).filter(
+        VerificationToken.user_id == user.id,
+        VerificationToken.token_type == VerificationType.EMAIL_VERIFICATION,
+        VerificationToken.is_used == False
+    ).all()
+    
+    for old_token in old_tokens:
+        old_token.is_used = True
+        old_token.used_at = datetime.now(timezone.utc)
+    
+    # Create new token
+    token = VerificationToken(
+        token=VerificationToken.generate_token(),
+        user_id=user.id,
+        token_type=VerificationType.EMAIL_VERIFICATION,
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=24)
+    )
+    db.add(token)
+    db.commit()
+    
+    logger.info(f"Created new verification token for user {user.id} via resend: {token.token[:8]}...")
+    
+    # Send email
+    user_name = f"{user.first_name} {user.last_name}".strip() or None
+    email_service.send_verification_email(
+        email=user.email,
+        token=token.token,
+        user_name=user_name
+    )
+    
+    logger.info(f"Verification email resent to {user.email}")
+    
+    return VerificationTokenResponse(
+        message="Verification email sent successfully",
+        expires_at=token.expires_at
+    )
+
+@router.get("/check-verification-token/{token}", response_model=dict)
+def check_verification_token(
+    token: str,
+    db: Session = Depends(get_db)
+):
+    """Check if a verification token exists and is valid (for debugging)"""
+    import logging
+    from urllib.parse import unquote
+    logger = logging.getLogger(__name__)
+    
+    # Normalize token
+    normalized_token = unquote(token).strip()
+    logger.info(f"Checking token: {normalized_token[:8]}...")
+    
+    # Find token
+    db_token = db.query(VerificationToken).filter(
+        VerificationToken.token == normalized_token,
+        VerificationToken.token_type == VerificationType.EMAIL_VERIFICATION
+    ).first()
+    
+    if not db_token:
+        return {
+            "exists": False,
+            "message": "Token not found in database"
+        }
+    
+    return {
+        "exists": True,
+        "is_used": db_token.is_used,
+        "is_expired": db_token.is_expired(),
+        "expires_at": db_token.expires_at.isoformat(),
+        "created_at": db_token.created_at.isoformat(),
+        "used_at": db_token.used_at.isoformat() if db_token.used_at else None,
+        "message": "Token found"
+    }
+
 
 @router.post("/verify-email", response_model=dict)
 def verify_email(
@@ -160,6 +285,11 @@ def verify_email(
     db: Session = Depends(get_db)
 ):
     """Verify user's email address"""
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    # Log verification attempt
+    logger.info(f"Email verification attempt with token: {verify_data.token[:8]}...")
     
     # Find token
     token = db.query(VerificationToken).filter(
@@ -169,19 +299,36 @@ def verify_email(
     ).first()
     
     if not token:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Invalid verification token"
-        )
+        # Check if token exists but is already used
+        used_token = db.query(VerificationToken).filter(
+            VerificationToken.token == verify_data.token,
+            VerificationToken.token_type == VerificationType.EMAIL_VERIFICATION
+        ).first()
+        
+        if used_token:
+            logger.warning(f"Token {verify_data.token[:8]}... already used at {used_token.used_at}")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="This verification link has already been used. Your email is already verified."
+            )
+        else:
+            logger.error(f"Token {verify_data.token[:8]}... not found in database")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Invalid verification token. The link may be incorrect or expired."
+            )
     
     if token.is_expired():
+        logger.warning(f"Token {verify_data.token[:8]}... expired at {token.expires_at}")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Verification token has expired"
+            detail="Verification token has expired. Please request a new verification email."
         )
     
     # Mark user as verified
     user = token.user
+    logger.info(f"Verifying email for user {user.id} ({user.email})")
+    
     user.is_email_verified = True
     
     # Mark token as used
@@ -189,6 +336,8 @@ def verify_email(
     token.used_at = datetime.now(timezone.utc)
     
     db.commit()
+    
+    logger.info(f"Email verification successful for user {user.id}")
     
     return {"message": "Email verified successfully"}
 

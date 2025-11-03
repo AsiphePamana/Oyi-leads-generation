@@ -48,19 +48,31 @@ export const VerifyEmail: React.FC = () => {
 
       } catch (error: any) {
         console.error('Verification error:', error);
+        console.error('Error response:', error.response?.data);
+        console.error('Error status:', error.response?.status);
         
         setStatus('error');
         
         if (error.response) {
+          const errorDetail = error.response.data.detail || 'Verification failed. Please try again.';
+          
           if (error.response.status === 404) {
-            setMessage('Invalid verification link. The token may have already been used.');
+            // Token not found in database - could be invalid or already used
+            console.error('Token not found. Possible reasons: invalid token, already verified, or expired and cleaned up');
+            setMessage(`Verification link is invalid. ${errorDetail}`);
           } else if (error.response.status === 400) {
+            // Token expired
             setMessage('Verification link has expired. Please request a new one.');
           } else {
-            setMessage(error.response.data.detail || 'Verification failed. Please try again.');
+            // Other errors - show backend message
+            setMessage(errorDetail);
           }
+        } else if (error.request) {
+          // Request made but no response
+          setMessage('Unable to connect to server. Please check your internet connection and try again.');
         } else {
-          setMessage('Unable to connect to server. Please check your internet connection.');
+          // Something else happened
+          setMessage('An unexpected error occurred. Please try again later.');
         }
       }
     };
