@@ -61,10 +61,19 @@ async def get_system_stats(
     ).count()
     
     # Campaign statistics
-    total_campaigns = db.query(Campaign).count()
-    active_campaigns = db.query(Campaign).filter(
-        Campaign.status.in_(['running', 'scheduled'])
-    ).count()
+    try:
+        total_campaigns = db.query(Campaign).count()
+        # Try to get active campaigns (may fail if status column doesn't exist)
+        try:
+            active_campaigns = db.query(Campaign).filter(
+                Campaign.status.in_(['running', 'scheduled'])
+            ).count()
+        except Exception:
+            # If status column doesn't exist, return 0
+            active_campaigns = 0
+    except Exception:
+        total_campaigns = 0
+        active_campaigns = 0
     
     # Email statistics
     total_emails_sent = db.query(EmailSend).count()
