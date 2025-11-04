@@ -12,11 +12,11 @@ from app.core.database import Base
 
 class APIProvider(str, enum.Enum):
     """API providers"""
-    APIFY_GOOGLE_MAPS = "apify_google_maps"
-    APIFY_LINKEDIN = "apify_linkedin"
-    APIFY_FACEBOOK = "apify_facebook"
-    HUNTER_IO = "hunter_io"
-    OPENAI = "openai"
+    APIFY_GOOGLE_MAPS = "APIFY_GOOGLE_MAPS"
+    APIFY_LINKEDIN = "APIFY_LINKEDIN"
+    APIFY_FACEBOOK = "APIFY_FACEBOOK"
+    HUNTER_IO = "HUNTER_IO"
+    OPENAI = "OPENAI"
 
 
 class UsageStatus(str, enum.Enum):

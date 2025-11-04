@@ -104,8 +104,8 @@ export const PackagePending: React.FC = () => {
               <div className="pt-6 border-t">
                 <p className="text-sm text-gray-500">
                   Need help? Contact our support team at{' '}
-                  <a href="mailto:support@oyi.com" className="text-blue-600 hover:underline">
-                    support@oyi.com
+                  <a href="mailto:support@sics.co.za" className="text-blue-600 hover:underline">
+                    support@sics.co.za
                   </a>
                 </p>
               </div>

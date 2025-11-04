@@ -245,7 +245,7 @@ def get_current_user_me(current_user: User = Depends(get_current_user), db: Sess
         "is_email_verified": current_user.is_email_verified,
         "created_at": current_user.created_at.isoformat() if current_user.created_at else None,
         "updated_at": current_user.updated_at.isoformat() if current_user.updated_at else None,
-        "is_superuser": current_user.role == "super_admin",
+        "is_superuser": current_user.role == UserRole.SUPER_ADMIN,
         "has_approved_package": has_approved_package,
         "package": package_info,
         "pending_package_request": pending_package_request,
