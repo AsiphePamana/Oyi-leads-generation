@@ -11,7 +11,7 @@ from app.core.security import (
     get_current_user
 )
 from app.core.email import email_service
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.models.organization import Organization
 from app.models.associations import UserOrganization, OrganizationRole
 from app.models.verification import VerificationToken, VerificationType
