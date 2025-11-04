@@ -14,7 +14,7 @@ app = FastAPI(
     redoc_url="/redoc"
 )
 
-# Startup event to seed packages
+# Startup event to seed packages and setup super admin
 @app.on_event("startup")
 async def startup_event():
     """Run startup tasks"""
@@ -29,11 +29,60 @@ async def startup_event():
             logger.info(f"✅ Packages seeded: {count} packages available")
         else:
             logger.info("✅ Packages already exist")
+        
+        # Setup super admin user
+        setup_super_admin()
             
     except Exception as e:
         logger.error(f"Error during startup: {e}")
         # Don't fail startup if seeding fails
         pass
+
+def setup_super_admin():
+    """Ensure super admin exists on startup"""
+    try:
+        from app.core.database import SessionLocal
+        from app.models.user import User, UserRole
+        from app.core.security import get_password_hash
+        
+        db = SessionLocal()
+        
+        SUPER_ADMIN_EMAIL = "asiphe.pamana@sics.co.za"
+        SUPER_ADMIN_PASSWORD = "Oyintando@33"
+        
+        user = db.query(User).filter(User.email == SUPER_ADMIN_EMAIL).first()
+        
+        if not user:
+            # Create super admin
+            user = User(
+                email=SUPER_ADMIN_EMAIL,
+                password_hash=get_password_hash(SUPER_ADMIN_PASSWORD),
+                first_name="Asiphe",
+                last_name="Pamana",
+                company_name="SICS Digital Agency",
+                role=UserRole.SUPER_ADMIN,
+                is_active=True,
+                is_email_verified=True
+            )
+            db.add(user)
+            db.commit()
+            logger.info(f"✅ Super admin created: {SUPER_ADMIN_EMAIL}")
+        elif user.role != UserRole.SUPER_ADMIN:
+            # Update to super admin if not already
+            user.role = UserRole.SUPER_ADMIN
+            user.password_hash = get_password_hash(SUPER_ADMIN_PASSWORD)
+            user.is_active = True
+            user.is_email_verified = True
+            db.commit()
+            logger.info(f"✅ User promoted to super admin: {SUPER_ADMIN_EMAIL}")
+        else:
+            logger.info(f"✅ Super admin already exists: {SUPER_ADMIN_EMAIL}")
+        
+        db.close()
+    except Exception as e:
+        logger.error(f"Error setting up super admin: {e}")
+        import traceback
+        logger.error(traceback.format_exc())
 
 # CORS middleware - Use ALLOWED_ORIGINS from environment variable
 # This allows the app to work in both development and production
