@@ -3,6 +3,7 @@ import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Clock, AlertCircle, CheckCircle, Calendar, RefreshCw, Search, Download, Eye, X } from 'lucide-react';
+import api from '../lib/api';
 
 interface TrialOrganization {
   id: number;
@@ -42,62 +43,17 @@ export const TrialManagement: React.FC = () => {
 
   const fetchTrialData = async () => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      
-      if (!token) {
-        console.error('No authentication token found');
-        setLoading(false);
-        return;
-      }
-
-      const headers = {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      };
-      
       const [expiringResponse, statsResponse, activeResponse, expiredResponse] = await Promise.all([
-        fetch('/api/v1/super-admin/trials/expiring?days=30', { headers }),
-        fetch('/api/v1/super-admin/trials/stats', { headers }),
-        fetch('/api/v1/super-admin/trials/active', { headers }),
-        fetch('/api/v1/super-admin/trials/expired', { headers })
+        api.get('/super-admin/trials/expiring', { params: { days: 30 } }),
+        api.get('/super-admin/trials/stats'),
+        api.get('/super-admin/trials/active'),
+        api.get('/super-admin/trials/expired')
       ]);
 
-      // Log responses for debugging
-      console.log('API Responses:', {
-        expiring: expiringResponse.status,
-        stats: statsResponse.status,
-        active: activeResponse.status,
-        expired: expiredResponse.status
-      });
-
-      if (expiringResponse.ok) {
-        const data = await expiringResponse.json();
-        setExpiringTrials(data.organizations || data.expiring_trials || []);
-      } else {
-        console.error('Expiring trials error:', expiringResponse.status, await expiringResponse.text());
-      }
-
-      if (statsResponse.ok) {
-        const data = await statsResponse.json();
-        setStats(data);
-      } else {
-        console.error('Stats error:', statsResponse.status, await statsResponse.text());
-      }
-
-      if (activeResponse.ok) {
-        const data = await activeResponse.json();
-        setActiveTrials(data.organizations || []);
-      } else {
-        console.error('Active trials error:', activeResponse.status, await activeResponse.text());
-      }
-
-      if (expiredResponse.ok) {
-        const data = await expiredResponse.json();
-        setExpiredTrials(data.organizations || []);
-      } else {
-        console.error('Expired trials error:', expiredResponse.status, await expiredResponse.text());
-      }
-
+      setExpiringTrials(expiringResponse.data.organizations || expiringResponse.data.expiring_trials || []);
+      setStats(statsResponse.data);
+      setActiveTrials(activeResponse.data.organizations || activeResponse.data.active_trials || []);
+      setExpiredTrials(expiredResponse.data.organizations || expiredResponse.data.expired_trials || []);
       setLastUpdated(new Date());
     } catch (error) {
       console.error('Error fetching trial data:', error);
@@ -157,21 +113,12 @@ export const TrialManagement: React.FC = () => {
 
   const extendTrial = async (orgId: number, days: number) => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch(`/api/v1/super-admin/trials/extend/${orgId}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ extension_days: days })
+      await api.post(`/super-admin/trials/extend/${orgId}`, {
+        extension_days: days
       });
-
-      if (response.ok) {
-        alert('Trial extended successfully!');
-        fetchTrialData();
-      }
-    } catch (error) {
+      alert('Trial extended successfully!');
+      fetchTrialData();
+    } catch (error: any) {
       console.error('Error extending trial:', error);
     }
   };

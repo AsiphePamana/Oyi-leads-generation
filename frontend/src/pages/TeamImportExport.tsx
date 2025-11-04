@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../co
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../contexts/AuthContext';
 import { Download, Upload, FileText, AlertCircle, CheckCircle, XCircle } from 'lucide-react';
+import api from '../lib/api';
 
 interface ImportResult {
   success: Array<{ email: string; action: string }>;
@@ -37,16 +38,10 @@ export const TeamImportExport: React.FC = () => {
       setExporting(true);
       setError(null);
 
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      
       // Get user's organization
-      const orgsResponse = await fetch('http://localhost:8000/api/v1/organizations/', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (!orgsResponse.ok) throw new Error('Failed to fetch organizations');
+      const orgsResponse = await api.get('/organizations/');
+      const orgsData = orgsResponse.data;
       
-      const orgsData = await orgsResponse.json();
       if (!orgsData.organizations || orgsData.organizations.length === 0) {
         throw new Error('No organization found');
       }
@@ -54,17 +49,13 @@ export const TeamImportExport: React.FC = () => {
       const orgId = orgsData.organizations[0].id;
 
       // Export members
-      const response = await fetch(
-        `http://localhost:8000/api/v1/team/organizations/${orgId}/members/export`,
-        {
-          headers: { 'Authorization': `Bearer ${token}` }
-        }
+      const response = await api.get(
+        `/team/organizations/${orgId}/members/export`,
+        { responseType: 'blob' }
       );
 
-      if (!response.ok) throw new Error('Export failed');
-
       // Download file
-      const blob = await response.blob();
+      const blob = response.data;
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -83,16 +74,10 @@ export const TeamImportExport: React.FC = () => {
 
   const handleDownloadTemplate = async () => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      
       // Get user's organization
-      const orgsResponse = await fetch('http://localhost:8000/api/v1/organizations/', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (!orgsResponse.ok) throw new Error('Failed to fetch organizations');
+      const orgsResponse = await api.get('/organizations/');
+      const orgsData = orgsResponse.data;
       
-      const orgsData = await orgsResponse.json();
       if (!orgsData.organizations || orgsData.organizations.length === 0) {
         throw new Error('No organization found');
       }
@@ -100,16 +85,12 @@ export const TeamImportExport: React.FC = () => {
       const orgId = orgsData.organizations[0].id;
 
       // Download template
-      const response = await fetch(
-        `http://localhost:8000/api/v1/team/organizations/${orgId}/members/template`,
-        {
-          headers: { 'Authorization': `Bearer ${token}` }
-        }
+      const response = await api.get(
+        `/team/organizations/${orgId}/members/template`,
+        { responseType: 'blob' }
       );
 
-      if (!response.ok) throw new Error('Download failed');
-
-      const blob = await response.blob();
+      const blob = response.data;
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -135,16 +116,10 @@ export const TeamImportExport: React.FC = () => {
       setError(null);
       setImportResult(null);
 
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      
       // Get user's organization
-      const orgsResponse = await fetch('http://localhost:8000/api/v1/organizations/', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (!orgsResponse.ok) throw new Error('Failed to fetch organizations');
+      const orgsResponse = await api.get('/organizations/');
+      const orgsData = orgsResponse.data;
       
-      const orgsData = await orgsResponse.json();
       if (!orgsData.organizations || orgsData.organizations.length === 0) {
         throw new Error('No organization found');
       }
@@ -155,22 +130,15 @@ export const TeamImportExport: React.FC = () => {
       const formData = new FormData();
       formData.append('file', selectedFile);
 
-      const response = await fetch(
-        `http://localhost:8000/api/v1/team/organizations/${orgId}/members/import`,
+      const response = await api.post(
+        `/team/organizations/${orgId}/members/import`,
+        formData,
         {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}` },
-          body: formData
+          headers: { 'Content-Type': 'multipart/form-data' }
         }
       );
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.detail || 'Import failed');
-      }
-
-      const result = await response.json();
-      setImportResult(result.results);
+      setImportResult(response.data.results);
       setSelectedFile(null);
 
       // Reset file input

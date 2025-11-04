@@ -3,6 +3,7 @@ import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Users, Search, Filter, Shield, UserCog, User } from 'lucide-react';
+import api from '../lib/api';
 
 interface UserData {
   id: number;
@@ -32,15 +33,8 @@ export const AllUsers: React.FC = () => {
 
   const fetchUsers = async () => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/super-admin/users?per_page=100', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setUsers(data.users || []);
-      }
+      const response = await api.get('/super-admin/users', { params: { per_page: 100 } });
+      setUsers(response.data.users || []);
     } catch (error) {
       console.error('Error fetching users:', error);
     } finally {
@@ -52,25 +46,13 @@ export const AllUsers: React.FC = () => {
     if (!confirm('Promote this user to Super Admin?')) return;
 
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/super-admin/promote-to-super-admin', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ user_id: userId })
-      });
-
-      if (response.ok) {
-        alert('User promoted to Super Admin!');
-        fetchUsers();
-      } else {
-        const error = await response.json();
-        alert(error.detail || 'Failed to promote user');
-      }
-    } catch (error) {
+      await api.post('/super-admin/promote-to-super-admin', { user_id: userId });
+      alert('User promoted to Super Admin!');
+      fetchUsers();
+    } catch (error: any) {
       console.error('Error promoting user:', error);
+      const errorMessage = error.response?.data?.detail || 'Failed to promote user';
+      alert(errorMessage);
     }
   };
 
@@ -78,25 +60,13 @@ export const AllUsers: React.FC = () => {
     if (!confirm('Promote this user to Admin? Admins can add team members to their organizations.')) return;
 
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/super-admin/promote-to-admin', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ user_id: userId })
-      });
-
-      if (response.ok) {
-        alert('User promoted to Admin! They can now add team members.');
-        fetchUsers();
-      } else {
-        const error = await response.json();
-        alert(error.detail || 'Failed to promote user');
-      }
-    } catch (error) {
+      await api.post('/super-admin/promote-to-admin', { user_id: userId });
+      alert('User promoted to Admin! They can now add team members.');
+      fetchUsers();
+    } catch (error: any) {
       console.error('Error promoting user:', error);
+      const errorMessage = error.response?.data?.detail || 'Failed to promote user';
+      alert(errorMessage);
     }
   };
 
@@ -104,25 +74,13 @@ export const AllUsers: React.FC = () => {
     if (!confirm('Demote this user to Member? They will lose admin privileges.')) return;
 
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/super-admin/demote-to-member', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ user_id: userId })
-      });
-
-      if (response.ok) {
-        alert('User demoted to Member');
-        fetchUsers();
-      } else {
-        const error = await response.json();
-        alert(error.detail || 'Failed to demote user');
-      }
-    } catch (error) {
+      await api.post('/super-admin/demote-to-member', { user_id: userId });
+      alert('User demoted to Member');
+      fetchUsers();
+    } catch (error: any) {
       console.error('Error demoting user:', error);
+      const errorMessage = error.response?.data?.detail || 'Failed to demote user';
+      alert(errorMessage);
     }
   };
 

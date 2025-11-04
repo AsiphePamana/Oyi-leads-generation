@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -7,6 +7,7 @@ import { CampaignWizard } from '../components/CampaignWizard';
 import { CampaignAnalytics } from '../components/CampaignAnalytics';
 import { CampaignProgress, CompactCampaignProgress } from '../components/CampaignProgress';
 import { CampaignStatusBadge } from '../components/ui/CampaignStatus';
+import api from '../lib/api';
 import { campaignApi, Campaign } from '../services/campaignApi';
 import { 
   Send, 
@@ -88,13 +89,9 @@ export const CampaignsEnhanced: React.FC = () => {
       }
 
       try {
-        const response = await fetch('http://localhost:8000/api/v1/organizations/', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        const response = await api.get('/organizations/');
+        const orgs = response.data;
         
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        
-        const orgs = await response.json();
         if (orgs && orgs.length > 0) {
           setOrganizationId(orgs[0].id);
           setError(null);

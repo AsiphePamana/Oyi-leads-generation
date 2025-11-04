@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Users, Building, Mail, TrendingUp, Activity, Database } from 'lucide-react';
+import api from '../lib/api';
 
 interface SystemStats {
   users: {
@@ -43,15 +44,8 @@ export const SystemStats: React.FC = () => {
 
   const fetchStats = async () => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/super-admin/dashboard/stats', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setStats(data);
-      }
+      const response = await api.get('/super-admin/dashboard/stats');
+      setStats(response.data);
     } catch (error) {
       console.error('Error fetching stats:', error);
     } finally {

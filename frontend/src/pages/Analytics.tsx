@@ -6,6 +6,7 @@ import {
   TrendingUp, TrendingDown, Mail, Users, Calendar,
   Download, Filter, BarChart3, PieChart, LineChart
 } from 'lucide-react';
+import api from '../lib/api';
 
 interface AnalyticsData {
   leads_generated: number;
@@ -45,28 +46,12 @@ export const Analytics: React.FC = () => {
     setError(null);
 
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const params = new URLSearchParams();
-      
-      if (timeRange) params.append('time_range', timeRange);
-      if (startDate) params.append('start_date', startDate);
+      const params: any = {};
+      if (timeRange) params.time_range = timeRange;
+      if (startDate) params.start_date = startDate;
 
-      const response = await fetch(
-        `http://localhost:8000/api/v1/analytics/dashboard?${params.toString()}`,
-        {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch analytics');
-      }
-
-      const data = await response.json();
-      setAnalytics(data);
+      const response = await api.get('/analytics/dashboard', { params });
+      setAnalytics(response.data);
     } catch (err: any) {
       console.error('Error fetching analytics:', err);
       setError(err.message || 'Failed to load analytics');
@@ -99,21 +84,12 @@ export const Analytics: React.FC = () => {
 
   const handleExport = async (format: 'excel' | 'pdf') => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch(
-        `http://localhost:8000/api/v1/analytics/export?format=${format}&time_range=${timeRange}`,
-        {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        }
-      );
+      const response = await api.get('/analytics/export', {
+        params: { format, time_range: timeRange },
+        responseType: 'blob'
+      });
 
-      if (!response.ok) {
-        throw new Error('Export failed');
-      }
-
-      const blob = await response.blob();
+      const blob = response.data;
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;

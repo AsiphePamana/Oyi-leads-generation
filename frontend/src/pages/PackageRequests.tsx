@@ -3,6 +3,7 @@ import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Check, X, Clock, User, Package, Calendar, Loader2 } from 'lucide-react';
+import api from '../lib/api';
 
 interface PackageRequest {
   id: number;
@@ -39,15 +40,8 @@ export const PackageRequests: React.FC = () => {
 
   const fetchRequests = async () => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/super-admin/package-requests', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        setRequests(data.requests || []);
-      }
+      const response = await api.get('/super-admin/package-requests');
+      setRequests(response.data.requests || []);
     } catch (error) {
       console.error('Error fetching requests:', error);
     } finally {
@@ -58,21 +52,13 @@ export const PackageRequests: React.FC = () => {
   const handleApprove = async (requestId: number) => {
     setProcessing(requestId);
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch(`http://localhost:8000/api/v1/super-admin/package-requests/${requestId}/approve`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (response.ok) {
-        alert('Package request approved!');
-        fetchRequests();
-      } else {
-        const error = await response.json();
-        alert(error.detail || 'Failed to approve request');
-      }
-    } catch (error) {
+      await api.post(`/super-admin/package-requests/${requestId}/approve`);
+      alert('Package request approved!');
+      fetchRequests();
+    } catch (error: any) {
       console.error('Error approving request:', error);
+      const errorMessage = error.response?.data?.detail || 'Failed to approve request';
+      alert(errorMessage);
       alert('Error approving request');
     } finally {
       setProcessing(null);
@@ -84,21 +70,13 @@ export const PackageRequests: React.FC = () => {
     
     setProcessing(requestId);
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch(`http://localhost:8000/api/v1/super-admin/package-requests/${requestId}/reject`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (response.ok) {
-        alert('Package request rejected');
-        fetchRequests();
-      } else {
-        const error = await response.json();
-        alert(error.detail || 'Failed to reject request');
-      }
-    } catch (error) {
+      await api.post(`/super-admin/package-requests/${requestId}/reject`);
+      alert('Package request rejected');
+      fetchRequests();
+    } catch (error: any) {
       console.error('Error rejecting request:', error);
+      const errorMessage = error.response?.data?.detail || 'Failed to reject request';
+      alert(errorMessage);
       alert('Error rejecting request');
     } finally {
       setProcessing(null);

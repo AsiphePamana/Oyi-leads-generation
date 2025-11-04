@@ -3,6 +3,7 @@ import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Shield, UserPlus, Mail, Clock, Check, X, Trash2 } from 'lucide-react';
+import api from '../lib/api';
 
 interface SuperAdmin {
   id: number;
@@ -39,26 +40,13 @@ export const SuperAdminInvites: React.FC = () => {
 
   const fetchData = async () => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      
       const [adminsResponse, invitesResponse] = await Promise.all([
-        fetch('/api/v1/super-admin/super-admins', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        }),
-        fetch('/api/v1/super-admin/super-admin-invitations', {
-          headers: { 'Authorization': `Bearer ${token}` }
-        })
+        api.get('/super-admin/super-admins'),
+        api.get('/super-admin/super-admin-invitations')
       ]);
 
-      if (adminsResponse.ok) {
-        const data = await adminsResponse.json();
-        setSuperAdmins(data.super_admins || []);
-      }
-
-      if (invitesResponse.ok) {
-        const data = await invitesResponse.json();
-        setInvitations(data.invitations || []);
-      }
+      setSuperAdmins(adminsResponse.data.super_admins || []);
+      setInvitations(invitesResponse.data.invitations || []);
     } catch (error) {
       console.error('Error fetching data:', error);
     } finally {
@@ -68,34 +56,22 @@ export const SuperAdminInvites: React.FC = () => {
 
   const sendInvite = async () => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('/api/v1/super-admin/invite-super-admin', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          email: inviteEmail,
-          first_name: inviteFirstName,
-          last_name: inviteLastName
-        })
+      await api.post('/super-admin/invite-super-admin', {
+        email: inviteEmail,
+        first_name: inviteFirstName,
+        last_name: inviteLastName
       });
-
-      if (response.ok) {
-        alert('Invitation sent successfully!');
-        setShowInviteForm(false);
-        setInviteEmail('');
-        setInviteFirstName('');
-        setInviteLastName('');
-        fetchData();
-      } else {
-        const error = await response.json();
-        alert(error.detail || 'Failed to send invitation');
-      }
-    } catch (error) {
+      
+      alert('Invitation sent successfully!');
+      setShowInviteForm(false);
+      setInviteEmail('');
+      setInviteFirstName('');
+      setInviteLastName('');
+      fetchData();
+    } catch (error: any) {
       console.error('Error sending invite:', error);
-      alert('Failed to send invitation');
+      const errorMessage = error.response?.data?.detail || 'Failed to send invitation';
+      alert(errorMessage);
     }
   };
 
@@ -103,25 +79,13 @@ export const SuperAdminInvites: React.FC = () => {
     if (!confirm('Are you sure you want to revoke Super Admin access?')) return;
 
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('/api/v1/super-admin/revoke-super-admin', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ user_id: userId })
-      });
-
-      if (response.ok) {
-        alert('Super Admin access revoked');
-        fetchData();
-      } else {
-        const error = await response.json();
-        alert(error.detail || 'Failed to revoke access');
-      }
-    } catch (error) {
+      await api.post('/super-admin/revoke-super-admin', { user_id: userId });
+      alert('Super Admin access revoked');
+      fetchData();
+    } catch (error: any) {
       console.error('Error revoking access:', error);
+      const errorMessage = error.response?.data?.detail || 'Failed to revoke access';
+      alert(errorMessage);
     }
   };
 
@@ -129,18 +93,13 @@ export const SuperAdminInvites: React.FC = () => {
     if (!confirm('Cancel this invitation?')) return;
 
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch(`/api/v1/super-admin/cancel-invitation/${inviteId}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (response.ok) {
-        alert('Invitation cancelled');
-        fetchData();
-      }
-    } catch (error) {
+      await api.delete(`/super-admin/cancel-invitation/${inviteId}`);
+      alert('Invitation cancelled');
+      fetchData();
+    } catch (error: any) {
       console.error('Error cancelling invitation:', error);
+      const errorMessage = error.response?.data?.detail || 'Failed to cancel invitation';
+      alert(errorMessage);
     }
   };
 

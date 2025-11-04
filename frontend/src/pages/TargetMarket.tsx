@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card'
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { Target, Plus, Edit, Trash2, MapPin, Briefcase, Tag, Save, X } from 'lucide-react';
+import api from '../lib/api';
 
 interface TargetMarket {
   id: number;
@@ -54,20 +55,8 @@ export const TargetMarket: React.FC = () => {
     setError(null);
 
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/target-markets', {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch target markets');
-      }
-
-      const data = await response.json();
-      setTargets(data);
+      const response = await api.get('/target-markets');
+      setTargets(response.data);
     } catch (err: any) {
       console.error('Error fetching targets:', err);
       setError(err.message || 'Failed to load target markets');
@@ -100,8 +89,6 @@ export const TargetMarket: React.FC = () => {
     setLoading(true);
 
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      
       const payload = {
         name: formData.name,
         industry: formData.industry,
@@ -119,21 +106,10 @@ export const TargetMarket: React.FC = () => {
         }
       };
 
-      const url = editingTarget
-        ? `http://localhost:8000/api/v1/target-markets/${editingTarget.id}`
-        : 'http://localhost:8000/api/v1/target-markets';
-
-      const response = await fetch(url, {
-        method: editingTarget ? 'PUT' : 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(payload)
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to save target market');
+      if (editingTarget) {
+        await api.put(`/target-markets/${editingTarget.id}`, payload);
+      } else {
+        await api.post('/target-markets', payload);
       }
 
       await fetchTargets();
@@ -170,18 +146,7 @@ export const TargetMarket: React.FC = () => {
     }
 
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch(`http://localhost:8000/api/v1/target-markets/${id}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to delete target market');
-      }
-
+      await api.delete(`/target-markets/${id}`);
       setTargets(targets.filter(t => t.id !== id));
       alert('Target market deleted successfully!');
     } catch (err: any) {

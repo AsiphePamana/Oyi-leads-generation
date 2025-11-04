@@ -7,6 +7,7 @@ import {
   Users, Shield, Building, Mail, TrendingUp, Activity,
   CheckCircle, XCircle, AlertCircle, Settings, BarChart3
 } from 'lucide-react';
+import api from '../lib/api';
 
 interface SystemStats {
   users: {
@@ -66,33 +67,17 @@ export function SuperAdminDashboard() {
   const fetchDashboardData = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-
       // Fetch system stats
-      const statsResponse = await fetch('http://localhost:8000/api/v1/super-admin/dashboard/stats', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (statsResponse.ok) {
-        setStats(await statsResponse.json());
-      }
+      const statsResponse = await api.get('/super-admin/dashboard/stats');
+      setStats(statsResponse.data);
 
       // Fetch all users
-      const usersResponse = await fetch('http://localhost:8000/api/v1/super-admin/users?per_page=100', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (usersResponse.ok) {
-        const data = await usersResponse.json();
-        setUsers(data.users || []);
-      }
+      const usersResponse = await api.get('/super-admin/users', { params: { per_page: 100 } });
+      setUsers(usersResponse.data.users || []);
 
       // Fetch pending users
-      const pendingResponse = await fetch('http://localhost:8000/api/v1/super-admin/users/pending-verification', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (pendingResponse.ok) {
-        const data = await pendingResponse.json();
-        setPendingUsers(data.users || []);
-      }
+      const pendingResponse = await api.get('/super-admin/users/pending-verification');
+      setPendingUsers(pendingResponse.data.users || []);
 
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
@@ -103,18 +88,12 @@ export function SuperAdminDashboard() {
 
   const handleApproveUser = async (userId: number) => {
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch(`http://localhost:8000/api/v1/super-admin/users/${userId}/approve`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (response.ok) {
-        alert('User approved successfully');
-        fetchDashboardData();
-      }
+      await api.post(`/super-admin/users/${userId}/approve`);
+      alert('User approved successfully');
+      fetchDashboardData();
     } catch (error) {
       console.error('Error approving user:', error);
+      alert('Failed to approve user');
     }
   };
 
@@ -122,18 +101,12 @@ export function SuperAdminDashboard() {
     if (!confirm('Are you sure you want to reject this user?')) return;
 
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch(`http://localhost:8000/api/v1/super-admin/users/${userId}/reject`, {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      if (response.ok) {
-        alert('User rejected');
-        fetchDashboardData();
-      }
+      await api.post(`/super-admin/users/${userId}/reject`);
+      alert('User rejected');
+      fetchDashboardData();
     } catch (error) {
       console.error('Error rejecting user:', error);
+      alert('Failed to reject user');
     }
   };
 
@@ -141,34 +114,14 @@ export function SuperAdminDashboard() {
     if (!confirm('Are you sure you want to PERMANENTLY delete this user? This cannot be undone.')) return;
 
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      
       console.log('Deleting user:', userId);
-      
-      const response = await fetch(`${apiBaseUrl}/api/v1/super-admin/users/${userId}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-
-      console.log('Delete response status:', response.status);
-
-      if (response.ok) {
-        alert('User deleted successfully!');
-        fetchDashboardData();
-      } else {
-        let errorMessage = 'Failed to delete user';
-        try {
-          const data = await response.json();
-          errorMessage = data.detail || errorMessage;
-        } catch (e) {
-          errorMessage = `HTTP ${response.status}: ${response.statusText}`;
-        }
-        alert(errorMessage);
-      }
+      await api.delete(`/super-admin/users/${userId}`);
+      alert('User deleted successfully!');
+      fetchDashboardData();
     } catch (error: any) {
       console.error('Error deleting user:', error);
-      alert(`Error deleting user: ${error.message || 'Unknown error'}`);
+      const errorMessage = error.response?.data?.detail || 'Failed to delete user';
+      alert(`Error deleting user: ${errorMessage}`);
     }
   };
 
