@@ -16,6 +16,9 @@ celery_app = Celery(
 
 # Celery configuration
 celery_app.conf.update(
+    # Broker connection settings
+    broker_connection_retry_on_startup=True,  # Fix for Celery warning
+    
     # Task routing
     task_routes={
         "app.workers.email_tasks.*": {"queue": "email"},
