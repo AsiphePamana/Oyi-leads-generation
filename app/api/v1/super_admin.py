@@ -466,3 +466,319 @@ async def get_system_health(
         "database": db_status,
         "timestamp": datetime.now(timezone.utc).isoformat()
     }
+
+
+@router.get("/packages")
+async def get_all_packages(
+    include_inactive: bool = Query(False),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin)
+):
+    """Get all packages for super admin management"""
+    from app.models.package import Package
+    
+    try:
+        query = db.query(Package)
+        
+        if not include_inactive:
+            query = query.filter(Package.is_active == True)
+        
+        packages = query.all()
+        
+        return {
+            "packages": [
+                {
+                    "id": pkg.id,
+                    "name": pkg.name,
+                    "display_name": pkg.display_name,
+                    "description": pkg.description,
+                    "price_monthly": float(pkg.price_monthly) if pkg.price_monthly else 0,
+                    "price_yearly": float(pkg.price_yearly) if pkg.price_yearly else 0,
+                    "is_trial": pkg.is_trial,
+                    "trial_duration_days": pkg.trial_duration_days,
+                    "scraping_platforms": pkg.scraping_platforms or {},
+                    "quotas": pkg.quotas or {},
+                    "ai_features": pkg.ai_features or {},
+                    "advanced_features": pkg.advanced_features or {},
+                    "is_active": pkg.is_active,
+                    "created_at": pkg.created_at.isoformat() if pkg.created_at else None
+                }
+                for pkg in packages
+            ],
+            "total": len(packages)
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error fetching packages: {str(e)}")
+
+
+@router.post("/packages")
+async def create_package(
+    package_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin)
+):
+    """Create a new package"""
+    from app.models.package import Package
+    
+    try:
+        new_package = Package(
+            name=package_data.get("name"),
+            display_name=package_data.get("display_name"),
+            description=package_data.get("description"),
+            price_monthly=package_data.get("price_monthly", 0),
+            price_yearly=package_data.get("price_yearly", 0),
+            is_trial=package_data.get("is_trial", False),
+            trial_duration_days=package_data.get("trial_duration_days", 14),
+            scraping_platforms=package_data.get("scraping_platforms", {}),
+            quotas=package_data.get("quotas", {}),
+            ai_features=package_data.get("ai_features", {}),
+            advanced_features=package_data.get("advanced_features", {}),
+            is_active=package_data.get("is_active", True)
+        )
+        
+        db.add(new_package)
+        db.commit()
+        db.refresh(new_package)
+        
+        return {
+            "message": "Package created successfully",
+            "package": {
+                "id": new_package.id,
+                "name": new_package.name,
+                "display_name": new_package.display_name
+            }
+        }
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error creating package: {str(e)}")
+
+
+@router.put("/packages/{package_id}")
+async def update_package(
+    package_id: int,
+    package_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin)
+):
+    """Update an existing package"""
+    from app.models.package import Package
+    
+    try:
+        package = db.query(Package).filter(Package.id == package_id).first()
+        
+        if not package:
+            raise HTTPException(status_code=404, detail="Package not found")
+        
+        # Update fields
+        for key, value in package_data.items():
+            if hasattr(package, key):
+                setattr(package, key, value)
+        
+        db.commit()
+        db.refresh(package)
+        
+        return {
+            "message": "Package updated successfully",
+            "package": {
+                "id": package.id,
+                "name": package.name,
+                "display_name": package.display_name
+            }
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error updating package: {str(e)}")
+
+
+@router.delete("/packages/{package_id}")
+async def delete_package(
+    package_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin)
+):
+    """Delete (archive) a package"""
+    from app.models.package import Package
+    
+    try:
+        package = db.query(Package).filter(Package.id == package_id).first()
+        
+        if not package:
+            raise HTTPException(status_code=404, detail="Package not found")
+        
+        # Soft delete by setting is_active to False
+        package.is_active = False
+        db.commit()
+        
+        return {
+            "message": "Package archived successfully",
+            "package_id": package_id
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error deleting package: {str(e)}")
+# Add these endpoints to app/api/v1/super_admin.py at the end of the file
+
+@router.get("/super-admins")
+async def get_super_admins(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin)
+):
+    """Get all super admin users"""
+    try:
+        super_admins = db.query(User).filter(User.role == UserRole.SUPER_ADMIN).all()
+        
+        return {
+            "super_admins": [
+                {
+                    "id": admin.id,
+                    "email": admin.email,
+                    "first_name": admin.first_name,
+                    "last_name": admin.last_name,
+                    "is_active": admin.is_active,
+                    "created_at": admin.created_at.isoformat() if admin.created_at else None,
+                    "is_current_user": admin.id == current_user.id
+                }
+                for admin in super_admins
+            ],
+            "total": len(super_admins)
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error fetching super admins: {str(e)}")
+
+
+@router.get("/super-admin-invitations")
+async def get_super_admin_invitations(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin)
+):
+    """Get all super admin invitations"""
+    # For now, return empty list since we don't have an invitations table
+    # You can implement this later with a proper invitations table
+    return {
+        "invitations": [],
+        "total": 0
+    }
+
+
+@router.post("/invite-super-admin")
+async def invite_super_admin(
+    invite_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin)
+):
+    """Invite a new super admin"""
+    from app.core.security import get_password_hash
+    import secrets
+    
+    try:
+        email = invite_data.get("email")
+        first_name = invite_data.get("first_name")
+        last_name = invite_data.get("last_name")
+        
+        # Check if user already exists
+        existing_user = db.query(User).filter(User.email == email).first()
+        
+        if existing_user:
+            if existing_user.role == UserRole.SUPER_ADMIN:
+                raise HTTPException(status_code=400, detail="User is already a super admin")
+            
+            # Promote existing user to super admin
+            existing_user.role = UserRole.SUPER_ADMIN
+            existing_user.is_active = True
+            existing_user.is_email_verified = True
+            db.commit()
+            
+            return {
+                "message": f"User {email} promoted to super admin",
+                "user_id": existing_user.id
+            }
+        
+        # Create new super admin user with temporary password
+        temp_password = secrets.token_urlsafe(16)
+        
+        new_admin = User(
+            email=email,
+            password_hash=get_password_hash(temp_password),
+            first_name=first_name,
+            last_name=last_name,
+            company_name="SICS Digital Agency",
+            role=UserRole.SUPER_ADMIN,
+            is_active=True,
+            is_email_verified=True
+        )
+        
+        db.add(new_admin)
+        db.commit()
+        db.refresh(new_admin)
+        
+        # TODO: Send email with temporary password
+        # For now, return the temp password (in production, send via email)
+        
+        return {
+            "message": f"Super admin created successfully",
+            "user_id": new_admin.id,
+            "email": email,
+            "temporary_password": temp_password,
+            "note": "Please send this password to the user securely"
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error inviting super admin: {str(e)}")
+
+
+@router.post("/revoke-super-admin")
+async def revoke_super_admin(
+    revoke_data: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin)
+):
+    """Revoke super admin access"""
+    try:
+        user_id = revoke_data.get("user_id")
+        
+        # Prevent self-revocation
+        if user_id == current_user.id:
+            raise HTTPException(status_code=400, detail="Cannot revoke your own super admin access")
+        
+        user = db.query(User).filter(User.id == user_id).first()
+        
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+        
+        if user.role != UserRole.SUPER_ADMIN:
+            raise HTTPException(status_code=400, detail="User is not a super admin")
+        
+        # Demote to regular member
+        user.role = UserRole.MEMBER
+        db.commit()
+        
+        return {
+            "message": f"Super admin access revoked for {user.email}",
+            "user_id": user_id
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error revoking super admin: {str(e)}")
+
+
+@router.delete("/cancel-invitation/{invitation_id}")
+async def cancel_invitation(
+    invitation_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_super_admin)
+):
+    """Cancel a super admin invitation"""
+    # For now, return success since we don't have invitations table
+    # Implement this later when you add invitations table
+    return {
+        "message": "Invitation cancelled successfully",
+        "invitation_id": invitation_id
+    }
