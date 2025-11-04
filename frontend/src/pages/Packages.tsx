@@ -72,8 +72,14 @@ export const Packages: React.FC = () => {
     try {
       const response = await api.get('/packages');
       setPackages(response.data.packages || []);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error fetching packages:', error);
+      if (error.response?.status === 401) {
+        // Token expired or invalid - redirect to login
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('token');
+        navigate('/login?redirect=/packages&message=Please log in to view packages');
+      }
     } finally {
       setLoading(false);
     }
@@ -83,8 +89,12 @@ export const Packages: React.FC = () => {
     try {
       const response = await api.get('/package-requests/my-requests');
       setPendingRequests(response.data.requests || []);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error fetching requests:', error);
+      if (error.response?.status === 401) {
+        // Token expired or invalid - don't redirect here, just skip pending requests
+        console.log('Not authenticated - skipping pending requests');
+      }
     }
   };
 
@@ -96,6 +106,16 @@ export const Packages: React.FC = () => {
       fetchPendingRequests();
     } catch (error: any) {
       console.error('Error requesting package:', error);
+      
+      if (error.response?.status === 401) {
+        // Token expired or invalid - redirect to login
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('token');
+        alert('Your session has expired. Please log in again.');
+        navigate('/login?redirect=/packages');
+        return;
+      }
+      
       const errorMessage = error.response?.data?.detail || 'Error requesting package';
       alert(errorMessage);
     } finally {

@@ -2,6 +2,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from app.core.config import settings
+import logging
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Oyi Lead Generator API",
@@ -10,6 +13,27 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc"
 )
+
+# Startup event to seed packages
+@app.on_event("startup")
+async def startup_event():
+    """Run startup tasks"""
+    try:
+        logger.info("Running startup tasks...")
+        
+        # Seed default packages if they don't exist
+        from seed_default_packages import seed_packages
+        count = seed_packages()
+        
+        if count > 0:
+            logger.info(f"✅ Packages seeded: {count} packages available")
+        else:
+            logger.info("✅ Packages already exist")
+            
+    except Exception as e:
+        logger.error(f"Error during startup: {e}")
+        # Don't fail startup if seeding fails
+        pass
 
 # CORS middleware - Use ALLOWED_ORIGINS from environment variable
 # This allows the app to work in both development and production

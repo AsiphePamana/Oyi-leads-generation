@@ -6,25 +6,53 @@ Manage subscription packages and assign to organizations
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, validator, Field
 from datetime import datetime, timezone, timedelta
 
 from app.core.database import get_db
 from app.core.permissions import require_super_admin
 from app.models.user import User
 from app.models.package import Package
+from app.models.price_history import PriceHistory
 from app.models.organization import Organization
 
 router = APIRouter()
 
 
 class PackageCreate(BaseModel):
-    """Create package request"""
-    name: str
-    display_name: str
-    description: Optional[str] = None
-    price_monthly: float = 0.0
-    price_yearly: float = 0.0
+    """Create package request with validation"""
+    name: str = Field(..., min_length=2, max_length=50, description="Unique package identifier")
+    display_name: str = Field(..., min_length=2, max_length=100, description="Display name for package")
+    description: Optional[str] = Field(None, max_length=500, description="Package description")
+    price_monthly: float = Field(..., ge=0, description="Monthly price (must be >= 0)")
+    price_yearly: float = Field(..., ge=0, description="Yearly price (must be >= 0)")
+    
+    @validator('price_monthly')
+    def validate_monthly_price(cls, v):
+        if v < 0:
+            raise ValueError('Monthly price cannot be negative')
+        if v > 100000:
+            raise ValueError('Monthly price cannot exceed $100,000')
+        return round(v, 2)
+    
+    @validator('price_yearly')
+    def validate_yearly_price(cls, v, values):
+        if v < 0:
+            raise ValueError('Yearly price cannot be negative')
+        if v > 1000000:
+            raise ValueError('Yearly price cannot exceed $1,000,000')
+        # Yearly should typically be less than 12x monthly (discount)
+        if 'price_monthly' in values and values['price_monthly'] > 0:
+            if v > (values['price_monthly'] * 12):
+                raise ValueError('Yearly price should not exceed 12x monthly price (no discount)')
+        return round(v, 2)
+    
+    @validator('name')
+    def validate_name(cls, v):
+        # Only allow lowercase, numbers, and underscores
+        if not v.replace('_', '').replace('-', '').isalnum():
+            raise ValueError('Package name must contain only letters, numbers, underscores, and hyphens')
+        return v.lower()
     
     # Trial settings
     is_trial: bool = False
@@ -36,10 +64,18 @@ class PackageCreate(BaseModel):
     allow_facebook: bool = False
     
     # Quotas
-    lead_generation_limit: int = 1000
-    email_sending_limit: int = 1000
-    team_members_limit: int = 1
-    campaigns_limit: int = 5
+    lead_generation_limit: int = Field(1000, ge=0, le=1000000, description="Lead generation limit")
+    email_sending_limit: int = Field(1000, ge=0, le=1000000, description="Email sending limit")
+    team_members_limit: int = Field(1, ge=1, le=1000, description="Team members limit")
+    campaigns_limit: int = Field(5, ge=1, le=1000, description="Campaigns limit")
+    
+    @validator('trial_duration_days')
+    def validate_trial_duration(cls, v, values):
+        if values.get('is_trial') and v <= 0:
+            raise ValueError('Trial duration must be positive for trial packages')
+        if v > 365:
+            raise ValueError('Trial duration cannot exceed 365 days')
+        return v
     
     # AI features
     ai_email_generation: bool = True
@@ -58,11 +94,27 @@ class PackageCreate(BaseModel):
 
 
 class PackageUpdate(BaseModel):
-    """Update package request"""
-    display_name: Optional[str] = None
-    description: Optional[str] = None
-    price_monthly: Optional[float] = None
-    price_yearly: Optional[float] = None
+    """Update package request with validation"""
+    display_name: Optional[str] = Field(None, min_length=2, max_length=100)
+    description: Optional[str] = Field(None, max_length=500)
+    price_monthly: Optional[float] = Field(None, ge=0, le=100000)
+    price_yearly: Optional[float] = Field(None, ge=0, le=1000000)
+    
+    @validator('price_monthly')
+    def validate_monthly_price(cls, v):
+        if v is not None:
+            if v < 0:
+                raise ValueError('Monthly price cannot be negative')
+            return round(v, 2)
+        return v
+    
+    @validator('price_yearly')
+    def validate_yearly_price(cls, v):
+        if v is not None:
+            if v < 0:
+                raise ValueError('Yearly price cannot be negative')
+            return round(v, 2)
+        return v
     
     is_trial: Optional[bool] = None
     trial_duration_days: Optional[int] = None
@@ -205,18 +257,46 @@ async def update_package(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_super_admin)
 ):
-    """Update package (Super Admin only)"""
+    """Update package with price history tracking (Super Admin only)"""
     package = db.query(Package).filter(Package.id == package_id).first()
     
     if not package:
         raise HTTPException(status_code=404, detail="Package not found")
+    
+    # Track price changes
+    price_changed = False
+    old_price_monthly = package.price_monthly
+    old_price_yearly = package.price_yearly
+    
+    update_data = package_data.dict(exclude_unset=True)
+    
+    # Check if prices are changing
+    if 'price_monthly' in update_data or 'price_yearly' in update_data:
+        new_monthly = update_data.get('price_monthly', package.price_monthly)
+        new_yearly = update_data.get('price_yearly', package.price_yearly)
+        
+        if new_monthly != old_price_monthly or new_yearly != old_price_yearly:
+            price_changed = True
+            
+            # Create price history record
+            price_history = PriceHistory(
+                package_id=package_id,
+                old_price_monthly=old_price_monthly,
+                old_price_yearly=old_price_yearly,
+                new_price_monthly=new_monthly,
+                new_yearly=new_yearly,
+                changed_by=current_user.id,
+                change_type='updated',
+                change_reason=f"Price updated by {current_user.email}",
+                other_changes={k: v for k, v in update_data.items() if k not in ['price_monthly', 'price_yearly']}
+            )
+            db.add(price_history)
     
     # If setting as default, unset other defaults
     if package_data.is_default:
         db.query(Package).filter(Package.id != package_id).update({"is_default": False})
     
     # Update fields
-    update_data = package_data.dict(exclude_unset=True)
     for field, value in update_data.items():
         setattr(package, field, value)
     
@@ -225,8 +305,9 @@ async def update_package(
     
     return {
         "success": True,
-        "message": "Package updated successfully",
-        "package": package.to_dict()
+        "message": "Package updated successfully" + (" (price change recorded)" if price_changed else ""),
+        "package": package.to_dict(),
+        "price_changed": price_changed
     }
 
 

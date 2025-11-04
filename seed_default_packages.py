@@ -4,21 +4,21 @@ Creates the default subscription packages in the database
 """
 
 import sys
+import os
 from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
 from app.models.package import Package
 
-def seed_packages():
+def seed_packages(force=False):
     """Create default packages if they don't exist"""
     db: Session = SessionLocal()
     
     try:
         # Check if packages already exist
         existing_count = db.query(Package).count()
-        if existing_count > 0:
+        if existing_count > 0 and not force:
             print(f"✅ Packages already exist ({existing_count} packages found)")
-            print("Skipping seed. Use --force to recreate.")
-            return
+            return existing_count
         
         print("🌱 Seeding default packages...")
         
@@ -151,10 +151,14 @@ def seed_packages():
         print("  3. Business - $199.99/month (10,000 leads, 20 users)")
         print("  4. Enterprise - $499.99/month (100,000 leads, 100 users)")
         
+        return created_count
+        
     except Exception as e:
         print(f"❌ Error seeding packages: {e}")
+        import traceback
+        traceback.print_exc()
         db.rollback()
-        sys.exit(1)
+        return 0
     finally:
         db.close()
 
@@ -163,5 +167,9 @@ if __name__ == "__main__":
     print("=" * 60)
     print("SEED DEFAULT PACKAGES")
     print("=" * 60)
-    seed_packages()
+    result = seed_packages()
     print("=" * 60)
+    if result > 0:
+        sys.exit(0)
+    else:
+        sys.exit(1)

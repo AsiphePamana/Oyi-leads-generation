@@ -18,6 +18,8 @@ from .ai_request import AIRequest, AIRequestType, AIRequestStatus, AIGeneratedCo
 from .scraping_job import ScrapingJob, ScrapedLead, ScrapingQuota, ScrapingSource, ScrapingStatus
 from .package import Package
 from .package_request import PackageRequest, RequestStatus
+from .price_history import PriceHistory
+from .user_activity import UserActivity, UserSession
 from .notification import Notification
 from .email_queue import EmailQueue
 from .package_request_audit import PackageRequestAuditLog
@@ -45,6 +47,8 @@ __all__ = [
     "ScrapingJob", "ScrapedLead", "ScrapingQuota", "ScrapingSource", "ScrapingStatus",
     "Package",
     "PackageRequest", "RequestStatus",
+    "PriceHistory",
+    "UserActivity", "UserSession",
     "Notification",
     "EmailQueue",
     "PackageRequestAuditLog",
