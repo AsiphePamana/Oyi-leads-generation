@@ -19,15 +19,25 @@ export const LoginForm: React.FC = () => {
 
     try {
       console.log('[LoginForm] Starting login...');
-      await login(email, password);
+      const userData = await login(email, password);
       console.log('[LoginForm] Login completed successfully');
+      console.log('[LoginForm] User data:', userData);
       
       // Add small delay to ensure state is updated before navigation
       await new Promise(resolve => setTimeout(resolve, 100));
       
-      // Navigate to packages - ProtectedRoute will handle redirects based on user status
-      console.log('[LoginForm] Navigating to /packages');
-      navigate('/packages');
+      // Check if user is super admin and redirect accordingly
+      // @ts-ignore - userData will have is_superuser from /me endpoint
+      const isSuperAdmin = userData?.is_superuser ?? false;
+      
+      if (isSuperAdmin) {
+        console.log('[LoginForm] Super admin detected, navigating to /super-admin');
+        navigate('/super-admin');
+      } else {
+        // Navigate to packages - ProtectedRoute will handle redirects based on user status
+        console.log('[LoginForm] Regular user, navigating to /packages');
+        navigate('/packages');
+      }
     } catch (err: any) {
       console.error('[LoginForm] Login failed:', err);
       setError(err.response?.data?.detail || 'Login failed. Please try again.');

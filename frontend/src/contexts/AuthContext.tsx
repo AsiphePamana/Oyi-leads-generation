@@ -34,8 +34,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       
       // Get user data
       console.log('[AuthContext] Calling refreshUser...');
-      await refreshUser();
+      const userData = await refreshUser();
       console.log('[AuthContext] refreshUser completed');
+      
+      // Return user data for immediate use in LoginForm
+      return userData as any;
     } catch (error) {
       console.error('[AuthContext] Login failed:', error);
       throw error;
