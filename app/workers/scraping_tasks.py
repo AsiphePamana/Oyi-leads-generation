@@ -389,137 +389,212 @@ def scrape_google_places_task(
     use_apify: bool = False
 ) -> Dict[str, Any]:
     """
-    Scrape leads from Google Places
+    Scrape leads from Google Places - continues until target number WITH emails is reached
     
     Args:
         user_id: User ID
         organization_id: Organization ID
         query: Search query (business type)
         location: Location string
-        max_results: Maximum results to scrape
+        max_results: Target number of leads WITH EMAILS
         use_apify: Whether to use Apify (recommended for production)
     """
     
     db = next(get_db())
     
     try:
-        logger.info(f"Starting Google Places scraping: {query} in {location}")
+        logger.info(f"Starting Google Places scraping: {query} in {location} - Target: {max_results} leads WITH emails")
         
         # Update task progress
         self.update_state(state='PROGRESS', meta={'current': 0, 'total': max_results, 'status': 'Initializing...'})
         
-        # Get scraper - Use Google Places API for faster results (Apify can take 1-5 minutes)
-        # For production with large scale, switch back to use_apify=True
+        # Get scraper
         scraper = get_scraper(use_apify=use_apify)
-        
-        # Scrape places
         scraper_name = "Apify" if use_apify else "Google Places API"
-        self.update_state(state='PROGRESS', meta={'current': 0, 'total': max_results, 'status': f'Scraping Google Places with {scraper_name}...'})
         
-        # Scrape using selected method
-        places = scraper.search_places(query, location, max_results=max_results)
+        # Track leads with emails
+        leads_with_emails = 0
+        total_leads_created = 0
+        total_leads_updated = 0
+        total_scraped = 0
+        batch_number = 1
         
-        logger.info(f"Scraped {len(places)} places from Google")
+        # Keep scraping until we have enough leads WITH emails
+        # Maximum attempts to avoid infinite loops (scrape up to 3x the requested amount)
+        max_scrape_attempts = max_results * 3
         
-        # Enrich leads
-        self.update_state(state='PROGRESS', meta={'current': len(places), 'total': max_results, 'status': 'Enriching lead data...'})
-        enriched_leads = enrichment_service.enrich_leads_batch(places)
-        
-        # Save leads to database (with or without emails - phone numbers are valuable!)
-        self.update_state(state='PROGRESS', meta={'current': len(places), 'total': max_results, 'status': 'Saving leads to database...'})
-        
-        leads_created = 0
-        leads_updated = 0
-        leads_skipped = 0
-        
-        for lead_data in enriched_leads:
-            try:
-                # Get email if available (not required)
-                email = lead_data.get("email")
-                
-                # Skip only if email is invalid format (but None/empty is OK)
-                if email and ("@placeholder.com" in email or "noemail" in email.lower()):
-                    email = None  # Reset invalid emails
-                
-                if email and ("@" not in email or "." not in email.split("@")[-1]):
-                    logger.info(f"Invalid email format for {lead_data.get('business_name')}: {email}")
-                    email = None  # Reset invalid emails
-                
-                # Check if lead already exists (by company name + location OR by email)
-                company_name = lead_data.get("business_name")
-                phone = lead_data.get("phone")
-                
-                existing_lead = None
-                if email:
+        while leads_with_emails < max_results and total_scraped < max_scrape_attempts:
+            # Calculate how many more we need
+            remaining = max_results - leads_with_emails
+            
+            # Scrape with buffer (ask for 2x what we need, since ~60% will have emails)
+            batch_size = min(remaining * 2, 20)  # Cap at 20 per batch
+            
+            logger.info(f"Batch {batch_number}: Scraping {batch_size} places (need {remaining} more with emails)")
+            self.update_state(
+                state='PROGRESS',
+                meta={
+                    'current': leads_with_emails,
+                    'total': max_results,
+                    'status': f'Batch {batch_number}: Scraping with {scraper_name}... ({leads_with_emails}/{max_results} with emails)'
+                }
+            )
+            
+            # Scrape batch
+            places = scraper.search_places(query, location, max_results=batch_size)
+            total_scraped += len(places)
+            
+            logger.info(f"Batch {batch_number}: Scraped {len(places)} places (total: {total_scraped})")
+            
+            # Enrich leads
+            self.update_state(
+                state='PROGRESS',
+                meta={
+                    'current': leads_with_emails,
+                    'total': max_results,
+                    'status': f'Batch {batch_number}: Finding emails with Hunter.io... ({leads_with_emails}/{max_results})'
+                }
+            )
+            enriched_leads = enrichment_service.enrich_leads_batch(places)
+            
+            # Save leads
+            self.update_state(
+                state='PROGRESS',
+                meta={
+                    'current': leads_with_emails,
+                    'total': max_results,
+                    'status': f'Batch {batch_number}: Saving leads... ({leads_with_emails}/{max_results} with emails)'
+                }
+            )
+            
+            batch_created = 0
+            batch_updated = 0
+            batch_emails_found = 0
+            
+            for lead_data in enriched_leads:
+                try:
+                    # Get email if available
+                    email = lead_data.get("email")
+                    
+                    # Skip only if email is invalid format
+                    if email and ("@placeholder.com" in email or "noemail" in email.lower()):
+                        email = None  # Reset invalid emails
+                    
+                    if email and ("@" not in email or "." not in email.split("@")[-1]):
+                        logger.info(f"Invalid email format for {lead_data.get('business_name')}: {email}")
+                        email = None  # Reset invalid emails
+                    
+                    # Only save leads WITH emails (this is the key change!)
+                    if not email:
+                        logger.info(f"Skipping lead without email: {lead_data.get('business_name')}")
+                        continue
+                    
+                    # Check if lead already exists (by company name + location OR by email)
+                    company_name = lead_data.get("business_name")
+                    phone = lead_data.get("phone")
+                    
+                    existing_lead = None
                     # Try to find by email first
                     existing_lead = db.query(Lead).filter(
                         Lead.email == email,
                         Lead.organization_id == organization_id
                     ).first()
-                
-                if not existing_lead and company_name and phone:
-                    # Try to find by company name + phone
-                    existing_lead = db.query(Lead).filter(
-                        Lead.company == company_name,
-                        Lead.phone == phone,
-                        Lead.organization_id == organization_id
-                    ).first()
-                
-                if existing_lead:
-                    # Update existing lead with new data
-                    for key, value in lead_data.items():
-                        if value and hasattr(existing_lead, key) and key != "email":
-                            setattr(existing_lead, key, value)
-                    leads_updated += 1
-                    logger.info(f"Updated existing lead: {company_name}")
-                else:
-                    # Create new lead
-                    # Parse contact name into first/last name
-                    contact_name = lead_data.get("contact_name") or lead_data.get("business_name") or "Unknown"
-                    name_parts = contact_name.split(maxsplit=1)
-                    first_name = name_parts[0] if name_parts else "Unknown"
-                    last_name = name_parts[1] if len(name_parts) > 1 else "Contact"
                     
-                    scraper_source = "Google Maps API" if not use_apify else "Google Maps via Apify"
+                    if not existing_lead and company_name and phone:
+                        # Try to find by company name + phone
+                        existing_lead = db.query(Lead).filter(
+                            Lead.company == company_name,
+                            Lead.phone == phone,
+                            Lead.organization_id == organization_id
+                        ).first()
                     
-                    lead = Lead(
-                        organization_id=organization_id,
-                        created_by_user_id=user_id,
-                        first_name=first_name,
-                        last_name=last_name,
-                        company=lead_data.get("business_name"),
-                        email=email,
-                        phone=lead_data.get("phone"),
-                        website=lead_data.get("website"),
-                        job_title=lead_data.get("business_type"),
-                        status=LeadStatus.NEW,
-                        lead_score=enrichment_service.calculate_lead_score(lead_data),
-                        notes=f"Scraped from {scraper_source}.\nAddress: {lead_data.get('address')}\nRating: {lead_data.get('rating')}\nReviews: {lead_data.get('total_reviews')}",
-                        source_details="google_maps_api" if not use_apify else "google_maps_apify"
-                    )
-                    db.add(lead)
-                    leads_created += 1
-                    logger.info(f"Created new lead: {email}")
-                
-                # Commit every 10 leads
-                if (leads_created + leads_updated) % 10 == 0:
-                    db.commit()
+                    if existing_lead:
+                        # Update existing lead with new data
+                        for key, value in lead_data.items():
+                            if value and hasattr(existing_lead, key):
+                                setattr(existing_lead, key, value)
+                        batch_updated += 1
+                        batch_emails_found += 1
+                        logger.info(f"Updated existing lead with email: {email}")
+                    else:
+                        # Create new lead with email
+                        # Parse contact name into first/last name
+                        contact_name = lead_data.get("contact_name") or lead_data.get("business_name") or "Unknown"
+                        name_parts = contact_name.split(maxsplit=1)
+                        first_name = name_parts[0] if name_parts else "Unknown"
+                        last_name = name_parts[1] if len(name_parts) > 1 else "Contact"
+                        
+                        scraper_source = "Google Maps API" if not use_apify else "Google Maps via Apify"
+                        
+                        lead = Lead(
+                            organization_id=organization_id,
+                            created_by_user_id=user_id,
+                            first_name=first_name,
+                            last_name=last_name,
+                            company=lead_data.get("business_name"),
+                            email=email,
+                            phone=lead_data.get("phone"),
+                            website=lead_data.get("website"),
+                            job_title=lead_data.get("business_type"),
+                            status=LeadStatus.NEW,
+                            lead_score=enrichment_service.calculate_lead_score(lead_data),
+                            notes=f"Scraped from {scraper_source}.\nAddress: {lead_data.get('address')}\nRating: {lead_data.get('rating')}\nReviews: {lead_data.get('total_reviews')}",
+                            source_details="google_maps_api" if not use_apify else "google_maps_apify"
+                        )
+                        db.add(lead)
+                        batch_created += 1
+                        batch_emails_found += 1
+                        logger.info(f"Created new lead with email: {email}")
                     
-            except Exception as e:
-                logger.error(f"Error saving lead {lead_data.get('business_name')}: {e}")
-                continue
+                    # Commit every 5 leads
+                    if (batch_created + batch_updated) % 5 == 0:
+                        db.commit()
+                        
+                except Exception as e:
+                    logger.error(f"Error saving lead {lead_data.get('business_name')}: {e}")
+                    continue
+            
+            # Commit batch
+            db.commit()
+            
+            # Update counters
+            total_leads_created += batch_created
+            total_leads_updated += batch_updated
+            leads_with_emails += batch_emails_found
+            
+            logger.info(
+                f"Batch {batch_number} complete: {batch_emails_found} leads with emails found "
+                f"(Total: {leads_with_emails}/{max_results})"
+            )
+            
+            # Check if we have enough leads with emails
+            if leads_with_emails >= max_results:
+                logger.info(f"✅ Target reached! Found {leads_with_emails} leads with verified emails")
+                break
+            
+            # Check if we've hit max scraping limit
+            if total_scraped >= max_scrape_attempts:
+                logger.warning(
+                    f"⚠️  Reached maximum scraping limit ({max_scrape_attempts}). "
+                    f"Found {leads_with_emails}/{max_results} leads with emails."
+                )
+                break
+            
+            batch_number += 1
         
-        db.commit()
-        
-        logger.info(f"Created {leads_created} new leads, updated {leads_updated} existing leads, skipped {leads_skipped} without valid emails")
+        logger.info(
+            f"Scraping complete: {leads_with_emails} leads with emails (created: {total_leads_created}, "
+            f"updated: {total_leads_updated}, total scraped: {total_scraped})"
+        )
         
         return {
             "success": True,
-            "total_scraped": len(places),
-            "leads_created": leads_created,
-            "leads_updated": leads_updated,
-            "leads_skipped": leads_skipped,
-            "valid_emails_found": leads_created + leads_updated
+            "total_scraped": total_scraped,
+            "leads_created": total_leads_created,
+            "leads_updated": total_leads_updated,
+            "leads_with_emails": leads_with_emails,
+            "batches_processed": batch_number,
+            "target_reached": leads_with_emails >= max_results
         }
         
     except Exception as e:
