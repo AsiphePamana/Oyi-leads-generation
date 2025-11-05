@@ -509,10 +509,21 @@ def scrape_google_places_task(
                         ).first()
                     
                     if existing_lead:
-                        # Update existing lead with new data
-                        for key, value in lead_data.items():
-                            if value and hasattr(existing_lead, key):
-                                setattr(existing_lead, key, value)
+                        # Update existing lead with new data (only safe fields)
+                        if lead_data.get("phone"):
+                            existing_lead.phone = lead_data["phone"]
+                        if lead_data.get("website"):
+                            existing_lead.website = lead_data["website"]
+                        if lead_data.get("business_name"):
+                            existing_lead.company = lead_data["business_name"]
+                        if lead_data.get("linkedin_profile"):
+                            existing_lead.linkedin_profile = lead_data["linkedin_profile"]
+                        # Update lead score
+                        existing_lead.lead_score = enrichment_service.calculate_lead_score(lead_data)
+                        # Update notes with new scraping data
+                        scraper_source = "Google Maps API" if not use_apify else "Google Maps via Apify"
+                        existing_lead.notes = f"Updated from {scraper_source}.\nAddress: {lead_data.get('address')}\nRating: {lead_data.get('rating')}\nReviews: {lead_data.get('total_reviews')}"
+                        
                         batch_updated += 1
                         batch_emails_found += 1
                         logger.info(f"Updated existing lead with email: {email}")
