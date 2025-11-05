@@ -18,7 +18,7 @@ class SuperAdminCreate(BaseModel):
     password: str
     first_name: str
     last_name: str
-    company_name: str = "SICS"
+    company_name: str = "SICS Digital Agency"
     secret_key: str  # Required to prevent unauthorized access
 
 # Set this in environment variables for security

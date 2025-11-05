@@ -486,25 +486,7 @@ async def get_all_packages(
         packages = query.all()
         
         return {
-            "packages": [
-                {
-                    "id": pkg.id,
-                    "name": pkg.name,
-                    "display_name": pkg.display_name,
-                    "description": pkg.description,
-                    "price_monthly": float(pkg.price_monthly) if pkg.price_monthly else 0,
-                    "price_yearly": float(pkg.price_yearly) if pkg.price_yearly else 0,
-                    "is_trial": pkg.is_trial,
-                    "trial_duration_days": pkg.trial_duration_days,
-                    "scraping_platforms": pkg.scraping_platforms or {},
-                    "quotas": pkg.quotas or {},
-                    "ai_features": pkg.ai_features or {},
-                    "advanced_features": pkg.advanced_features or {},
-                    "is_active": pkg.is_active,
-                    "created_at": pkg.created_at.isoformat() if pkg.created_at else None
-                }
-                for pkg in packages
-            ],
+            "packages": [pkg.to_dict() for pkg in packages],
             "total": len(packages)
         }
     except Exception as e:
