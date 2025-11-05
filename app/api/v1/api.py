@@ -35,7 +35,8 @@ api_router.include_router(meetings.router, prefix="/meetings", tags=["meetings"]
 # Admin & Super Admin
 api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
 api_router.include_router(super_admin.router, prefix="/super-admin", tags=["super-admin"])
-api_router.include_router(packages.router, prefix="/super-admin", tags=["packages"])
+# NOTE: packages.router removed - super_admin.router already includes package endpoints
+# api_router.include_router(packages.router, prefix="/super-admin", tags=["packages"])
 api_router.include_router(api_usage.router, prefix="/super-admin", tags=["api-usage"])
 api_router.include_router(trials.router, prefix="/super-admin", tags=["trials"])
 api_router.include_router(super_admin_invites.router, prefix="/super-admin", tags=["super-admin-invites"])
