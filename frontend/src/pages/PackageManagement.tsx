@@ -90,7 +90,10 @@ export const PackageManagement: React.FC = () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
       const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${apiBaseUrl}/api/v1/super-admin/packages`, {
+      
+      // Fetch all packages including archived ones
+      // Frontend will handle filtering based on showArchived state
+      const response = await fetch(`${apiBaseUrl}/api/v1/super-admin/packages?include_inactive=true`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -272,7 +275,14 @@ export const PackageManagement: React.FC = () => {
       });
 
       if (response.ok) {
+        const result = await response.json();
         alert('Package created successfully!');
+        
+        // Add new package to state immediately
+        if (result.package) {
+          setPackages(prev => [...prev, result.package]);
+        }
+        
         setShowCreateModal(false);
         // Reset form
         setNewPackage({
@@ -310,6 +320,8 @@ export const PackageManagement: React.FC = () => {
           },
           is_active: true
         });
+        
+        // Optional: Still fetch to ensure sync with backend
         fetchPackages();
       } else {
         const error = await response.json();

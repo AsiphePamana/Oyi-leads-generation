@@ -137,11 +137,22 @@ def send_single_email(self, email_send_id: int) -> Dict[str, Any]:
             # Update campaign statistics
             campaign.emails_sent += 1
             
-            # Check if all emails have been sent and mark campaign as completed
-            if campaign.emails_sent >= campaign.total_recipients and campaign.total_recipients > 0:
+            # Check if all emails have been processed (sent, failed, or bounced)
+            total_processed = campaign.emails_sent + campaign.emails_failed + campaign.emails_bounced
+            
+            if total_processed >= campaign.total_recipients and campaign.total_recipients > 0:
+                # Mark campaign as completed
                 campaign.status = CampaignStatus.COMPLETED
                 campaign.completed_at = datetime.now(timezone.utc)
-                logger.info(f"Campaign {campaign.id} completed: {campaign.emails_sent}/{campaign.total_recipients} emails sent")
+                
+                # Log completion with statistics
+                logger.info(
+                    f"Campaign {campaign.id} completed: "
+                    f"Sent: {campaign.emails_sent}, "
+                    f"Failed: {campaign.emails_failed}, "
+                    f"Bounced: {campaign.emails_bounced}, "
+                    f"Total: {campaign.total_recipients}"
+                )
                 
                 # Send completion notification
                 send_websocket_notification(
@@ -151,7 +162,9 @@ def send_single_email(self, email_send_id: int) -> Dict[str, Any]:
                         "campaign_id": campaign.id,
                         "campaign_name": campaign.name,
                         "total_sent": campaign.emails_sent,
-                        "message": f"Campaign '{campaign.name}' completed! All {campaign.emails_sent} emails sent successfully."
+                        "total_failed": campaign.emails_failed,
+                        "total_recipients": campaign.total_recipients,
+                        "message": f"Campaign '{campaign.name}' completed! {campaign.emails_sent}/{campaign.total_recipients} emails sent successfully."
                     }
                 )
             
@@ -224,19 +237,48 @@ def send_single_email(self, email_send_id: int) -> Dict[str, Any]:
             email_send.error_message = result["error"]
             email_send.retry_count += 1
             
-            # Update campaign failure statistics
-            if not hasattr(campaign, 'failed_count') or campaign.failed_count is None:
-                campaign.failed_count = 0
-            campaign.failed_count += 1
+            # Check if this is the final failure (max retries exhausted)
+            if email_send.retry_count >= email_send.max_retries:
+                # Permanently failed - count it
+                campaign.emails_failed += 1
+                logger.error(f"Email {email_send_id} permanently failed after {email_send.retry_count} attempts: {result['error']}")
             
             # Calculate failure rate
-            total_processed = campaign.emails_sent + campaign.failed_count
-            failure_rate = (campaign.failed_count / total_processed) if total_processed > 0 else 0
+            total_processed = campaign.emails_sent + campaign.emails_failed + campaign.emails_bounced
+            failure_rate = (campaign.emails_failed / total_processed) if total_processed > 0 else 0
             
             logger.error(f"Email send failed: {email_send_id}, Error: {result['error']}, Failure rate: {failure_rate:.2%}")
             
-            # Pause campaign if failure rate exceeds 20%
-            if failure_rate > 0.2 and total_processed >= 10:  # At least 10 emails sent before pausing
+            # Check if all emails have been processed (even if failed)
+            if total_processed >= campaign.total_recipients and campaign.total_recipients > 0:
+                # All emails processed - determine final status
+                if campaign.emails_sent > 0:
+                    # At least some emails sent successfully
+                    campaign.status = CampaignStatus.COMPLETED
+                    logger.info(f"Campaign {campaign.id} completed with partial success: {campaign.emails_sent} sent, {campaign.emails_failed} failed")
+                else:
+                    # All emails failed
+                    campaign.status = CampaignStatus.FAILED
+                    logger.warning(f"Campaign {campaign.id} failed: All {campaign.emails_failed} emails failed")
+                
+                campaign.completed_at = datetime.now(timezone.utc)
+                
+                # Send completion/failure notification
+                send_websocket_notification(
+                    user_id=campaign.created_by_id,
+                    notification_data={
+                        "type": "campaign_completed" if campaign.status == CampaignStatus.COMPLETED else "campaign_failed",
+                        "campaign_id": campaign.id,
+                        "campaign_name": campaign.name,
+                        "total_sent": campaign.emails_sent,
+                        "total_failed": campaign.emails_failed,
+                        "total_recipients": campaign.total_recipients,
+                        "message": f"Campaign '{campaign.name}' finished. Sent: {campaign.emails_sent}, Failed: {campaign.emails_failed}"
+                    }
+                )
+            
+            # Pause campaign if failure rate exceeds 50% (adjusted threshold)
+            elif failure_rate > 0.5 and total_processed >= 5:  # Lower minimum for small campaigns
                 campaign.status = CampaignStatus.PAUSED
                 logger.warning(f"Campaign {campaign.id} auto-paused due to high failure rate ({failure_rate:.2%})")
                 
@@ -248,9 +290,9 @@ def send_single_email(self, email_send_id: int) -> Dict[str, Any]:
                         "campaign_id": campaign.id,
                         "campaign_name": campaign.name,
                         "reason": f"High failure rate ({failure_rate:.1%})",
-                        "failed_count": campaign.failed_count,
+                        "failed_count": campaign.emails_failed,
                         "total_processed": total_processed,
-                        "message": f"Campaign '{campaign.name}' auto-paused due to {failure_rate:.1%} failure rate. Please check your SMTP settings."
+                        "message": f"Campaign '{campaign.name}' auto-paused due to {failure_rate:.1%} failure rate. Please check your SMTP settings or recipient emails."
                     }
                 )
             
@@ -262,8 +304,8 @@ def send_single_email(self, email_send_id: int) -> Dict[str, Any]:
             )
             db.add(failed_event)
             
-            # Retry if under max retries (unless campaign is paused)
-            if email_send.retry_count < email_send.max_retries and campaign.status != CampaignStatus.PAUSED:
+            # Retry if under max retries (unless campaign is paused or completed/failed)
+            if email_send.retry_count < email_send.max_retries and campaign.status not in [CampaignStatus.PAUSED, CampaignStatus.COMPLETED, CampaignStatus.FAILED]:
                 db.commit()
                 raise self.retry(countdown=60 * email_send.retry_count)  # Exponential backoff
         

@@ -65,6 +65,7 @@ class Campaign(Base):
     # Statistics (will be calculated from email_sends)
     total_recipients = Column(Integer, default=0)
     emails_sent = Column(Integer, default=0)
+    emails_failed = Column(Integer, default=0)  # Permanently failed (after max retries)
     emails_delivered = Column(Integer, default=0)
     emails_opened = Column(Integer, default=0)
     emails_clicked = Column(Integer, default=0)
