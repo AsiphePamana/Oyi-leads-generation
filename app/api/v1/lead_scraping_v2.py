@@ -22,7 +22,7 @@ from app.workers.scraping_tasks import (
     scrape_linkedin_profiles_task,
     scrape_facebook_pages_task
 )
-from celery.result import AsyncResult
+from app.core.celery_app import celery_app
 
 router = APIRouter()
 
@@ -32,7 +32,7 @@ class GooglePlacesScrapingRequest(BaseModel):
     business_type: str  # e.g., "restaurant", "hotel", "dentist"
     location: str  # e.g., "New York, NY", "Los Angeles, CA"
     max_results: int = 20
-    use_apify: bool = False  # Use Apify for more reliable results
+    use_apify: bool = True  # Use Apify for more reliable results (default: True)
 
 
 class LinkedInScrapingRequest(BaseModel):
@@ -166,43 +166,55 @@ async def get_scraping_status(
         Task status and progress
     """
     
-    task = AsyncResult(task_id)
+    try:
+        task = celery_app.AsyncResult(task_id)
+        
+        if task.state == 'PENDING':
+            response = {
+                "task_id": task_id,
+                "status": "pending",
+                "message": "Task is waiting to start..."
+            }
+        elif task.state == 'PROGRESS':
+            response = {
+                "task_id": task_id,
+                "status": "in_progress",
+                "current": task.info.get('current', 0) if task.info else 0,
+                "total": task.info.get('total', 0) if task.info else 0,
+                "message": task.info.get('status', 'Processing...') if task.info else 'Processing...'
+            }
+        elif task.state == 'SUCCESS':
+            response = {
+                "task_id": task_id,
+                "status": "completed",
+                "message": "Scraping completed successfully",
+                "result": task.result
+            }
+        elif task.state == 'FAILURE':
+            response = {
+                "task_id": task_id,
+                "status": "failed",
+                "message": str(task.info) if task.info else "Task failed"
+            }
+        else:
+            response = {
+                "task_id": task_id,
+                "status": task.state.lower() if task.state else "unknown",
+                "message": f"Task state: {task.state}" if task.state else "Unknown task state"
+            }
+        
+        return response
     
-    if task.state == 'PENDING':
-        response = {
-            "task_id": task_id,
-            "status": "pending",
-            "message": "Task is waiting to start..."
-        }
-    elif task.state == 'PROGRESS':
-        response = {
-            "task_id": task_id,
-            "status": "in_progress",
-            "current": task.info.get('current', 0),
-            "total": task.info.get('total', 0),
-            "message": task.info.get('status', 'Processing...')
-        }
-    elif task.state == 'SUCCESS':
-        response = {
-            "task_id": task_id,
-            "status": "completed",
-            "message": "Scraping completed successfully",
-            "result": task.result
-        }
-    elif task.state == 'FAILURE':
-        response = {
-            "task_id": task_id,
-            "status": "failed",
-            "message": str(task.info)
-        }
-    else:
-        response = {
-            "task_id": task_id,
-            "status": task.state.lower(),
-            "message": f"Task state: {task.state}"
-        }
-    
-    return response
+    except Exception as e:
+        # Log the error and return a proper response instead of 500
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(f"Error getting task status for {task_id}: {str(e)}")
+        
+        raise HTTPException(
+            status_code=500,
+            detail=f"Error retrieving task status: {str(e)}"
+        )
 
 
 @router.post("/scraping/enrich-existing")
@@ -314,7 +326,7 @@ async def cancel_scraping_task(
         Cancellation status
     """
     
-    task = AsyncResult(task_id)
+    task = celery_app.AsyncResult(task_id)
     
     if task.state in ['PENDING', 'PROGRESS']:
         task.revoke(terminate=True)
