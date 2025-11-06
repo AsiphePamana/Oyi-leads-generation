@@ -452,10 +452,11 @@ def scrape_google_places_task(
                 meta={
                     'current': leads_with_emails,
                     'total': max_results,
-                    'status': f'Batch {batch_number}: Finding emails with Hunter.io... ({leads_with_emails}/{max_results})'
+                    'status': f'Batch {batch_number}: Finding emails (Apify + Website + Hunter.io)... ({leads_with_emails}/{max_results})'
                 }
             )
-            enriched_leads = enrichment_service.enrich_leads_batch(places)
+            # Run async enrichment in event loop
+            enriched_leads = asyncio.run(enrichment_service.enrich_leads_batch(places))
             
             # Save leads
             self.update_state(
@@ -463,7 +464,7 @@ def scrape_google_places_task(
                 meta={
                     'current': leads_with_emails,
                     'total': max_results,
-                    'status': f'Batch {batch_number}: Saving leads... ({leads_with_emails}/{max_results} with emails)'
+                    'status': f'Batch {batch_number}: Saving leads... ({leads_with_emails}/{max_results} with email + phone)'
                 }
             )
             
@@ -484,21 +485,30 @@ def scrape_google_places_task(
                         logger.info(f"Invalid email format for {lead_data.get('business_name')}: {email}")
                         email = None  # Reset invalid emails
                     
-                    # Only save leads WITH emails (this is the key change!)
-                    if not email:
-                        logger.info(f"Skipping lead without email: {lead_data.get('business_name')}")
+                    # Only save leads with BOTH email AND phone number
+                    phone = lead_data.get("phone")
+                    
+                    if not email or not phone:
+                        missing = []
+                        if not email:
+                            missing.append("email")
+                        if not phone:
+                            missing.append("phone")
+                        logger.info(f"Skipping lead {lead_data.get('business_name')}: missing {', '.join(missing)}")
                         continue
+                    
+                    logger.info(f"✅ Complete lead found: {lead_data.get('business_name')} (has email + phone)")
                     
                     # Check if lead already exists (by company name + location OR by email)
                     company_name = lead_data.get("business_name")
-                    phone = lead_data.get("phone")
                     
                     existing_lead = None
-                    # Try to find by email first
-                    existing_lead = db.query(Lead).filter(
-                        Lead.email == email,
-                        Lead.organization_id == organization_id
-                    ).first()
+                    # Try to find by email first (only if email exists)
+                    if email:
+                        existing_lead = db.query(Lead).filter(
+                            Lead.email == email,
+                            Lead.organization_id == organization_id
+                        ).first()
                     
                     if not existing_lead and company_name and phone:
                         # Try to find by company name + phone
@@ -574,13 +584,13 @@ def scrape_google_places_task(
             leads_with_emails += batch_emails_found
             
             logger.info(
-                f"Batch {batch_number} complete: {batch_emails_found} leads with emails found "
+                f"Batch {batch_number} complete: {batch_emails_found} complete leads found (email + phone) "
                 f"(Total: {leads_with_emails}/{max_results})"
             )
             
-            # Check if we have enough leads with emails
+            # Check if we have enough complete leads (email + phone)
             if leads_with_emails >= max_results:
-                logger.info(f"✅ Target reached! Found {leads_with_emails} leads with verified emails")
+                logger.info(f"✅ Target reached! Found {leads_with_emails} leads with email + phone")
                 break
             
             # Check if we've hit max scraping limit
@@ -594,8 +604,8 @@ def scrape_google_places_task(
             batch_number += 1
         
         logger.info(
-            f"Scraping complete: {leads_with_emails} leads with emails (created: {total_leads_created}, "
-            f"updated: {total_leads_updated}, total scraped: {total_scraped})"
+            f"Scraping complete: {leads_with_emails} complete leads (email + phone) saved "
+            f"(created: {total_leads_created}, updated: {total_leads_updated}, total scraped: {total_scraped})"
         )
         
         return {
@@ -604,6 +614,7 @@ def scrape_google_places_task(
             "leads_created": total_leads_created,
             "leads_updated": total_leads_updated,
             "leads_with_emails": leads_with_emails,
+            "complete_leads": leads_with_emails,  # Leads with both email AND phone
             "batches_processed": batch_number,
             "target_reached": leads_with_emails >= max_results
         }

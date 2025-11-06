@@ -25,6 +25,7 @@ export interface Campaign {
   created_at: string;
   updated_at: string;
   user_id: number;
+  send_immediately?: boolean;  // Flag for immediate sending
   // Legacy field names for backward compatibility
   sent_count?: number;
   opened_count?: number;

@@ -201,9 +201,11 @@ async def create_campaign(
     
     # Auto-start campaign if send_immediately is True
     if campaign_data.send_immediately:
-        logger.info(f"Campaign {campaign.id}: send_immediately=True, scheduling for immediate start")
-        campaign.status = CampaignStatus.SCHEDULED
-        campaign.scheduled_at = datetime.now(timezone.utc)
+        logger.info(f"Campaign {campaign.id}: send_immediately=True, starting immediately")
+        # Set status to RUNNING immediately to prevent race condition with schedule_campaigns task
+        campaign.status = CampaignStatus.RUNNING
+        campaign.started_at = datetime.now(timezone.utc)
+        # DO NOT set scheduled_at for immediate campaigns to prevent periodic scheduler from picking it up
         db.commit()
         
         # Queue campaign start task (Celery task)

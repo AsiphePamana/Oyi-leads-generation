@@ -32,6 +32,11 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    
+    # Ensure the token is a string, not bytes (for compatibility with different jose versions)
+    if isinstance(encoded_jwt, bytes):
+        encoded_jwt = encoded_jwt.decode('utf-8')
+    
     return encoded_jwt
 
 def verify_token(token: str) -> Optional[str]:

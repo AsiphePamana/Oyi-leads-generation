@@ -255,10 +255,10 @@ export const Campaigns: React.FC = () => {
     const colors = {
       draft: 'bg-gray-100 text-gray-800',
       scheduled: 'bg-blue-100 text-blue-800',
-      sending: 'bg-yellow-100 text-yellow-800',
-      running: 'bg-yellow-100 text-yellow-800',
+      sending: 'bg-purple-100 text-purple-800 animate-pulse',
+      running: 'bg-purple-100 text-purple-800 animate-pulse',
       completed: 'bg-green-100 text-green-800',
-      paused: 'bg-red-100 text-red-800',
+      paused: 'bg-orange-100 text-orange-800',
       cancelled: 'bg-red-100 text-red-800'
     };
     return colors[status] || 'bg-gray-100 text-gray-800';
@@ -547,6 +547,27 @@ export const Campaigns: React.FC = () => {
                         <strong>Subject:</strong> {campaign.subject}
                       </p>
 
+                      {/* Progress Bar for Running Campaigns */}
+                      {(campaign.status === 'running' || campaign.status === 'sending') && campaign.total_recipients > 0 && (
+                        <div className="mb-4">
+                          <div className="flex justify-between items-center mb-1">
+                            <span className="text-xs font-medium text-blue-600">Sending Progress</span>
+                            <span className="text-xs font-medium text-blue-600">
+                              {Math.round((campaign.emails_sent / campaign.total_recipients) * 100)}%
+                            </span>
+                          </div>
+                          <div className="w-full bg-gray-200 rounded-full h-2">
+                            <div 
+                              className="bg-blue-600 h-2 rounded-full transition-all duration-500"
+                              style={{ width: `${Math.min((campaign.emails_sent / campaign.total_recipients) * 100, 100)}%` }}
+                            />
+                          </div>
+                          <p className="text-xs text-gray-500 mt-1">
+                            {campaign.emails_sent} of {campaign.total_recipients} emails sent
+                          </p>
+                        </div>
+                      )}
+
                       {/* Stats Grid */}
                       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                         <div>
@@ -571,10 +592,14 @@ export const Campaigns: React.FC = () => {
                         </div>
                         <div>
                           <p className="text-xs text-gray-500">
-                            {campaign.scheduled_at ? 'Scheduled' : 'Created'}
+                            {!campaign.send_immediately && campaign.scheduled_at ? 'Scheduled' : 'Created'}
                           </p>
                           <p className="text-sm text-gray-900">
-                            {new Date(campaign.scheduled_at || campaign.created_at).toLocaleDateString()}
+                            {new Date(
+                              !campaign.send_immediately && campaign.scheduled_at 
+                                ? campaign.scheduled_at 
+                                : campaign.created_at
+                            ).toLocaleDateString()}
                           </p>
                         </div>
                       </div>

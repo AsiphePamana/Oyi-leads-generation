@@ -69,11 +69,12 @@ def start_campaign(self, campaign_id: int) -> Dict[str, Any]:
             logger.error(f"Campaign {campaign_id} not found in database")
             return {"success": False, "error": "Campaign not found"}
         
-        logger.info(f"Campaign {campaign_id}: Current status={campaign.status}, expected=SCHEDULED")
+        logger.info(f"Campaign {campaign_id}: Current status={campaign.status}")
         
-        if campaign.status != CampaignStatus.SCHEDULED:
-            logger.warning(f"Campaign {campaign_id}: Status is {campaign.status}, expected SCHEDULED. Skipping start.")
-            return {"success": False, "error": f"Campaign status is {campaign.status}, expected SCHEDULED"}
+        # Allow both SCHEDULED (from scheduler) and RUNNING (from immediate send)
+        if campaign.status not in [CampaignStatus.SCHEDULED, CampaignStatus.RUNNING]:
+            logger.warning(f"Campaign {campaign_id}: Status is {campaign.status}, expected SCHEDULED or RUNNING. Skipping start.")
+            return {"success": False, "error": f"Campaign status is {campaign.status}, expected SCHEDULED or RUNNING"}
         
         # Get email content (either from template or direct campaign fields)
         if campaign.email_template_id:
@@ -133,12 +134,13 @@ def start_campaign(self, campaign_id: int) -> Dict[str, Any]:
             db.commit()
             return {"success": False, "error": str(e)}
         
-        # Update campaign status
-        campaign.status = CampaignStatus.RUNNING
-        campaign.started_at = datetime.now(timezone.utc)
+        # Update campaign status (only if not already RUNNING)
+        if campaign.status != CampaignStatus.RUNNING:
+            campaign.status = CampaignStatus.RUNNING
+            campaign.started_at = datetime.now(timezone.utc)
         campaign.total_recipients = len(target_leads)
         
-        logger.info(f"Campaign {campaign_id}: Status updated to RUNNING, total_recipients={len(target_leads)}")
+        logger.info(f"Campaign {campaign_id}: Status={campaign.status}, total_recipients={len(target_leads)}")
         
         # Create email send records
         email_sends = []

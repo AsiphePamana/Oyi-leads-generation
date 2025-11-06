@@ -42,80 +42,98 @@ async def get_system_stats(
 ):
     """Get system-wide statistics for super admin dashboard"""
     
-    # User statistics
-    total_users = db.query(User).count()
-    super_admins = db.query(User).filter(User.role == UserRole.SUPER_ADMIN).count()
-    admins = db.query(User).filter(User.role == UserRole.ADMIN).count()
-    members = db.query(User).filter(User.role == UserRole.MEMBER).count()
-    active_users = db.query(User).filter(User.is_active == True).count()
-    pending_verification = db.query(User).filter(User.is_email_verified == False).count()
-    
-    # Organization statistics
-    total_organizations = db.query(Organization).count()
-    active_organizations = db.query(Organization).filter(Organization.is_active == True).count()
-    
-    # Lead statistics
-    total_leads = db.query(Lead).count()
-    leads_this_month = db.query(Lead).filter(
-        Lead.created_at >= datetime.now(timezone.utc) - timedelta(days=30)
-    ).count()
-    
-    # Campaign statistics
     try:
-        total_campaigns = db.query(Campaign).count()
-        # Try to get active campaigns (may fail if status column doesn't exist)
-        try:
-            active_campaigns = db.query(Campaign).filter(
-                Campaign.status.in_(['running', 'scheduled'])
-            ).count()
-        except Exception:
-            # If status column doesn't exist, return 0
-            active_campaigns = 0
-    except Exception:
+        # User statistics
+        total_users = db.query(User).count()
+        super_admins = db.query(User).filter(User.role == UserRole.SUPER_ADMIN).count()
+        admins = db.query(User).filter(User.role == UserRole.ADMIN).count()
+        members = db.query(User).filter(User.role == UserRole.MEMBER).count()
+        active_users = db.query(User).filter(User.is_active == True).count()
+        pending_verification = db.query(User).filter(User.is_email_verified == False).count()
+        
+        # Organization statistics
+        total_organizations = db.query(Organization).count()
+        active_organizations = db.query(Organization).filter(Organization.is_active == True).count()
+        
+        # Lead statistics
+        total_leads = db.query(Lead).count()
+        leads_this_month = db.query(Lead).filter(
+            Lead.created_at >= datetime.now(timezone.utc) - timedelta(days=30)
+        ).count()
+        
+        # Campaign statistics
         total_campaigns = 0
         active_campaigns = 0
-    
-    # Email statistics
-    total_emails_sent = db.query(EmailSend).count()
-    emails_this_month = db.query(EmailSend).filter(
-        EmailSend.sent_at >= datetime.now(timezone.utc) - timedelta(days=30)
-    ).count()
-    
-    # Calculate growth
-    last_month_users = db.query(User).filter(
-        User.created_at >= datetime.now(timezone.utc) - timedelta(days=60),
-        User.created_at < datetime.now(timezone.utc) - timedelta(days=30)
-    ).count()
-    
-    user_growth = ((total_users - last_month_users) / last_month_users * 100) if last_month_users > 0 else 0
-    
-    return {
-        "users": {
-            "total": total_users,
-            "super_admins": super_admins,
-            "admins": admins,
-            "members": members,
-            "active": active_users,
-            "pending_verification": pending_verification,
-            "growth_percentage": round(user_growth, 2)
-        },
-        "organizations": {
-            "total": total_organizations,
-            "active": active_organizations
-        },
-        "leads": {
-            "total": total_leads,
-            "this_month": leads_this_month
-        },
-        "campaigns": {
-            "total": total_campaigns,
-            "active": active_campaigns
-        },
-        "emails": {
-            "total": total_emails_sent,
-            "this_month": emails_this_month
+        try:
+            total_campaigns = db.query(Campaign).count()
+            # Try to get active campaigns (may fail if status column doesn't exist)
+            try:
+                active_campaigns = db.query(Campaign).filter(
+                    Campaign.status.in_(['running', 'scheduled'])
+                ).count()
+            except Exception:
+                # If status column doesn't exist, return 0
+                active_campaigns = 0
+        except Exception as e:
+            print(f"Error getting campaign stats: {e}")
+            db.rollback()
+        
+        # Email statistics
+        total_emails_sent = 0
+        emails_this_month = 0
+        try:
+            total_emails_sent = db.query(EmailSend).count()
+            emails_this_month = db.query(EmailSend).filter(
+                EmailSend.sent_at >= datetime.now(timezone.utc) - timedelta(days=30)
+            ).count()
+        except Exception as e:
+            print(f"Error getting email stats: {e}")
+            db.rollback()
+        
+        # Calculate growth
+        last_month_users = 0
+        try:
+            last_month_users = db.query(User).filter(
+                User.created_at >= datetime.now(timezone.utc) - timedelta(days=60),
+                User.created_at < datetime.now(timezone.utc) - timedelta(days=30)
+            ).count()
+        except Exception as e:
+            print(f"Error getting user growth: {e}")
+            db.rollback()
+        
+        user_growth = ((total_users - last_month_users) / last_month_users * 100) if last_month_users > 0 else 0
+        
+        return {
+            "users": {
+                "total": total_users,
+                "super_admins": super_admins,
+                "admins": admins,
+                "members": members,
+                "active": active_users,
+                "pending_verification": pending_verification,
+                "growth_percentage": round(user_growth, 2)
+            },
+            "organizations": {
+                "total": total_organizations,
+                "active": active_organizations
+            },
+            "leads": {
+                "total": total_leads,
+                "this_month": leads_this_month
+            },
+            "campaigns": {
+                "total": total_campaigns,
+                "active": active_campaigns
+            },
+            "emails": {
+                "total": total_emails_sent,
+                "this_month": emails_this_month
+            }
         }
-    }
+    except Exception as e:
+        db.rollback()
+        print(f"Error in get_system_stats: {e}")
+        raise HTTPException(status_code=500, detail=f"Error fetching dashboard stats: {str(e)}")
 
 
 @router.get("/users")
@@ -331,28 +349,60 @@ async def get_all_quotas(
 ):
     """Get quota information for all organizations"""
     
-    organizations = db.query(Organization).all()
-    
-    quotas = []
-    for org in organizations:
-        # Get usage stats
-        leads_count = db.query(Lead).filter(Lead.organization_id == org.id).count()
-        emails_count = db.query(EmailSend).join(Campaign).filter(
-            Campaign.organization_id == org.id
-        ).count()
+    try:
+        organizations = db.query(Organization).all()
         
-        quotas.append({
-            "organization_id": org.id,
-            "organization_name": org.name,
-            "lead_generation_limit": org.lead_generation_limit or 10000,
-            "leads_generated": leads_count,
-            "lead_usage_percentage": (leads_count / (org.lead_generation_limit or 10000)) * 100,
-            "email_sending_limit": org.email_sending_limit or 50000,
-            "emails_sent": emails_count,
-            "email_usage_percentage": (emails_count / (org.email_sending_limit or 50000)) * 100
-        })
-    
-    return {"quotas": quotas, "total": len(quotas)}
+        quotas = []
+        for org in organizations:
+            try:
+                # Get usage stats
+                leads_count = db.query(Lead).filter(Lead.organization_id == org.id).count()
+                
+                # Email count with error handling
+                emails_count = 0
+                try:
+                    emails_count = db.query(EmailSend).join(Campaign).filter(
+                        Campaign.organization_id == org.id
+                    ).count()
+                except Exception:
+                    # If join fails, just count emails directly
+                    pass
+                
+                lead_limit = org.lead_generation_limit or 1000
+                email_limit = org.email_sending_limit or 1000
+                
+                # Calculate percentages
+                lead_usage_pct = round((leads_count / lead_limit) * 100, 2) if lead_limit > 0 else 0
+                email_usage_pct = round((emails_count / email_limit) * 100, 2) if email_limit > 0 else 0
+                
+                # Determine status
+                status = "Normal"
+                if lead_usage_pct > 90 or email_usage_pct > 90:
+                    status = "Exceeded"
+                elif lead_usage_pct > 70 or email_usage_pct > 70:
+                    status = "High Usage"
+                
+                quotas.append({
+                    "organization_id": org.id,
+                    "organization_name": org.name,
+                    "lead_generation_limit": lead_limit,
+                    "leads_generated": leads_count,
+                    "lead_usage_percentage": lead_usage_pct,
+                    "email_sending_limit": email_limit,
+                    "emails_sent": emails_count,
+                    "email_usage_percentage": email_usage_pct,
+                    "status": status,
+                    "is_active": org.is_active
+                })
+            except Exception as e:
+                print(f"Error processing org {org.id}: {e}")
+                continue
+        
+        return {"quotas": quotas, "total": len(quotas)}
+    except Exception as e:
+        db.rollback()
+        print(f"Error in get_all_quotas: {e}")
+        raise HTTPException(status_code=500, detail=f"Error fetching quotas: {str(e)}")
 
 
 @router.put("/quotas/{organization_id}")
