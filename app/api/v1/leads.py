@@ -3,8 +3,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 import io
-import pandas as pd
+import csv
 from datetime import datetime
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill
 
 from app.core.database import get_db
 from app.core.security import get_current_user
@@ -170,48 +172,54 @@ def export_leads_csv(
         search=search
     )
     
-    leads, total = LeadService.get_leads(db, current_user, filters, skip=0, limit=10000)
-    
-    # Convert to DataFrame
-    data = []
-    for lead in leads:
-        # Handle both dict and object
-        lead_data = lead if isinstance(lead, dict) else lead.__dict__
-        data.append({
-            'ID': lead_data.get('id', ''),
-            'First Name': lead_data.get('first_name', ''),
-            'Last Name': lead_data.get('last_name', ''),
-            'Email': lead_data.get('email', ''),
-            'Phone': lead_data.get('phone', '') or '',
-            'Company': lead_data.get('company', '') or '',
-            'Job Title': lead_data.get('job_title', '') or '',
-            'Status': lead_data.get('status', ''),
-            'Priority': lead_data.get('priority', ''),
-            'Lead Score': lead_data.get('lead_score', '') or '',
-            'Estimated Value': lead_data.get('estimated_value', '') or '',
-            'Website': lead_data.get('website', '') or '',
-            'LinkedIn': lead_data.get('linkedin_profile', '') or '',
-            'Tags': ', '.join(lead_data.get('tags', [])) if lead_data.get('tags') else '',
-            'Notes': lead_data.get('notes', '') or '',
-            'Created At': lead_data.get('created_at', ''),
-            'Updated At': lead_data.get('updated_at', '')
-        })
-    
-    df = pd.DataFrame(data)
-    
-    # Create CSV in memory
-    output = io.StringIO()
-    df.to_csv(output, index=False)
-    output.seek(0)
-    
-    # Generate filename with timestamp
-    filename = f"leads_export_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
-    
-    return StreamingResponse(
-        iter([output.getvalue()]),
-        media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename={filename}"}
-    )
+    try:
+        leads, total = LeadService.get_leads(db, current_user, filters, skip=0, limit=10000)
+        
+        # Create CSV in memory using csv module (no pandas - memory efficient)
+        output = io.StringIO()
+        writer = csv.writer(output)
+        
+        # Write header
+        writer.writerow([
+            'ID', 'First Name', 'Last Name', 'Email', 'Phone', 'Company', 
+            'Job Title', 'Status', 'Priority', 'Lead Score', 'Estimated Value',
+            'Website', 'LinkedIn', 'Tags', 'Notes', 'Created At', 'Updated At'
+        ])
+        
+        # Write data row by row (streaming - very memory efficient)
+        for lead in leads:
+            lead_data = lead if isinstance(lead, dict) else lead.__dict__
+            writer.writerow([
+                str(lead_data.get('id', '')),
+                str(lead_data.get('first_name', '')),
+                str(lead_data.get('last_name', '')),
+                str(lead_data.get('email', '')),
+                str(lead_data.get('phone', '') or ''),
+                str(lead_data.get('company', '') or ''),
+                str(lead_data.get('job_title', '') or ''),
+                str(lead_data.get('status', '')),
+                str(lead_data.get('priority', '')),
+                str(lead_data.get('lead_score', '') or ''),
+                str(lead_data.get('estimated_value', '') or ''),
+                str(lead_data.get('website', '') or ''),
+                str(lead_data.get('linkedin_profile', '') or ''),
+                ', '.join(lead_data.get('tags', [])) if lead_data.get('tags') else '',
+                str(lead_data.get('notes', '') or ''),
+                str(lead_data.get('created_at', '')),
+                str(lead_data.get('updated_at', ''))
+            ])
+        output.seek(0)
+        
+        # Generate filename with timestamp
+        filename = f"leads_export_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+        
+        return StreamingResponse(
+            iter([output.getvalue()]),
+            media_type="text/csv",
+            headers={"Content-Disposition": f"attachment; filename={filename}"}
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Export failed: {str(e)}")
 
 @router.get("/export/excel")
 def export_leads_excel(
@@ -242,38 +250,63 @@ def export_leads_excel(
     try:
         leads, total = LeadService.get_leads(db, current_user, filters, skip=0, limit=10000)
         
-        # Convert to DataFrame
-        data = []
+        # Create Excel file using openpyxl directly (no pandas - memory efficient)
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Leads"
+        
+        # Define headers with styling
+        headers = [
+            'ID', 'First Name', 'Last Name', 'Email', 'Phone', 'Company',
+            'Job Title', 'Status', 'Priority', 'Lead Score', 'Estimated Value',
+            'Website', 'LinkedIn', 'Tags', 'Notes', 'Created At', 'Updated At'
+        ]
+        
+        # Add header row with formatting
+        ws.append(headers)
+        for cell in ws[1]:
+            cell.font = Font(bold=True, color="FFFFFF")
+            cell.fill = PatternFill(start_color="4F81BD", end_color="4F81BD", fill_type="solid")
+        
+        # Write data row by row (streaming - very memory efficient)
         for lead in leads:
-            # Handle both dict and object
             lead_data = lead if isinstance(lead, dict) else lead.__dict__
-            data.append({
-                'ID': str(lead_data.get('id', '')),
-                'First Name': str(lead_data.get('first_name', '')),
-                'Last Name': str(lead_data.get('last_name', '')),
-                'Email': str(lead_data.get('email', '')),
-                'Phone': str(lead_data.get('phone', '') or ''),
-                'Company': str(lead_data.get('company', '') or ''),
-                'Job Title': str(lead_data.get('job_title', '') or ''),
-                'Status': str(lead_data.get('status', '')),
-                'Priority': str(lead_data.get('priority', '')),
-                'Lead Score': str(lead_data.get('lead_score', '') or ''),
-                'Estimated Value': str(lead_data.get('estimated_value', '') or ''),
-                'Website': str(lead_data.get('website', '') or ''),
-                'LinkedIn': str(lead_data.get('linkedin_profile', '') or ''),
-                'Tags': ', '.join(lead_data.get('tags', [])) if lead_data.get('tags') else '',
-                'Notes': str(lead_data.get('notes', '') or ''),
-                'Created At': str(lead_data.get('created_at', '')),
-                'Updated At': str(lead_data.get('updated_at', ''))
-            })
+            ws.append([
+                str(lead_data.get('id', '')),
+                str(lead_data.get('first_name', '')),
+                str(lead_data.get('last_name', '')),
+                str(lead_data.get('email', '')),
+                str(lead_data.get('phone', '') or ''),
+                str(lead_data.get('company', '') or ''),
+                str(lead_data.get('job_title', '') or ''),
+                str(lead_data.get('status', '')),
+                str(lead_data.get('priority', '')),
+                str(lead_data.get('lead_score', '') or ''),
+                str(lead_data.get('estimated_value', '') or ''),
+                str(lead_data.get('website', '') or ''),
+                str(lead_data.get('linkedin_profile', '') or ''),
+                ', '.join(lead_data.get('tags', [])) if lead_data.get('tags') else '',
+                str(lead_data.get('notes', '') or ''),
+                str(lead_data.get('created_at', '')),
+                str(lead_data.get('updated_at', ''))
+            ])
         
-        df = pd.DataFrame(data)
+        # Auto-adjust column widths
+        for column in ws.columns:
+            max_length = 0
+            column_letter = column[0].column_letter
+            for cell in column:
+                try:
+                    if len(str(cell.value)) > max_length:
+                        max_length = len(str(cell.value))
+                except:
+                    pass
+            adjusted_width = min(max_length + 2, 50)  # Cap at 50 for very long content
+            ws.column_dimensions[column_letter].width = adjusted_width
         
-        # Create Excel in memory
+        # Save to BytesIO
         output = io.BytesIO()
-        with pd.ExcelWriter(output, engine='openpyxl') as writer:
-            df.to_excel(writer, index=False, sheet_name='Leads')
-        
+        wb.save(output)
         output.seek(0)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Export failed: {str(e)}")
