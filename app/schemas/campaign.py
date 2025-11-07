@@ -101,6 +101,7 @@ class CampaignResponse(CampaignBase):
     # Statistics
     total_recipients: int = 0
     emails_sent: int = 0
+    emails_failed: int = 0
     emails_delivered: int = 0
     emails_opened: int = 0
     emails_clicked: int = 0
@@ -147,6 +148,7 @@ class CampaignStats(BaseModel):
     # Email metrics
     total_recipients: int
     emails_sent: int
+    emails_failed: int
     emails_delivered: int
     emails_opened: int
     emails_clicked: int
