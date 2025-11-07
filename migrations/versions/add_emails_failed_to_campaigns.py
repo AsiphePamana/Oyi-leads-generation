@@ -1,7 +1,7 @@
 """Add emails_failed column to campaigns
 
 Revision ID: add_emails_failed
-Revises: 0021bed34c44
+Revises: add_org_columns_002
 Create Date: 2025-11-07 20:32:00
 
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision = 'add_emails_failed'
-down_revision = '0021bed34c44'
+down_revision = 'add_org_columns_002'
 branch_labels = None
 depends_on = None
 
