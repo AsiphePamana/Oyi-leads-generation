@@ -32,6 +32,8 @@ interface QuotaInfo {
 }
 
 interface GeneratedLead {
+  first_name?: string;
+  last_name?: string;
   company: string;
   email: string;
   email_verified: boolean;
@@ -40,6 +42,7 @@ interface GeneratedLead {
   address: string;
   city: string;
   source: string;
+  job_title?: string;  // Business category (e.g., "Hotel", "Restaurant")
 }
 
 export function LeadGeneration() {
@@ -172,10 +175,22 @@ export function LeadGeneration() {
           if (data.status === 'in_progress') {
             const current = data.current || 0;
             const total = data.total || maxResults;
-            const percentage = total > 0 ? Math.round((current / total) * 100) : 0;
+            const percentage = data.percentage || (total > 0 ? Math.round((current / total) * 100) : 0);
+            const etaSeconds = data.eta_seconds || 0;
             
             setProgress(percentage);
-            setProgressMessage(data.message || 'Processing...');
+            
+            // Format message with ETA if available
+            let message = data.message || 'Processing...';
+            if (etaSeconds > 0) {
+              const minutes = Math.floor(etaSeconds / 60);
+              const seconds = etaSeconds % 60;
+              const etaText = minutes > 0 
+                ? `${minutes}m ${seconds}s remaining`
+                : `${seconds}s remaining`;
+              message = `${message} (ETA: ${etaText})`;
+            }
+            setProgressMessage(message);
             
             // Refresh quota every 10% progress
             if (percentage % 10 === 0 && percentage > 0) {
@@ -288,7 +303,7 @@ export function LeadGeneration() {
             business_type: businessType,
             location: location,
             max_results: maxResults,
-            use_apify: true // Using Apify (Google Places API has REQUEST_DENIED error)
+            use_apify: false // Use FREE Playwright scraper! (no API costs)
           })
         });
 
@@ -837,8 +852,9 @@ export function LeadGeneration() {
                           className="rounded"
                         />
                       </th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Company</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Name</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Email</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Company</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Phone</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Website</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Location</th>
@@ -855,13 +871,23 @@ export function LeadGeneration() {
                             className="rounded"
                           />
                         </td>
-                        <td className="px-6 py-4 text-sm font-medium text-gray-900">{lead.company}</td>
+                        <td className="px-6 py-4">
+                          <div className="text-sm font-medium text-gray-900">
+                            {lead.first_name && lead.last_name 
+                              ? `${lead.first_name} ${lead.last_name}`
+                              : lead.first_name || lead.last_name || '-'}
+                          </div>
+                          {lead.job_title && (
+                            <div className="text-sm text-gray-500">{lead.job_title}</div>
+                          )}
+                        </td>
                         <td className="px-6 py-4 text-sm text-gray-600">
                           {lead.email || '-'}
                           {lead.email_verified && (
                             <CheckCircle className="inline h-4 w-4 ml-1 text-green-600" />
                           )}
                         </td>
+                        <td className="px-6 py-4 text-sm font-medium text-gray-900">{lead.company || '-'}</td>
                         <td className="px-6 py-4 text-sm text-gray-600">{lead.phone || '-'}</td>
                         <td className="px-6 py-4 text-sm text-gray-600">
                           {lead.website ? (

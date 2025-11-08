@@ -100,9 +100,9 @@ allowed_origins = settings.ALLOWED_ORIGINS.split(",") if settings.ALLOWED_ORIGIN
     "http://192.168.0.145:3001",
     "http://192.168.0.145:5173",
     # Current local network IP (actual machine IP)
-    "http://192.168.0.234:3000",
-    "http://192.168.0.234:3001",
-    "http://192.168.0.234:5173",
+    "http://192.168.0.240:3000",
+    "http://192.168.0.240:3001",
+    "http://192.168.0.240:5173",
 ]
 
 print(f" [CORS] Allowed origins configured: {allowed_origins}")

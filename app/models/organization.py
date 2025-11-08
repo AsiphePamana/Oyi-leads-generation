@@ -25,6 +25,7 @@ class Organization(Base):
     
     # Legacy quotas (will be overridden by package)
     lead_generation_limit = Column(Integer, default=1000)
+    lead_generation_used = Column(Integer, default=0, nullable=False)
     email_sending_limit = Column(Integer, default=1000)
     
     # Quota usage tracking

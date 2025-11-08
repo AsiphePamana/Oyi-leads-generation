@@ -32,7 +32,7 @@ class GooglePlacesScrapingRequest(BaseModel):
     business_type: str  # e.g., "restaurant", "hotel", "dentist"
     location: str  # e.g., "New York, NY", "Los Angeles, CA"
     max_results: int = 20
-    use_apify: bool = True  # Use Apify for more reliable results (default: True)
+    use_apify: bool = False  # Changed to False - use FREE Playwright by default!
 
 
 class LinkedInScrapingRequest(BaseModel):
@@ -181,6 +181,8 @@ async def get_scraping_status(
                 "status": "in_progress",
                 "current": task.info.get('current', 0) if task.info else 0,
                 "total": task.info.get('total', 0) if task.info else 0,
+                "percentage": task.info.get('percentage', 0) if task.info else 0,
+                "eta_seconds": task.info.get('eta_seconds', 0) if task.info else 0,
                 "message": task.info.get('status', 'Processing...') if task.info else 'Processing...'
             }
         elif task.state == 'SUCCESS':

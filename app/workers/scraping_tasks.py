@@ -4,17 +4,20 @@ from sqlalchemy.orm import Session
 from typing import Dict, Any, List
 import logging
 import asyncio
+import time
 
 from app.core.celery_app import celery_app
 from app.core.database import get_db
 from app.services.lead_scraping_service import lead_scraping_service
 from app.services.scraping.google_places import get_scraper
+from app.services.scraping.google_maps_playwright import GoogleMapsPlaywrightScraper
 from app.services.scraping.linkedin_scraper import get_linkedin_scraper, get_facebook_scraper
 from app.services.enrichment_service import enrichment_service
+import os
 from app.services.google_places_service import google_places_service
 from app.services.hunter_service import hunter_service
 from app.models.scraping_job import ScrapingJob, ScrapingStatus, ScrapingQuota
-from app.models.lead import Lead, LeadStatus
+from app.models.lead import Lead, LeadStatus, LeadPriority
 from app.models.organization import Organization
 
 # Configure logging
@@ -390,6 +393,7 @@ def scrape_google_places_task(
 ) -> Dict[str, Any]:
     """
     Scrape leads from Google Places - continues until target number WITH emails is reached
+    Uses FREE Playwright scraper with Apify as fallback!
     
     Args:
         user_id: User ID
@@ -397,66 +401,145 @@ def scrape_google_places_task(
         query: Search query (business type)
         location: Location string
         max_results: Target number of leads WITH EMAILS
-        use_apify: Whether to use Apify (recommended for production)
+        use_apify: Whether to use Apify (True = force Apify, False = try Playwright first)
     """
     
     db = next(get_db())
     
     try:
-        logger.info(f"Starting Google Places scraping: {query} in {location} - Target: {max_results} leads WITH emails")
+        logger.info(f"Starting Google Maps scraping: {query} in {location} - Target: {max_results} leads WITH emails")
         
         # Update task progress
         self.update_state(state='PROGRESS', meta={'current': 0, 'total': max_results, 'status': 'Initializing...'})
         
-        # Get scraper
-        scraper = get_scraper(use_apify=use_apify)
-        scraper_name = "Apify" if use_apify else "Google Places API"
+        # Determine which scraper to use
+        # Check environment variable for preference
+        use_playwright = os.getenv('USE_PLAYWRIGHT', 'true').lower() == 'true'
+        force_apify = use_apify  # Explicit parameter overrides
         
-        # Track leads with emails
-        leads_with_emails = 0
-        total_leads_created = 0
-        total_leads_updated = 0
+        scraper_method = None
+        scraper_name = None
+        
+        # Try Playwright first (FREE) unless Apify is forced
+        if use_playwright and not force_apify:
+            try:
+                logger.info("🎭 Using FREE Playwright scraper (no API costs!)")
+                scraper_method = 'playwright'
+                scraper_name = "Playwright (FREE)"
+            except Exception as e:
+                logger.warning(f"Playwright not available: {e}, falling back to Apify")
+                scraper_method = 'apify'
+                scraper_name = "Apify (Fallback)"
+        else:
+            logger.info("💰 Using Apify scraper (costs money)")
+            scraper = get_scraper(use_apify=True)
+            scraper_method = 'apify'
+            scraper_name = "Apify"
+        
+        # Track COMPLETE leads (with BOTH email AND phone)
+        leads_with_emails = 0  # Counter for complete leads (email + phone)
+        total_leads_created = 0  # All leads created (including partial)
+        total_leads_updated = 0  # All leads updated
         total_scraped = 0
         batch_number = 1
+        batches_without_progress = 0  # Track consecutive batches with no new complete leads
+        start_time = time.time()  # Track start time for ETA calculation
         
-        # Keep scraping until we have enough leads WITH emails
-        # Maximum attempts to avoid infinite loops (scrape up to 3x the requested amount)
-        max_scrape_attempts = max_results * 3
+        # Initial progress update
+        self.update_state(
+            state='PROGRESS',
+            meta={
+                'current': 0,
+                'total': max_results,
+                'percentage': 0,
+                'eta_seconds': 0,
+                'status': f'Starting... (0/{max_results} complete leads)'
+            }
+        )
         
-        while leads_with_emails < max_results and total_scraped < max_scrape_attempts:
-            # Calculate how many more we need
+        # Keep scraping until we have enough COMPLETE leads (email + phone)
+        # Much higher limit to ensure we meet user's request (up to 10x requested, or minimum 100)
+        max_scrape_attempts = max(max_results * 10, 100)
+        target_reached = False  # Flag to stop outer loop when target is reached mid-batch
+        
+        while leads_with_emails < max_results and total_scraped < max_scrape_attempts and not target_reached:
+            # Calculate how many more COMPLETE leads we need
             remaining = max_results - leads_with_emails
             
-            # Scrape with buffer (ask for 2x what we need, since ~60% will have emails)
-            batch_size = min(remaining * 2, 20)  # Cap at 20 per batch
+            # Scrape with buffer (ask for more since not all will have email + phone)
+            batch_size = min(remaining * 3, 20)  # Cap at 20 per batch, 3x buffer for complete leads
             
-            logger.info(f"Batch {batch_number}: Scraping {batch_size} places (need {remaining} more with emails)")
-            self.update_state(
-                state='PROGRESS',
-                meta={
-                    'current': leads_with_emails,
-                    'total': max_results,
-                    'status': f'Batch {batch_number}: Scraping with {scraper_name}... ({leads_with_emails}/{max_results} with emails)'
-                }
-            )
+            logger.info(f"Batch {batch_number}: Scraping {batch_size} places (need {remaining} more COMPLETE leads)")
+            # Don't send batch progress updates to frontend - only send when complete leads are found
+            # This prevents showing "Batch X: (0/5 complete leads)" messages
             
-            # Scrape batch
-            places = scraper.search_places(query, location, max_results=batch_size)
-            total_scraped += len(places)
-            
-            logger.info(f"Batch {batch_number}: Scraped {len(places)} places (total: {total_scraped})")
-            
-            # Enrich leads
-            self.update_state(
-                state='PROGRESS',
-                meta={
-                    'current': leads_with_emails,
-                    'total': max_results,
-                    'status': f'Batch {batch_number}: Finding emails (Apify + Website + Hunter.io)... ({leads_with_emails}/{max_results})'
-                }
-            )
-            # Run async enrichment in event loop
-            enriched_leads = asyncio.run(enrichment_service.enrich_leads_batch(places))
+            # Scrape batch based on method
+            if scraper_method == 'playwright':
+                # Use FREE Playwright scraper
+                try:
+                    async def scrape_playwright():
+                        async with GoogleMapsPlaywrightScraper() as playwright_scraper:
+                            return await playwright_scraper.scrape_with_enrichment(
+                                query=query,
+                                location=location,
+                                max_results=batch_size,
+                                enrich_emails=True  # Playwright finds emails directly!
+                            )
+                    
+                    places = asyncio.run(scrape_playwright())
+                    total_scraped += len(places)
+                    logger.info(f"✅ Batch {batch_number}: Playwright scraped {len(places)} places (total: {total_scraped})")
+                    
+                    # Playwright already enriches, so just format the data
+                    enriched_leads = []
+                    for place in places:
+                        enriched_leads.append({
+                            "business_name": place.get("business_name") or place.get("name"),  # Try business_name first
+                            "email": place.get("email"),
+                            "phone": place.get("phone"),
+                            "website": place.get("website"),
+                            "address": place.get("address"),
+                            "rating": place.get("rating"),
+                            "category": place.get("category"),
+                            "email_source": place.get("email_source", "playwright")
+                        })
+                    
+                except Exception as e:
+                    logger.error(f"❌ Playwright scraping failed: {e}, falling back to Apify")
+                    # Fallback to Apify
+                    scraper = get_scraper(use_apify=True)
+                    places = scraper.search_places(query, location, max_results=batch_size)
+                    total_scraped += len(places)
+                    logger.info(f"Batch {batch_number}: Apify fallback scraped {len(places)} places")
+                    
+                    # Enrich with Apify method
+                    self.update_state(
+                        state='PROGRESS',
+                        meta={
+                            'current': leads_with_emails,
+                            'total': max_results,
+                            'status': f'Batch {batch_number}: Finding emails... ({leads_with_emails}/{max_results})'
+                        }
+                    )
+                    enriched_leads = asyncio.run(enrichment_service.enrich_leads_batch(places))
+            else:
+                # Use Apify scraper
+                places = scraper.search_places(query, location, max_results=batch_size)
+                total_scraped += len(places)
+                
+                logger.info(f"Batch {batch_number}: Scraped {len(places)} places (total: {total_scraped})")
+                
+                # Enrich leads
+                self.update_state(
+                    state='PROGRESS',
+                    meta={
+                        'current': leads_with_emails,
+                        'total': max_results,
+                        'status': f'Batch {batch_number}: Finding emails... ({leads_with_emails}/{max_results})'
+                    }
+                )
+                # Run async enrichment in event loop
+                enriched_leads = asyncio.run(enrichment_service.enrich_leads_batch(places))
             
             # Save leads
             self.update_state(
@@ -464,7 +547,7 @@ def scrape_google_places_task(
                 meta={
                     'current': leads_with_emails,
                     'total': max_results,
-                    'status': f'Batch {batch_number}: Saving leads... ({leads_with_emails}/{max_results} with email + phone)'
+                    'status': f'Batch {batch_number}: Saving leads... ({leads_with_emails}/{max_results} complete)'
                 }
             )
             
@@ -485,19 +568,22 @@ def scrape_google_places_task(
                         logger.info(f"Invalid email format for {lead_data.get('business_name')}: {email}")
                         email = None  # Reset invalid emails
                     
-                    # Only save leads with BOTH email AND phone number
+                    # Save leads with phone OR email (at least one required)
                     phone = lead_data.get("phone")
                     
-                    if not email or not phone:
-                        missing = []
-                        if not email:
-                            missing.append("email")
-                        if not phone:
-                            missing.append("phone")
-                        logger.info(f"Skipping lead {lead_data.get('business_name')}: missing {', '.join(missing)}")
+                    # Skip only if BOTH email AND phone are missing
+                    if not email and not phone:
+                        logger.info(f"⏭️  Skipping lead {lead_data.get('business_name')}: no email or phone")
                         continue
                     
-                    logger.info(f"✅ Complete lead found: {lead_data.get('business_name')} (has email + phone)")
+                    # Log what we have
+                    contact_info = []
+                    if email:
+                        contact_info.append("email")
+                    if phone:
+                        contact_info.append("phone")
+                    
+                    logger.info(f"✅ Valid lead found: {lead_data.get('business_name')} (has {' + '.join(contact_info)})")
                     
                     # Check if lead already exists (by company name + location OR by email)
                     company_name = lead_data.get("business_name")
@@ -535,15 +621,54 @@ def scrape_google_places_task(
                         existing_lead.notes = f"Updated from {scraper_source}.\nAddress: {lead_data.get('address')}\nRating: {lead_data.get('rating')}\nReviews: {lead_data.get('total_reviews')}"
                         
                         batch_updated += 1
-                        batch_emails_found += 1
-                        logger.info(f"Updated existing lead with email: {email}")
+                        # Only count if has BOTH email AND phone (user's goal)
+                        if email and phone:
+                            batch_emails_found += 1
+                            leads_with_emails += 1  # Update total immediately for real-time progress
+                            
+                            # Calculate real-time progress
+                            percentage = int((leads_with_emails / max_results) * 100)
+                            elapsed = time.time() - start_time
+                            rate = leads_with_emails / elapsed if elapsed > 0 else 0
+                            remaining = max_results - leads_with_emails
+                            eta_seconds = int(remaining / rate) if rate > 0 else 0
+                            
+                            # Update progress immediately (real-time)
+                            self.update_state(
+                                state='PROGRESS',
+                                meta={
+                                    'current': leads_with_emails,
+                                    'total': max_results,
+                                    'percentage': percentage,
+                                    'eta_seconds': eta_seconds,
+                                    'status': f'Found {leads_with_emails}/{max_results} complete leads'
+                                }
+                            )
+                            
+                            # CHECK IMMEDIATELY: Stop if target reached (don't wait for batch to finish)
+                            if leads_with_emails >= max_results:
+                                logger.info(f"🎯 Target reached! Stopping after {leads_with_emails} complete leads")
+                                db.commit()  # Commit immediately
+                                target_reached = True  # Signal outer loop to stop
+                                break  # Exit the lead saving loop
+                        logger.info(f"Updated existing lead: {email or 'no email'} / {phone or 'no phone'}")
                     else:
                         # Create new lead with email
-                        # Parse contact name into first/last name
-                        contact_name = lead_data.get("contact_name") or lead_data.get("business_name") or "Unknown"
-                        name_parts = contact_name.split(maxsplit=1)
-                        first_name = name_parts[0] if name_parts else "Unknown"
-                        last_name = name_parts[1] if len(name_parts) > 1 else "Contact"
+                        # For business leads (Google Maps), use business name directly
+                        # Don't split business names into first/last - it creates "Results Contact"
+                        business_name = lead_data.get("business_name") or "Unknown Business"
+                        
+                        # If there's a contact_name (actual person), use it
+                        # Otherwise, use business_name as first_name for display
+                        if lead_data.get("contact_name"):
+                            contact_name = lead_data.get("contact_name")
+                            name_parts = contact_name.split(maxsplit=1)
+                            first_name = name_parts[0] if name_parts else business_name
+                            last_name = name_parts[1] if len(name_parts) > 1 else ""
+                        else:
+                            # No contact person - use business name as first_name
+                            first_name = business_name
+                            last_name = ""  # Leave empty, not "Contact"
                         
                         scraper_source = "Google Maps API" if not use_apify else "Google Maps via Apify"
                         
@@ -552,11 +677,11 @@ def scrape_google_places_task(
                             created_by_user_id=user_id,
                             first_name=first_name,
                             last_name=last_name,
-                            company=lead_data.get("business_name"),
+                            company=business_name,
                             email=email,
                             phone=lead_data.get("phone"),
                             website=lead_data.get("website"),
-                            job_title=lead_data.get("business_type"),
+                            job_title=lead_data.get("category") or lead_data.get("business_type"),  # Use category from Playwright
                             status=LeadStatus.NEW,
                             lead_score=enrichment_service.calculate_lead_score(lead_data),
                             notes=f"Scraped from {scraper_source}.\nAddress: {lead_data.get('address')}\nRating: {lead_data.get('rating')}\nReviews: {lead_data.get('total_reviews')}",
@@ -564,8 +689,39 @@ def scrape_google_places_task(
                         )
                         db.add(lead)
                         batch_created += 1
-                        batch_emails_found += 1
-                        logger.info(f"Created new lead with email: {email}")
+                        # Only count if has BOTH email AND phone (user's goal)
+                        if email and phone:
+                            batch_emails_found += 1
+                            leads_with_emails += 1  # Update total immediately for real-time progress
+                            
+                            # Calculate real-time progress
+                            percentage = int((leads_with_emails / max_results) * 100)
+                            elapsed = time.time() - start_time
+                            rate = leads_with_emails / elapsed if elapsed > 0 else 0
+                            remaining = max_results - leads_with_emails
+                            eta_seconds = int(remaining / rate) if rate > 0 else 0
+                            
+                            # Update progress immediately (real-time)
+                            self.update_state(
+                                state='PROGRESS',
+                                meta={
+                                    'current': leads_with_emails,
+                                    'total': max_results,
+                                    'percentage': percentage,
+                                    'eta_seconds': eta_seconds,
+                                    'status': f'Found {leads_with_emails}/{max_results} complete leads'
+                                }
+                            )
+                            logger.info(f"✅ Created COMPLETE lead (email + phone): {email} / {phone}")
+                            
+                            # CHECK IMMEDIATELY: Stop if target reached (don't wait for batch to finish)
+                            if leads_with_emails >= max_results:
+                                logger.info(f"🎯 Target reached! Stopping after {leads_with_emails} complete leads")
+                                db.commit()  # Commit immediately
+                                target_reached = True  # Signal outer loop to stop
+                                break  # Exit the lead saving loop
+                        else:
+                            logger.info(f"Created partial lead: {email or 'no email'} / {phone or 'no phone'}")
                     
                     # Commit every 5 leads
                     if (batch_created + batch_updated) % 5 == 0:
@@ -575,25 +731,31 @@ def scrape_google_places_task(
                     logger.error(f"Error saving lead {lead_data.get('business_name')}: {e}")
                     continue
             
-            # Commit batch
+            # Commit batch (if not already committed due to mid-batch target reached)
             db.commit()
             
             # Update counters
             total_leads_created += batch_created
             total_leads_updated += batch_updated
-            leads_with_emails += batch_emails_found
+            # Note: leads_with_emails is now updated in real-time (not here)
             
             logger.info(
-                f"Batch {batch_number} complete: {batch_emails_found} complete leads found (email + phone) "
-                f"(Total: {leads_with_emails}/{max_results})"
+                f"Batch {batch_number} complete: {batch_emails_found} COMPLETE leads (email + phone) found in this batch "
+                f"(Total COMPLETE: {leads_with_emails}/{max_results})"
             )
             
-            # Check if we have enough complete leads (email + phone)
-            if leads_with_emails >= max_results:
-                logger.info(f"✅ Target reached! Found {leads_with_emails} leads with email + phone")
+            # Check if target was reached mid-batch
+            if target_reached:
+                logger.info(f"✅ Target reached mid-batch! Found {leads_with_emails} COMPLETE leads (email + phone)")
                 break
             
-            # Check if we've hit max scraping limit
+            # Check if we have enough COMPLETE leads (email AND phone)
+            if leads_with_emails >= max_results:
+                logger.info(f"✅ Target reached! Found {leads_with_emails} COMPLETE leads (email + phone)")
+                break
+            
+            # Smart stopping conditions:
+            # 1. Hard limit: Don't scrape more than max_scrape_attempts businesses
             if total_scraped >= max_scrape_attempts:
                 logger.warning(
                     f"⚠️  Reached maximum scraping limit ({max_scrape_attempts}). "
@@ -601,11 +763,36 @@ def scrape_google_places_task(
                 )
                 break
             
+            # 2. No progress: Stop if no new COMPLETE leads found for 3 consecutive batches
+            if batch_emails_found == 0:
+                batches_without_progress += 1
+                if batches_without_progress >= 3:
+                    logger.warning(
+                        f"⚠️  No COMPLETE leads (email + phone) found in last 3 batches. Stopping. "
+                        f"Found {leads_with_emails}/{max_results} complete leads."
+                    )
+                    break
+            else:
+                batches_without_progress = 0  # Reset counter when we find complete leads
+            
             batch_number += 1
         
         logger.info(
-            f"Scraping complete: {leads_with_emails} complete leads (email + phone) saved "
+            f"Scraping complete: {leads_with_emails} COMPLETE leads (email + phone) found "
             f"(created: {total_leads_created}, updated: {total_leads_updated}, total scraped: {total_scraped})"
+        )
+        
+        # Final progress update
+        final_percentage = min(int((leads_with_emails / max_results) * 100), 100)
+        self.update_state(
+            state='PROGRESS',
+            meta={
+                'current': leads_with_emails,
+                'total': max_results,
+                'percentage': final_percentage,
+                'eta_seconds': 0,
+                'status': f'Complete! Found {leads_with_emails}/{max_results} complete leads'
+            }
         )
         
         return {
@@ -614,7 +801,7 @@ def scrape_google_places_task(
             "leads_created": total_leads_created,
             "leads_updated": total_leads_updated,
             "leads_with_emails": leads_with_emails,
-            "complete_leads": leads_with_emails,  # Leads with both email AND phone
+            "complete_leads": leads_with_emails,  # Leads with BOTH email AND phone
             "batches_processed": batch_number,
             "target_reached": leads_with_emails >= max_results
         }
@@ -995,28 +1182,59 @@ def scrape_facebook_pages_task(
                     # Update existing
                     if lead_data.get("phone") and not existing_lead.phone:
                         existing_lead.phone = lead_data.get("phone")
-                    if lead_data.get("facebook_url"):
-                        existing_lead.facebook_url = lead_data.get("facebook_url")
+                    if lead_data.get("facebook_url") and not existing_lead.linkedin_profile:
+                        existing_lead.linkedin_profile = lead_data.get("facebook_url")
                     if lead_data.get("email") and not existing_lead.email:
                         existing_lead.email = lead_data.get("email")
                     leads_updated += 1
                 else:
                     # Create new lead
+                    # Extract name from company or use defaults
+                    company_name = lead_data.get("company", "Unknown Business")
+                    name_parts = company_name.split()
+                    first_name = name_parts[0] if name_parts else "Business"
+                    last_name = " ".join(name_parts[1:]) if len(name_parts) > 1 else "Owner"
+                    
+                    # Build location and category info for notes
+                    location_info = lead_data.get("city", "N/A")
+                    if lead_data.get("address"):
+                        location_info = lead_data.get("address")
+                    
                     lead = Lead(
+                        # Required fields
+                        first_name=first_name,
+                        last_name=last_name,
                         organization_id=organization_id,
                         created_by_user_id=user_id,
+                        
+                        # Contact information
                         company=lead_data.get("company"),
                         email=lead_data.get("email"),
                         phone=lead_data.get("phone"),
                         website=lead_data.get("website"),
-                        address=lead_data.get("address"),
-                        city=lead_data.get("city"),
-                        facebook_url=lead_data.get("facebook_url"),
-                        industry=lead_data.get("category"),
-                        source="facebook",
-                        status="new",
-                        score=enrichment_service.calculate_lead_score(lead_data),
-                        notes=f"Scraped from Facebook. Rating: {lead_data.get('rating')}, Likes: {lead_data.get('likes')}"
+                        
+                        # Use linkedin_profile field for Facebook URL
+                        linkedin_profile=lead_data.get("facebook_url"),
+                        
+                        # Lead details with correct enums
+                        status=LeadStatus.NEW,
+                        priority=LeadPriority.MEDIUM,
+                        lead_score=enrichment_service.calculate_lead_score(lead_data),
+                        
+                        # Source tracking
+                        source_details=f"facebook:{lead_data.get('facebook_url', '')}",
+                        
+                        # Store additional Facebook data in notes
+                        notes=f"""Scraped from Facebook
+Company: {lead_data.get('company', 'N/A')}
+Location: {location_info}
+Category: {lead_data.get('category', 'N/A')}
+Rating: {lead_data.get('rating', 'N/A')}
+Likes: {lead_data.get('likes', 'N/A')}
+Facebook URL: {lead_data.get('facebook_url', 'N/A')}""",
+                        
+                        # Tags for filtering
+                        tags=f"facebook,{lead_data.get('category', 'business').lower()}"
                     )
                     db.add(lead)
                     leads_created += 1

@@ -6,7 +6,7 @@ from app.models.lead import LeadStatus, LeadPriority
 
 class LeadBase(BaseModel):
     first_name: str = Field(..., min_length=1, max_length=100)
-    last_name: str = Field(..., min_length=1, max_length=100)
+    last_name: str = Field(default="", max_length=100)  # Allow empty for business leads
     email: Optional[EmailStr] = None  # Email is optional - phone numbers are valuable too!
     phone: Optional[str] = Field(None, max_length=20)
     company: Optional[str] = Field(None, max_length=200)
@@ -42,7 +42,7 @@ class LeadCreate(LeadBase):
 
 class LeadUpdate(BaseModel):
     first_name: Optional[str] = Field(None, min_length=1, max_length=100)
-    last_name: Optional[str] = Field(None, min_length=1, max_length=100)
+    last_name: Optional[str] = Field(None, max_length=100)  # Allow empty for business leads
     email: Optional[EmailStr] = None
     phone: Optional[str] = Field(None, max_length=20)
     company: Optional[str] = Field(None, max_length=200)
