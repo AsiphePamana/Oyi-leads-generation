@@ -51,6 +51,16 @@ celery_app.conf.update(
         },
         "app.workers.email_tasks.send_campaign_batch": {
             "rate_limit": "10/m"  # 10 batches per minute
+        },
+        # Scraping rate limits (prevent overwhelming external APIs)
+        "app.workers.scraping_tasks.scrape_google_places_task": {
+            "rate_limit": "20/m"  # Max 20 scraping tasks per minute (supports 20 concurrent users)
+        },
+        "app.workers.scraping_tasks.scrape_linkedin_profiles_task": {
+            "rate_limit": "10/m"  # LinkedIn is more restrictive
+        },
+        "app.workers.scraping_tasks.scrape_facebook_pages_task": {
+            "rate_limit": "10/m"  # Facebook is more restrictive
         }
     },
     

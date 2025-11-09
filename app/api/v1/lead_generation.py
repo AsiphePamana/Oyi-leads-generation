@@ -97,7 +97,8 @@ async def get_available_platforms(
             "description": "Find Facebook pages and businesses",
             "available": package.allow_facebook if package else False,
             "filters": ["page_category", "location"],
-            "requires_upgrade": not (package and package.allow_facebook)
+            "requires_upgrade": not (package and package.allow_facebook),
+            "beta": True  # Facebook scraping is in beta testing
         }
     ]
     

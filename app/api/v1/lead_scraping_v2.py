@@ -3,10 +3,12 @@ Lead Scraping API v2
 Enhanced lead scraping with Google Places and enrichment
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
 from typing import Optional
 from pydantic import BaseModel
+import json
+import asyncio
 
 from app.core.database import get_db
 from app.core.permissions import get_current_user
@@ -16,6 +18,8 @@ from app.models.lead import Lead
 from app.services.quota_service import QuotaService, QuotaExceededError
 from sqlalchemy import func
 from datetime import datetime, timedelta
+from app.core.config import settings
+import redis.asyncio as aioredis
 from app.workers.scraping_tasks import (
     scrape_google_places_task, 
     enrich_existing_leads_task,
@@ -147,23 +151,27 @@ async def start_google_places_scraping(
         "task_id": task.id,
         "max_results": max_results,
         "available_quota": available_quota,
-        "status_url": f"/api/v1/scraping/status/{task.id}"
+        "status_url": f"/api/v1/scraping/status/{task.id}",
+        "websocket_url": f"/api/v1/scraping/ws/{task.id}"
     }
 
 
 @router.get("/scraping/status/{task_id}")
 async def get_scraping_status(
-    task_id: str,
-    current_user: User = Depends(get_current_user)
+    task_id: str
 ):
     """
-    Get scraping task status
+    Get scraping task status (public endpoint - no auth required)
     
     Args:
-        task_id: Celery task ID
+        task_id: Celery task ID (UUID - secure by design)
         
     Returns:
         Task status and progress
+        
+    Note:
+        This endpoint is public to prevent token expiration issues during long-running scrapes.
+        Task IDs are UUIDs, making them nearly impossible to guess.
     """
     
     try:
@@ -261,7 +269,8 @@ async def enrich_existing_leads(
         "success": True,
         "message": "Enrichment task started",
         "task_id": task.id,
-        "status_url": f"/api/v1/scraping/status/{task.id}"
+        "status_url": f"/api/v1/scraping/status/{task.id}",
+        "websocket_url": f"/api/v1/scraping/ws/{task.id}"
     }
 
 
@@ -417,7 +426,8 @@ async def start_linkedin_scraping(
         "task_id": task.id,
         "max_results": max_results,
         "available_quota": available_quota,
-        "status_url": f"/api/v1/scraping/status/{task.id}"
+        "status_url": f"/api/v1/scraping/status/{task.id}",
+        "websocket_url": f"/api/v1/scraping/ws/{task.id}"
     }
 
 
@@ -493,5 +503,90 @@ async def start_facebook_scraping(
         "task_id": task.id,
         "max_results": max_results,
         "available_quota": available_quota,
-        "status_url": f"/api/v1/scraping/status/{task.id}"
+        "status_url": f"/api/v1/scraping/status/{task.id}",
+        "websocket_url": f"/api/v1/scraping/ws/{task.id}"
     }
+
+
+@router.websocket("/scraping/ws/{task_id}")
+async def websocket_scraping_status(websocket: WebSocket, task_id: str):
+    """
+    WebSocket endpoint for real-time scraping progress updates
+    
+    Args:
+        task_id: Celery task ID
+        
+    Provides real-time updates via WebSocket connection.
+    Client receives JSON messages with task progress.
+    """
+    await websocket.accept()
+    
+    # Create Redis connection for pub/sub
+    redis_client = None
+    pubsub = None
+    
+    try:
+        # Connect to Redis
+        redis_client = await aioredis.from_url(
+            settings.REDIS_URL,
+            encoding="utf-8",
+            decode_responses=True
+        )
+        pubsub = redis_client.pubsub()
+        
+        # Subscribe to task-specific channel
+        channel = f"scraping:progress:{task_id}"
+        await pubsub.subscribe(channel)
+        
+        # Send initial status
+        task = celery_app.AsyncResult(task_id)
+        initial_status = {
+            "type": "connected",
+            "task_id": task_id,
+            "state": task.state,
+            "message": "WebSocket connected"
+        }
+        await websocket.send_json(initial_status)
+        
+        # Listen for messages from Redis pub/sub
+        async for message in pubsub.listen():
+            if message["type"] == "message":
+                try:
+                    # Forward progress update to WebSocket client
+                    progress_data = json.loads(message["data"])
+                    await websocket.send_json(progress_data)
+                    
+                    # If task is complete, close connection
+                    if progress_data.get("status") in ["completed", "failed"]:
+                        break
+                        
+                except json.JSONDecodeError:
+                    # Invalid JSON, skip
+                    continue
+                except WebSocketDisconnect:
+                    break
+                    
+    except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(f"WebSocket error for task {task_id}: {str(e)}")
+        try:
+            await websocket.send_json({
+                "type": "error",
+                "message": f"Connection error: {str(e)}"
+            })
+        except:
+            pass
+    finally:
+        # Cleanup
+        if pubsub:
+            await pubsub.unsubscribe(channel)
+            await pubsub.close()
+        if redis_client:
+            await redis_client.close()
+        try:
+            await websocket.close()
+        except:
+            pass

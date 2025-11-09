@@ -13,17 +13,17 @@ cd "$SCRIPT_DIR"
 # Activate virtual environment
 source venv/bin/activate
 
-# Start Backend (Uvicorn)
+# Start Backend (Uvicorn) - Production config for 20+ concurrent users
 echo " Starting Backend on http://localhost:8000..."
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 &
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 --workers 4 --timeout-keep-alive 75 &
 BACKEND_PID=$!
 
 # Wait a bit for backend to start
 sleep 3
 
-# Start Celery Worker
+# Start Celery Worker - Production config for 20+ concurrent users
 echo "  Starting Celery Worker..."
-celery -A app.core.celery_app worker --loglevel=info -Q campaigns,email,scraping,celery &
+celery -A app.core.celery_app worker --loglevel=info --concurrency=20 --max-tasks-per-child=1000 -Q campaigns,email,scraping,celery &
 CELERY_PID=$!
 
 # Wait a bit for celery to start

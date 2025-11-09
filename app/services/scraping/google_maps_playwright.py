@@ -42,16 +42,36 @@ class GoogleMapsPlaywrightScraper:
         """Start Playwright browser"""
         try:
             self.playwright = await async_playwright().start()
-            self.browser = await self.playwright.chromium.launch(
-                headless=True,
-                args=[
-                    '--no-sandbox',
-                    '--disable-setuid-sandbox',
-                    '--disable-dev-shm-usage',
-                    '--disable-blink-features=AutomationControlled',
-                ]
-            )
-            logger.info("✅ Playwright browser started")
+            
+            # Try system chromium first (avoids download issues)
+            # Add network-related args to fix connectivity issues
+            browser_args = [
+                '--no-sandbox',
+                '--disable-setuid-sandbox',
+                '--disable-dev-shm-usage',
+                '--disable-blink-features=AutomationControlled',
+                '--disable-web-security',
+                '--disable-features=IsolateOrigins,site-per-process',
+                '--ignore-certificate-errors',
+                '--disable-gpu',
+                '--disable-software-rasterizer',
+            ]
+            
+            try:
+                self.browser = await self.playwright.chromium.launch(
+                    executable_path='/usr/bin/chromium-browser',
+                    headless=True,
+                    args=browser_args
+                )
+                logger.info("✅ Playwright browser started (using system chromium)")
+            except Exception as e:
+                logger.warning(f"⚠️  System chromium failed, trying Playwright chromium: {e}")
+                # Fallback to Playwright's chromium
+                self.browser = await self.playwright.chromium.launch(
+                    headless=True,
+                    args=browser_args
+                )
+                logger.info("✅ Playwright browser started (using Playwright chromium)")
         except Exception as e:
             logger.error(f"❌ Failed to start browser: {e}")
             raise

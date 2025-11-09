@@ -16,6 +16,7 @@ interface Platform {
   available: boolean;
   filters: string[];
   requires_upgrade: boolean;
+  beta?: boolean;  // Indicates if platform is in beta testing
 }
 
 interface CurrentPackage {
@@ -71,12 +72,22 @@ export function LeadGeneration() {
   const [progressMessage, setProgressMessage] = useState('');
   const [generatedLeads, setGeneratedLeads] = useState<GeneratedLead[]>([]);
   const [selectedLeads, setSelectedLeads] = useState<Set<number>>(new Set());
+  const [wsConnection, setWsConnection] = useState<WebSocket | null>(null);
   
   useEffect(() => {
     fetchOrganization();
     fetchPlatforms();
     fetchQuota();
   }, []);
+
+  // Cleanup WebSocket on component unmount
+  useEffect(() => {
+    return () => {
+      if (wsConnection && wsConnection.readyState === WebSocket.OPEN) {
+        wsConnection.close();
+      }
+    };
+  }, [wsConnection]);
 
   const fetchOrganization = async () => {
     try {
@@ -159,7 +170,127 @@ export function LeadGeneration() {
     }
   };
 
-  const pollTaskStatus = async (taskId: string) => {
+  const connectWebSocket = (taskId: string) => {
+    // Determine WebSocket URL based on environment
+    const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+    const wsProtocol = apiBaseUrl.startsWith('https') ? 'wss' : 'ws';
+    const wsHost = apiBaseUrl.replace(/^https?:\/\//, '');
+    const wsUrl = `${wsProtocol}://${wsHost}/api/v1/scraping/ws/${taskId}`;
+    
+    console.log('🔌 Connecting to WebSocket:', wsUrl);
+    
+    const ws = new WebSocket(wsUrl);
+    let timeoutId: NodeJS.Timeout;
+    
+    ws.onopen = () => {
+      console.log('✅ WebSocket connected');
+      setWsConnection(ws);
+      setProgressMessage('Connected - waiting for progress updates...');
+    };
+    
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        console.log('📨 WebSocket message:', data);
+        console.log('🔍 Message type:', data.type, 'Percentage:', data.percentage, 'Current:', data.current, 'Total:', data.total);
+        
+        // Handle different message types
+        if (data.type === 'connected') {
+          console.log('✅ WebSocket: Connected message received');
+          setProgressMessage('Connected - scraping started...');
+        }
+        else if (data.type === 'progress') {
+          const percentage = data.percentage || 0;
+          const etaSeconds = data.eta_seconds || 0;
+          const current = data.current || 0;
+          const total = data.total || maxResults;
+          
+          console.log(`📊 Updating progress: ${percentage}% (${current}/${total})`);
+          setProgress(percentage);
+          
+          // Format message with ETA
+          let message = data.status || 'Processing...';
+          if (etaSeconds > 0) {
+            const minutes = Math.floor(etaSeconds / 60);
+            const seconds = etaSeconds % 60;
+            const etaText = minutes > 0 
+              ? `${minutes}m ${seconds}s remaining`
+              : `${seconds}s remaining`;
+            message = `${message} (ETA: ${etaText})`;
+          }
+          console.log(`💬 Setting message: "${message}"`);
+          setProgressMessage(message);
+          
+          // Refresh quota every 20% progress
+          if (percentage % 20 === 0 && percentage > 0) {
+            fetchQuota();
+          }
+        }
+        else if (data.type === 'completed' || data.status === 'completed') {
+          setProgress(100);
+          const leadsCount = data.current || 0;
+          setProgressMessage(`✅ Lead generation completed! Found ${leadsCount} complete leads.`);
+          
+          // Show success toast
+          setToastMessage(`✅ Successfully generated ${leadsCount} leads!`);
+          setToastType('success');
+          setShowToast(true);
+          
+          // Refresh quota immediately
+          fetchQuota();
+          
+          // Redirect to campaigns page after 3 seconds
+          setTimeout(() => {
+            navigate('/campaigns');
+          }, 3000);
+          
+          setIsGenerating(false);
+          ws.close();
+        }
+        else if (data.type === 'error') {
+          console.error('❌ WebSocket error message:', data.message);
+          setProgressMessage(`Error: ${data.message}`);
+          setToastMessage(`❌ ${data.message}`);
+          setToastType('error');
+          setShowToast(true);
+          setIsGenerating(false);
+          ws.close();
+        }
+      } catch (error) {
+        console.error('Error parsing WebSocket message:', error);
+      }
+    };
+    
+    ws.onerror = (error) => {
+      console.error('❌ WebSocket error:', error);
+      console.log('⚠️  Falling back to HTTP polling...');
+      ws.close();
+      setWsConnection(null);
+      // Fallback to HTTP polling
+      pollTaskStatusHTTP(taskId);
+    };
+    
+    ws.onclose = (event) => {
+      console.log('WebSocket disconnected', event.code, event.reason);
+      setWsConnection(null);
+      clearTimeout(timeoutId);
+    };
+    
+    // Timeout after 10 minutes
+    timeoutId = setTimeout(() => {
+      if (ws.readyState === WebSocket.OPEN) {
+        console.log('⏰ WebSocket timeout - closing connection');
+        ws.close();
+        if (isGenerating) {
+          setProgressMessage('Task timeout - please check leads page');
+          setIsGenerating(false);
+        }
+      }
+    }, 600000); // 10 minutes
+  };
+
+  // Renamed original function to pollTaskStatusHTTP for fallback
+  const pollTaskStatusHTTP = async (taskId: string) => {
     const token = localStorage.getItem('access_token') || localStorage.getItem('token');
     
     const pollInterval = setInterval(async () => {
@@ -311,8 +442,8 @@ export function LeadGeneration() {
           const data = await response.json();
           setProgressMessage('Task started! Scraping leads...');
           
-          // Start polling for status
-          pollTaskStatus(data.task_id);
+          // Connect WebSocket for real-time progress (with HTTP fallback)
+          connectWebSocket(data.task_id);
         } else {
           const error = await response.json();
           setProgressMessage(`Error: ${error.detail || 'Failed to start lead generation'}`);
@@ -339,8 +470,8 @@ export function LeadGeneration() {
           const data = await response.json();
           setProgressMessage('Task started! Scraping LinkedIn profiles...');
           
-          // Start polling for status
-          pollTaskStatus(data.task_id);
+          // Connect WebSocket for real-time progress (with HTTP fallback)
+          connectWebSocket(data.task_id);
         } else {
           const error = await response.json();
           setProgressMessage(`Error: ${error.detail || 'Failed to start LinkedIn scraping'}`);
@@ -365,8 +496,8 @@ export function LeadGeneration() {
           const data = await response.json();
           setProgressMessage('Task started! Scraping Facebook pages...');
           
-          // Start polling for status
-          pollTaskStatus(data.task_id);
+          // Connect WebSocket for real-time progress (with HTTP fallback)
+          connectWebSocket(data.task_id);
         } else {
           const error = await response.json();
           setProgressMessage(`Error: ${error.detail || 'Failed to start Facebook scraping'}`);
@@ -569,7 +700,14 @@ export function LeadGeneration() {
                           : 'border-gray-200 bg-gray-50 cursor-not-allowed'
                       }`}
                     >
-                      <h3 className="font-semibold text-gray-900">{platform.name}</h3>
+                      <div className="flex items-start justify-between">
+                        <h3 className="font-semibold text-gray-900">{platform.name}</h3>
+                        {platform.beta && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800 border border-purple-200">
+                            Beta
+                          </span>
+                        )}
+                      </div>
                       <p className="text-sm text-gray-600 mt-1">{platform.description}</p>
                       {platform.requires_upgrade && (
                         <div className="mt-3">

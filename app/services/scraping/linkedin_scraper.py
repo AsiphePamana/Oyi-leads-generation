@@ -3,10 +3,13 @@ LinkedIn Scraping Service
 Uses Apify to scrape LinkedIn profiles and companies
 """
 
-import requests
+import logging
 from typing import List, Dict, Optional
+from apify_client import ApifyClient
 from app.core.config import settings
 import time
+
+logger = logging.getLogger(__name__)
 
 
 class LinkedInScraper:
@@ -17,8 +20,64 @@ class LinkedInScraper:
     
     def __init__(self, api_key: Optional[str] = None):
         self.api_key = api_key or settings.APIFY_API_KEY
-        self.actor_id = settings.APIFY_LINKEDIN_ACTOR_ID or "apify/linkedin-profile-scraper"
-        self.base_url = "https://api.apify.com/v2"
+        self.actor_id = settings.APIFY_LINKEDIN_ACTOR_ID or "2SyF0bVxmgGr8IVCZ"
+        self.client = ApifyClient(self.api_key)
+        logger.info(f"✅ LinkedIn scraper initialized with Apify actor: {self.actor_id}")
+    
+    def scrape_by_urls(
+        self,
+        profile_urls: List[str],
+        max_results: Optional[int] = None
+    ) -> List[Dict]:
+        """
+        Scrape LinkedIn profiles by their URLs
+        This is the primary method for the URL-based actor (2SyF0bVxmgGr8IVCZ)
+        
+        Args:
+            profile_urls: List of LinkedIn profile URLs
+            max_results: Maximum number of results (optional)
+            
+        Returns:
+            List of profile dictionaries
+        """
+        
+        if not self.api_key:
+            raise Exception("Apify API key not configured")
+        
+        if not profile_urls:
+            logger.warning("⚠️  No profile URLs provided")
+            return []
+        
+        logger.info(f"🔍 Scraping {len(profile_urls)} LinkedIn profiles by URL")
+        
+        # Limit URLs if max_results specified
+        if max_results:
+            profile_urls = profile_urls[:max_results]
+        
+        # Prepare actor input
+        actor_input = {
+            "profileUrls": profile_urls
+        }
+        
+        try:
+            logger.info(f"🚀 Starting Apify actor run for {len(profile_urls)} profiles...")
+            
+            # Run the actor using apify-client
+            run = self.client.actor(self.actor_id).call(run_input=actor_input)
+            
+            # Fetch results from dataset
+            results = []
+            for item in self.client.dataset(run["defaultDatasetId"]).iterate_items():
+                formatted = self._format_profile(item)
+                if formatted:
+                    results.append(formatted)
+            
+            logger.info(f"✅ Scraped {len(results)} LinkedIn profiles")
+            return results
+            
+        except Exception as e:
+            logger.error(f"❌ LinkedIn scraping error: {e}")
+            return []
     
     def search_profiles(
         self,
@@ -31,6 +90,10 @@ class LinkedInScraper:
         """
         Search for LinkedIn profiles
         
+        NOTE: Current actor (2SyF0bVxmgGr8IVCZ) requires profile URLs, not search queries.
+        This method is a placeholder and returns empty list.
+        Use scrape_by_urls() instead with known profile URLs.
+        
         Args:
             job_title: Job title to search for
             location: Location filter
@@ -42,81 +105,15 @@ class LinkedInScraper:
             List of profile dictionaries
         """
         
-        if not self.api_key:
-            raise Exception("Apify API key not configured")
+        logger.warning(f"⚠️  search_profiles not supported by current actor {self.actor_id}")
+        logger.info(f"💡 This actor requires profile URLs. Use scrape_by_urls() instead.")
         
-        # Build search query
-        search_query = f"{job_title}"
-        if location:
-            search_query += f" in {location}"
+        # TODO: Implement search functionality by:
+        # 1. Using LinkedIn Sales Navigator API (requires LinkedIn account)
+        # 2. Using Google search to find profile URLs
+        # 3. Using a different Apify actor that supports search
         
-        # Prepare actor input
-        actor_input = {
-            "searchQuery": search_query,
-            "maxResults": max_results,
-            "includeContacts": True,
-            "includeExperience": True,
-            "includeEducation": False,
-            "includeSkills": False
-        }
-        
-        if company_size:
-            actor_input["companySize"] = company_size
-        if industry:
-            actor_input["industry"] = industry
-        
-        # Run the actor
-        run_url = f"{self.base_url}/acts/{self.actor_id}/runs"
-        headers = {"Authorization": f"Bearer {self.api_key}"}
-        
-        response = requests.post(
-            run_url,
-            json=actor_input,
-            headers=headers,
-            params={"token": self.api_key}
-        )
-        
-        if response.status_code != 201:
-            raise Exception(f"Apify actor run failed: {response.text}")
-        
-        run_data = response.json()
-        run_id = run_data["data"]["id"]
-        
-        # Wait for completion
-        max_wait = 300  # 5 minutes
-        waited = 0
-        
-        while waited < max_wait:
-            status_url = f"{self.base_url}/actor-runs/{run_id}"
-            status_response = requests.get(status_url, headers=headers)
-            status_data = status_response.json()
-            
-            status = status_data["data"]["status"]
-            
-            if status == "SUCCEEDED":
-                break
-            elif status in ["FAILED", "ABORTED", "TIMED-OUT"]:
-                raise Exception(f"Apify run failed with status: {status}")
-            
-            time.sleep(5)
-            waited += 5
-        
-        # Get results
-        dataset_id = status_data["data"]["defaultDatasetId"]
-        results_url = f"{self.base_url}/datasets/{dataset_id}/items"
-        results_response = requests.get(results_url, headers=headers)
-        
-        if results_response.status_code != 200:
-            raise Exception("Failed to fetch results")
-        
-        results = results_response.json()
-        
-        # Format results
-        formatted_results = []
-        for item in results[:max_results]:
-            formatted_results.append(self._format_profile(item))
-        
-        return formatted_results
+        return []
     
     def scrape_company_employees(
         self,
@@ -144,27 +141,50 @@ class LinkedInScraper:
         
         return []
     
-    def _format_profile(self, profile_data: Dict) -> Dict:
+    def _format_profile(self, profile_data: Dict) -> Optional[Dict]:
         """Format LinkedIn profile data to our lead format"""
+        
+        if not profile_data:
+            return None
         
         # Extract email if available
         email = None
         if profile_data.get("contactInfo"):
             email = profile_data["contactInfo"].get("email")
+        elif profile_data.get("emails"):
+            # Actor 2SyF0bVxmgGr8IVCZ returns emails array
+            emails = profile_data.get("emails", [])
+            if emails and len(emails) > 0:
+                email = emails[0]
         
         # Extract current company
         company = None
         if profile_data.get("experience") and len(profile_data["experience"]) > 0:
             company = profile_data["experience"][0].get("companyName")
+        elif profile_data.get("company"):
+            company = profile_data.get("company")
+        
+        # Extract name
+        full_name = profile_data.get("fullName") or profile_data.get("name") or profile_data.get("firstName", "") + " " + profile_data.get("lastName", "")
+        full_name = full_name.strip()
+        
+        # Extract phone
+        phone = None
+        if profile_data.get("contactInfo"):
+            phone = profile_data["contactInfo"].get("phone")
+        elif profile_data.get("phoneNumbers"):
+            phones = profile_data.get("phoneNumbers", [])
+            if phones and len(phones) > 0:
+                phone = phones[0]
         
         return {
-            "contact_name": profile_data.get("fullName"),
+            "contact_name": full_name,
             "email": email,
-            "phone": profile_data.get("contactInfo", {}).get("phone"),
+            "phone": phone,
             "company": company,
-            "job_title": profile_data.get("headline"),
-            "linkedin_url": profile_data.get("profileUrl"),
-            "location": profile_data.get("location"),
+            "job_title": profile_data.get("headline") or profile_data.get("title"),
+            "linkedin_url": profile_data.get("profileUrl") or profile_data.get("url"),
+            "location": profile_data.get("location") or profile_data.get("city"),
             "industry": profile_data.get("industry"),
             "source": "linkedin"
         }

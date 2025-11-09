@@ -10,12 +10,15 @@ if database_url and database_url.startswith("postgres://"):
     database_url = database_url.replace("postgres://", "postgresql://", 1)
 
 # Create engine with connection pooling for production reliability
+# Increased for 20+ concurrent users
 engine = create_engine(
     database_url,
-    pool_size=5,          # Maximum number of connections to keep in pool
-    max_overflow=10,      # Allow 10 extra connections if pool is full
+    pool_size=20,         # 20 persistent connections (supports 20+ concurrent users)
+    max_overflow=30,      # Allow 30 extra connections if pool is full (up to 50 total)
+    pool_timeout=30,      # Wait up to 30 seconds for available connection
     pool_pre_ping=True,   # Test connections before using them
-    pool_recycle=3600     # Recycle connections after 1 hour
+    pool_recycle=3600,    # Recycle connections after 1 hour
+    echo_pool=False       # Set to True for debugging pool issues
 )
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

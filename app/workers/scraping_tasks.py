@@ -5,9 +5,12 @@ from typing import Dict, Any, List
 import logging
 import asyncio
 import time
+import redis
+import json
 
 from app.core.celery_app import celery_app
 from app.core.database import get_db
+from app.core.config import settings
 from app.services.lead_scraping_service import lead_scraping_service
 from app.services.scraping.google_places import get_scraper
 from app.services.scraping.google_maps_playwright import GoogleMapsPlaywrightScraper
@@ -23,6 +26,38 @@ from app.models.organization import Organization
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+# Redis client for WebSocket pub/sub
+def get_redis_client():
+    """Get Redis client for publishing progress updates"""
+    try:
+        return redis.from_url(settings.REDIS_URL, decode_responses=True)
+    except Exception as e:
+        logger.warning(f"Could not connect to Redis for WebSocket: {e}")
+        return None
+
+
+def publish_progress(task_id: str, progress_data: dict):
+    """
+    Publish progress update to Redis for WebSocket clients
+    
+    Args:
+        task_id: Celery task ID
+        progress_data: Progress information dict
+    """
+    try:
+        redis_client = get_redis_client()
+        if redis_client:
+            channel = f"scraping:progress:{task_id}"
+            message = json.dumps(progress_data)
+            result = redis_client.publish(channel, message)
+            logger.info(f"📡 WebSocket: Published to {channel} (subscribers: {result})")
+            redis_client.close()
+        else:
+            logger.warning(f"⚠️  WebSocket: Redis client not available for task {task_id}")
+    except Exception as e:
+        logger.error(f"❌ WebSocket: Failed to publish progress: {e}", exc_info=True)
 
 
 @celery_app.task(bind=True, max_retries=3, default_retry_delay=300)  # 5 minutes
@@ -446,16 +481,21 @@ def scrape_google_places_task(
         start_time = time.time()  # Track start time for ETA calculation
         
         # Initial progress update
-        self.update_state(
-            state='PROGRESS',
-            meta={
-                'current': 0,
-                'total': max_results,
-                'percentage': 0,
-                'eta_seconds': 0,
-                'status': f'Starting... (0/{max_results} complete leads)'
-            }
-        )
+        initial_meta = {
+            'current': 0,
+            'total': max_results,
+            'percentage': 0,
+            'eta_seconds': 0,
+            'status': f'Starting... (0/{max_results} complete leads)'
+        }
+        self.update_state(state='PROGRESS', meta=initial_meta)
+        
+        # Publish to WebSocket clients
+        publish_progress(self.request.id, {
+            **initial_meta,
+            'type': 'progress',
+            'task_id': self.request.id
+        })
         
         # Keep scraping until we have enough COMPLETE leads (email + phone)
         # Much higher limit to ensure we meet user's request (up to 10x requested, or minimum 100)
@@ -466,8 +506,9 @@ def scrape_google_places_task(
             # Calculate how many more COMPLETE leads we need
             remaining = max_results - leads_with_emails
             
-            # Scrape with buffer (ask for more since not all will have email + phone)
-            batch_size = min(remaining * 3, 20)  # Cap at 20 per batch, 3x buffer for complete leads
+            # Scrape with smaller buffer to prevent over-generation
+            # Use 2x buffer instead of 3x, and cap at 10 to avoid excessive over-scraping
+            batch_size = min(remaining * 2, 10)  # Cap at 10 per batch, 2x buffer for complete leads
             
             logger.info(f"Batch {batch_number}: Scraping {batch_size} places (need {remaining} more COMPLETE leads)")
             # Don't send batch progress updates to frontend - only send when complete leads are found
@@ -556,6 +597,12 @@ def scrape_google_places_task(
             batch_emails_found = 0
             
             for lead_data in enriched_leads:
+                # CRITICAL: Check if target reached BEFORE processing this lead
+                if leads_with_emails >= max_results:
+                    logger.info(f"🎯 Target already reached ({leads_with_emails}/{max_results}), skipping remaining leads in batch")
+                    target_reached = True
+                    break
+                
                 try:
                     # Get email if available
                     email = lead_data.get("email")
@@ -634,16 +681,21 @@ def scrape_google_places_task(
                             eta_seconds = int(remaining / rate) if rate > 0 else 0
                             
                             # Update progress immediately (real-time)
-                            self.update_state(
-                                state='PROGRESS',
-                                meta={
-                                    'current': leads_with_emails,
-                                    'total': max_results,
-                                    'percentage': percentage,
-                                    'eta_seconds': eta_seconds,
-                                    'status': f'Found {leads_with_emails}/{max_results} complete leads'
-                                }
-                            )
+                            progress_meta = {
+                                'current': leads_with_emails,
+                                'total': max_results,
+                                'percentage': percentage,
+                                'eta_seconds': eta_seconds,
+                                'status': f'Found {leads_with_emails}/{max_results} complete leads'
+                            }
+                            self.update_state(state='PROGRESS', meta=progress_meta)
+                            
+                            # Publish to WebSocket clients (real-time)
+                            publish_progress(self.request.id, {
+                                **progress_meta,
+                                'type': 'progress',
+                                'task_id': self.request.id
+                            })
                             
                             # CHECK IMMEDIATELY: Stop if target reached (don't wait for batch to finish)
                             if leads_with_emails >= max_results:
@@ -672,25 +724,29 @@ def scrape_google_places_task(
                         
                         scraper_source = "Google Maps API" if not use_apify else "Google Maps via Apify"
                         
-                        lead = Lead(
-                            organization_id=organization_id,
-                            created_by_user_id=user_id,
-                            first_name=first_name,
-                            last_name=last_name,
-                            company=business_name,
-                            email=email,
-                            phone=lead_data.get("phone"),
-                            website=lead_data.get("website"),
-                            job_title=lead_data.get("category") or lead_data.get("business_type"),  # Use category from Playwright
-                            status=LeadStatus.NEW,
-                            lead_score=enrichment_service.calculate_lead_score(lead_data),
-                            notes=f"Scraped from {scraper_source}.\nAddress: {lead_data.get('address')}\nRating: {lead_data.get('rating')}\nReviews: {lead_data.get('total_reviews')}",
-                            source_details="google_maps_api" if not use_apify else "google_maps_apify"
-                        )
-                        db.add(lead)
-                        batch_created += 1
                         # Only count if has BOTH email AND phone (user's goal)
+                        # For quota management, we ONLY create leads with BOTH email AND phone
                         if email and phone:
+                            # Create the lead object
+                            lead = Lead(
+                                organization_id=organization_id,
+                                created_by_user_id=user_id,
+                                first_name=first_name,
+                                last_name=last_name,
+                                company=business_name,
+                                email=email,
+                                phone=phone,
+                                website=lead_data.get("website"),
+                                job_title=lead_data.get("category") or lead_data.get("business_type"),
+                                status=LeadStatus.NEW,
+                                lead_score=enrichment_service.calculate_lead_score(lead_data),
+                                notes=f"Scraped from {scraper_source}.\nAddress: {lead_data.get('address')}\nRating: {lead_data.get('rating')}\nReviews: {lead_data.get('total_reviews')}",
+                                source_details="google_maps_api" if not use_apify else "google_maps_apify"
+                            )
+                            
+                            # Add to session
+                            db.add(lead)
+                            batch_created += 1
                             batch_emails_found += 1
                             leads_with_emails += 1  # Update total immediately for real-time progress
                             
@@ -702,16 +758,22 @@ def scrape_google_places_task(
                             eta_seconds = int(remaining / rate) if rate > 0 else 0
                             
                             # Update progress immediately (real-time)
-                            self.update_state(
-                                state='PROGRESS',
-                                meta={
-                                    'current': leads_with_emails,
-                                    'total': max_results,
-                                    'percentage': percentage,
-                                    'eta_seconds': eta_seconds,
-                                    'status': f'Found {leads_with_emails}/{max_results} complete leads'
-                                }
-                            )
+                            progress_meta = {
+                                'current': leads_with_emails,
+                                'total': max_results,
+                                'percentage': percentage,
+                                'eta_seconds': eta_seconds,
+                                'status': f'Found {leads_with_emails}/{max_results} complete leads'
+                            }
+                            self.update_state(state='PROGRESS', meta=progress_meta)
+                            
+                            # Publish to WebSocket clients (real-time)
+                            publish_progress(self.request.id, {
+                                **progress_meta,
+                                'type': 'progress',
+                                'task_id': self.request.id
+                            })
+                            
                             logger.info(f"✅ Created COMPLETE lead (email + phone): {email} / {phone}")
                             
                             # CHECK IMMEDIATELY: Stop if target reached (don't wait for batch to finish)
@@ -721,7 +783,8 @@ def scrape_google_places_task(
                                 target_reached = True  # Signal outer loop to stop
                                 break  # Exit the lead saving loop
                         else:
-                            logger.info(f"Created partial lead: {email or 'no email'} / {phone or 'no phone'}")
+                            # Skip leads without both email AND phone (for quota enforcement)
+                            logger.info(f"⏭️  Skipping incomplete lead: {lead_data.get('business_name')} - missing {'email' if not email else 'phone'}")
                     
                     # Commit every 5 leads
                     if (batch_created + batch_updated) % 5 == 0:
@@ -784,16 +847,21 @@ def scrape_google_places_task(
         
         # Final progress update
         final_percentage = min(int((leads_with_emails / max_results) * 100), 100)
-        self.update_state(
-            state='PROGRESS',
-            meta={
-                'current': leads_with_emails,
-                'total': max_results,
-                'percentage': final_percentage,
-                'eta_seconds': 0,
-                'status': f'Complete! Found {leads_with_emails}/{max_results} complete leads'
-            }
-        )
+        final_meta = {
+            'current': leads_with_emails,
+            'total': max_results,
+            'percentage': final_percentage,
+            'eta_seconds': 0,
+            'status': f'Complete! Found {leads_with_emails}/{max_results} complete leads'
+        }
+        self.update_state(state='PROGRESS', meta=final_meta)
+        
+        # Publish final status to WebSocket clients
+        publish_progress(self.request.id, {
+            **final_meta,
+            'type': 'completed',
+            'task_id': self.request.id
+        })
         
         return {
             "success": True,

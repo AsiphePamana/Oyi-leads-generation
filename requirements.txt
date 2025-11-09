@@ -38,6 +38,7 @@ scrapy>=2.11.0  # Python 3.13 compatible
 playwright>=1.40.0
 googlemaps==4.10.0
 hunter==2.2.0
+apify-client>=2.2.0  # Apify platform client for Facebook/LinkedIn scraping
 
 # Data Processing & File Processing
 pandas==2.2.3  # Python 3.13 compatible
