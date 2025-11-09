@@ -1,7 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 from typing import List, Optional
 import json
+import os
+import uuid
+from datetime import datetime
+from pathlib import Path
 
 from app.core.database import get_db
 from app.core.security import get_current_user
@@ -357,3 +362,160 @@ async def preview_email_template(
         preview_data["variables_used"] = sample_variables
     
     return preview_data
+
+
+# File Upload Configuration
+UPLOAD_DIR = Path("uploads/email_attachments")
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
+ALLOWED_EXTENSIONS = {
+    'pdf', 'doc', 'docx', 'txt', 'rtf',  # Documents
+    'jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg',  # Images
+    'xls', 'xlsx', 'csv',  # Spreadsheets
+    'ppt', 'pptx',  # Presentations
+    'zip', 'rar'  # Archives
+}
+
+
+@router.post("/{template_id}/attachments/upload")
+async def upload_attachment(
+    template_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Upload an attachment to an email template"""
+    
+    # Get template
+    template = db.query(EmailTemplate).filter(EmailTemplate.id == template_id).first()
+    if not template:
+        raise HTTPException(status_code=404, detail="Email template not found")
+    
+    # Verify file extension
+    file_ext = file.filename.split('.')[-1].lower() if '.' in file.filename else ''
+    if file_ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File type not allowed. Allowed types: {', '.join(ALLOWED_EXTENSIONS)}"
+        )
+    
+    # Read file content and check size
+    content = await file.read()
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File too large. Maximum size: {MAX_FILE_SIZE / 1024 / 1024}MB"
+        )
+    
+    # Generate unique filename
+    unique_filename = f"{uuid.uuid4()}_{file.filename}"
+    file_path = UPLOAD_DIR / unique_filename
+    
+    # Save file
+    with open(file_path, "wb") as f:
+        f.write(content)
+    
+    # Create attachment metadata
+    attachment_meta = {
+        "filename": file.filename,
+        "path": str(file_path),
+        "size": len(content),
+        "content_type": file.content_type or "application/octet-stream",
+        "uploaded_at": datetime.utcnow().isoformat()
+    }
+    
+    # Add to template attachments
+    if template.attachments is None:
+        template.attachments = []
+    
+    template.attachments = template.attachments + [attachment_meta]
+    db.commit()
+    db.refresh(template)
+    
+    return {
+        "message": "File uploaded successfully",
+        "attachment": attachment_meta
+    }
+
+
+@router.delete("/{template_id}/attachments/{filename}")
+async def delete_attachment(
+    template_id: int,
+    filename: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Delete an attachment from an email template"""
+    
+    # Get template
+    template = db.query(EmailTemplate).filter(EmailTemplate.id == template_id).first()
+    if not template:
+        raise HTTPException(status_code=404, detail="Email template not found")
+    
+    if not template.attachments:
+        raise HTTPException(status_code=404, detail="No attachments found")
+    
+    # Find and remove attachment
+    attachment_to_delete = None
+    updated_attachments = []
+    
+    for attachment in template.attachments:
+        if attachment.get("filename") == filename:
+            attachment_to_delete = attachment
+        else:
+            updated_attachments.append(attachment)
+    
+    if not attachment_to_delete:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    
+    # Delete physical file
+    file_path = Path(attachment_to_delete["path"])
+    if file_path.exists():
+        try:
+            file_path.unlink()
+        except Exception as e:
+            print(f"Error deleting file: {e}")
+    
+    # Update template
+    template.attachments = updated_attachments if updated_attachments else None
+    db.commit()
+    
+    return {"message": "Attachment deleted successfully"}
+
+
+@router.get("/{template_id}/attachments/{filename}")
+async def download_attachment(
+    template_id: int,
+    filename: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Download an attachment from an email template"""
+    
+    # Get template
+    template = db.query(EmailTemplate).filter(EmailTemplate.id == template_id).first()
+    if not template:
+        raise HTTPException(status_code=404, detail="Email template not found")
+    
+    if not template.attachments:
+        raise HTTPException(status_code=404, detail="No attachments found")
+    
+    # Find attachment
+    attachment = None
+    for att in template.attachments:
+        if att.get("filename") == filename:
+            attachment = att
+            break
+    
+    if not attachment:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    
+    file_path = Path(attachment["path"])
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="File not found on disk")
+    
+    return FileResponse(
+        path=str(file_path),
+        filename=filename,
+        media_type=attachment.get("content_type", "application/octet-stream")
+    )

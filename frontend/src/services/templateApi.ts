@@ -9,6 +9,14 @@ export type TemplateType =
   | 'promotional'
   | 'custom';
 
+export interface AttachmentMetadata {
+  filename: string;
+  path: string;
+  size: number;
+  content_type: string;
+  uploaded_at?: string;
+}
+
 export interface EmailTemplate {
   id: number;
   name: string;
@@ -18,6 +26,7 @@ export interface EmailTemplate {
   html_content?: string;
   text_content?: string;
   variables?: string;  // JSON string
+  attachments?: AttachmentMetadata[];  // File attachments
   is_active: boolean;
   is_default: boolean;
   created_by_id: number;
@@ -34,6 +43,7 @@ export interface TemplateCreate {
   html_content?: string;
   text_content?: string;
   variables?: string;
+  attachments?: AttachmentMetadata[];
   is_active?: boolean;
   is_default?: boolean;
   organization_id: number;
@@ -47,6 +57,7 @@ export interface TemplateUpdate {
   html_content?: string;
   text_content?: string;
   variables?: string;
+  attachments?: AttachmentMetadata[];
   is_active?: boolean;
   is_default?: boolean;
 }

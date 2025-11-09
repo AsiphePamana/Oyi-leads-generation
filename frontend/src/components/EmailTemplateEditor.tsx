@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from './ui/Button';
-import { X, Plus, Sparkles, Eye, Code, Type, Send } from 'lucide-react';
+import { X, Plus, Sparkles, Eye, Code, Type, Send, Paperclip, Upload, Trash2, FileText } from 'lucide-react';
 import { templateApi, EmailTemplate, TemplateType, TemplateVariables } from '../services/templateApi';
+import { RichTextEditor } from './RichTextEditor';
 
 interface EmailTemplateEditorProps {
   isOpen: boolean;
@@ -33,8 +34,10 @@ export const EmailTemplateEditor: React.FC<EmailTemplateEditorProps> = ({
   const [activeTab, setActiveTab] = useState<'html' | 'text' | 'preview'>('html');
   const [availableVariables, setAvailableVariables] = useState<TemplateVariables | null>(null);
   const [previewData, setPreviewData] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editorKey, setEditorKey] = useState(0); // Force re-render of editor when needed
+  const [attachments, setAttachments] = useState<any[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   // Load available variables
   useEffect(() => {
@@ -65,6 +68,8 @@ export const EmailTemplateEditor: React.FC<EmailTemplateEditorProps> = ({
         is_default: template.is_default,
         organization_id: template.organization_id
       });
+      // Load attachments if available
+      setAttachments(template.attachments || []);
     } else {
       setFormData({
         name: '',
@@ -77,7 +82,10 @@ export const EmailTemplateEditor: React.FC<EmailTemplateEditorProps> = ({
         is_default: false,
         organization_id: organizationId
       });
+      setAttachments([]);
     }
+    // Force re-render of rich text editor when template changes
+    setEditorKey(prev => prev + 1);
   }, [template, isOpen, organizationId]);
 
   const templateTypes = [
@@ -91,59 +99,127 @@ export const EmailTemplateEditor: React.FC<EmailTemplateEditorProps> = ({
   ];
 
   const handleChange = (field: string, value: any) => {
+    console.log(`[CHANGE] Field: ${field}, Value length: ${value?.length || 0}`);
+    if (field === 'html_content' || field === 'text_content') {
+      console.log(`[CHANGE] ${field} content:`, value?.substring(0, 100) + '...');
+    }
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
   const insertVariable = (variable: string, field: 'subject' | 'html_content' | 'text_content') => {
-    const textarea = document.getElementById(field) as HTMLTextAreaElement | HTMLInputElement;
-    if (textarea) {
-      const start = textarea.selectionStart || 0;
-      const end = textarea.selectionEnd || 0;
-      const text = formData[field];
-      const before = text.substring(0, start);
-      const after = text.substring(end);
-      const newText = before + `{{ ${variable} }}` + after;
-      
-      handleChange(field, newText);
-      
-      // Refocus and set cursor position
-      setTimeout(() => {
-        textarea.focus();
-        const newPosition = start + variable.length + 6;
-        textarea.setSelectionRange(newPosition, newPosition);
-      }, 0);
+    const variableText = `{{ ${variable} }}`;
+    
+    if (field === 'subject' || field === 'text_content') {
+      // Handle textarea fields (subject line and text content)
+      const textarea = document.getElementById(field) as HTMLTextAreaElement | HTMLInputElement;
+      if (textarea) {
+        const start = textarea.selectionStart || 0;
+        const end = textarea.selectionEnd || 0;
+        const text = formData[field];
+        const before = text.substring(0, start);
+        const after = text.substring(end);
+        const newText = before + variableText + after;
+        
+        handleChange(field, newText);
+        
+        // Refocus and set cursor position
+        setTimeout(() => {
+          textarea.focus();
+          const newPosition = start + variableText.length;
+          textarea.setSelectionRange(newPosition, newPosition);
+        }, 0);
+      }
+    } else if (field === 'html_content') {
+      // For rich text editor, append to current content
+      // User can position variables by typing directly or clicking to append
+      const currentContent = formData.html_content;
+      const newContent = currentContent + ` ${variableText}`;
+      handleChange('html_content', newContent);
     }
   };
 
   const handlePreview = async () => {
-    if (!template?.id) {
-      // Show preview with sample data
-      setPreviewData({
-        subject: formData.subject,
-        html_content: formData.html_content,
-        text_content: formData.text_content,
-        variables_used: {
-          first_name: 'John',
-          last_name: 'Doe',
-          company: 'Example Corp',
-          job_title: 'Marketing Manager'
-        }
-      });
-      setActiveTab('preview');
-      return;
-    }
+    // Always use local client-side preview for reliability
+    // This works for both saved and unsaved templates
+    const sampleVariables = {
+      // Lead variables
+      first_name: 'John',
+      last_name: 'Doe',
+      full_name: 'John Doe',
+      email: 'john.doe@example.com',
+      company: 'Example Corp',
+      job_title: 'Marketing Manager',
+      phone: '+1 (555) 123-4567',
+      website: 'https://example.com',
+      location: 'New York, NY',
+      industry: 'Technology',
+      
+      // Organization variables
+      organization_name: 'Your Company',
+      organization_website: 'https://yourcompany.com',
+      organization_phone: '+1 (555) 987-6543',
+      
+      // Sender variables
+      sender_first_name: 'Jane',
+      sender_last_name: 'Smith',
+      sender_full_name: 'Jane Smith',
+      sender_email: 'jane.smith@yourcompany.com',
+      
+      // System variables
+      current_date: new Date().toLocaleDateString('en-US', { 
+        year: 'numeric', 
+        month: 'long', 
+        day: 'numeric' 
+      }),
+      unsubscribe_link: 'https://yourcompany.com/unsubscribe',
+      tracking_pixel: ''
+    };
 
-    try {
-      setLoading(true);
-      const response = await templateApi.previewTemplate(template.id);
-      setPreviewData(response.data);
-      setActiveTab('preview');
-    } catch (error) {
-      console.error('Error loading preview:', error);
-      alert('Failed to load preview');
-    } finally {
-      setLoading(false);
-    }
+    // Simple template variable replacement function
+    const renderContent = (content: string): string => {
+      if (!content) return '';
+      
+      // Replace all {{variable}} patterns with sample data
+      return content.replace(/\{\{\s*(\w+)\s*\}\}/g, (match, variable) => {
+        return sampleVariables[variable as keyof typeof sampleVariables] || match;
+      });
+    };
+
+    // Helper to check if HTML content is actually empty (ignoring whitespace and empty tags)
+    const isContentEmpty = (html: string | undefined): boolean => {
+      if (!html) return true;
+      const stripped = html.replace(/<[^>]*>/g, '').trim();
+      return stripped.length === 0;
+    };
+
+    // Determine which content to preview
+    // Priority: HTML content if it has actual text, otherwise text content
+    const htmlContent = formData.html_content?.trim();
+    const textContent = formData.text_content?.trim();
+    
+    const htmlIsEmpty = isContentEmpty(htmlContent);
+    const textIsEmpty = isContentEmpty(textContent);
+    
+    console.log(' htmlContent (trimmed):', htmlContent);
+    console.log(' htmlContent length:', htmlContent?.length || 0);
+    console.log(' htmlContent isEmpty:', htmlIsEmpty);
+    console.log(' textContent (trimmed):', textContent);
+    console.log(' textContent length:', textContent?.length || 0);
+    console.log(' textContent isEmpty:', textIsEmpty);
+    
+    // Create preview with rendered content
+    const previewContent = {
+      subject: renderContent(formData.subject),
+      html_content: !htmlIsEmpty && htmlContent ? renderContent(htmlContent) : '',
+      text_content: !textIsEmpty && textContent ? renderContent(textContent) : '',
+      variables_used: sampleVariables
+    };
+    
+    console.log(' Preview will show:', previewContent.html_content || previewContent.text_content);
+    console.log(' PREVIEW DEBUG - END');
+    
+    setPreviewData(previewContent);
+    setActiveTab('preview');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -161,6 +237,87 @@ export const EmailTemplateEditor: React.FC<EmailTemplateEditorProps> = ({
 
   const handleGenerateWithAI = () => {
     alert('AI email generation will be available in Day 22!\n\nThis will generate:\n- Compelling subject line\n- Personalized email body\n- Optimized for engagement');
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    console.log('Template object:', template);
+    console.log('Template ID:', template?.id);
+
+    if (!template?.id) {
+      alert('Please save the template first before uploading attachments');
+      return;
+    }
+
+    setUploading(true);
+    const file = files[0];
+    console.log('Uploading file:', file.name, 'Size:', file.size);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch(`/api/v1/email-templates/${template.id}/attachments/upload`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        },
+        body: formData
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || 'Upload failed');
+      }
+
+      const result = await response.json();
+      setAttachments(prev => [...prev, result.attachment]);
+      alert('File uploaded successfully!');
+    } catch (error: any) {
+      console.error('Upload error:', error);
+      alert(error.message || 'Failed to upload file');
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleDeleteAttachment = async (filename: string) => {
+    if (!template?.id) return;
+
+    if (!confirm(`Are you sure you want to delete "${filename}"?`)) {
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `/api/v1/email-templates/${template.id}/attachments/${encodeURIComponent(filename)}`,
+        {
+          method: 'DELETE',
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('token')}`
+          }
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to delete attachment');
+      }
+
+      setAttachments(prev => prev.filter(att => att.filename !== filename));
+      alert('Attachment deleted successfully!');
+    } catch (error) {
+      console.error('Delete error:', error);
+      alert('Failed to delete attachment');
+    }
+  };
+
+  const formatFileSize = (bytes: number): string => {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   };
 
   if (!isOpen) return null;
@@ -187,8 +344,8 @@ export const EmailTemplateEditor: React.FC<EmailTemplateEditorProps> = ({
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto bg-gray-50">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 p-6 bg-white">
             {/* Left Column - Form Fields */}
             <div className="lg:col-span-2 space-y-6">
               {/* Template Name */}
@@ -307,7 +464,6 @@ export const EmailTemplateEditor: React.FC<EmailTemplateEditorProps> = ({
                       variant="outline"
                       size="sm"
                       onClick={handlePreview}
-                      disabled={loading}
                     >
                       <Eye className="h-3 w-3 mr-1" />
                       Preview
@@ -315,65 +471,49 @@ export const EmailTemplateEditor: React.FC<EmailTemplateEditorProps> = ({
                   </div>
                 </div>
 
-                {/* HTML Content */}
+                {/* HTML Content with Rich Text Editor */}
                 {activeTab === 'html' && (
-                  <textarea
-                    id="html_content"
-                    required
-                    value={formData.html_content}
-                    onChange={(e) => handleChange('html_content', e.target.value)}
-                    rows={16}
-                    placeholder={`<html>
-<body>
-  <h1>Hi {{ first_name }}!</h1>
-  
-  <p>I'm reaching out from {{ organization_name }}.</p>
-  
-  <p>I noticed {{ company }} is doing great work...</p>
-  
-  <p>Best regards,<br>
-  {{ sender_full_name }}</p>
-  
-  <p><small><a href="{{ unsubscribe_link }}">Unsubscribe</a></small></p>
-</body>
-</html>`}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent font-mono text-sm"
+                  <RichTextEditor
+                    key={editorKey}
+                    content={formData.html_content}
+                    onChange={(html) => handleChange('html_content', html)}
+                    placeholder="Type your email content here... Use the toolbar above for formatting and click variables on the right to insert personalization."
                   />
                 )}
 
-                {/* Text Content */}
+                {/* Text Content with Rich Text Editor */}
                 {activeTab === 'text' && (
-                  <textarea
-                    id="text_content"
-                    value={formData.text_content}
-                    onChange={(e) => handleChange('text_content', e.target.value)}
-                    rows={16}
-                    placeholder={`Hi {{ first_name }},
-
-I'm reaching out from {{ organization_name }}.
-
-I noticed {{ company }} is doing great work...
-
-Best regards,
-{{ sender_full_name }}
-
-Unsubscribe: {{ unsubscribe_link }}`}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent font-mono text-sm"
+                  <RichTextEditor
+                    key={`text-${editorKey}`}
+                    content={formData.text_content}
+                    onChange={(html) => handleChange('text_content', html)}
+                    placeholder="Type your plain text email content here... Use the toolbar above for formatting and click variables on the right to insert personalization."
                   />
                 )}
 
                 {/* Preview */}
                 {activeTab === 'preview' && previewData && (
-                  <div className="border border-gray-300 rounded-lg p-4 bg-gray-50">
-                    <div className="bg-white rounded-lg p-6 shadow-sm">
-                      <div className="border-b pb-4 mb-4">
-                        <p className="text-xs text-gray-500 mb-1">Subject:</p>
-                        <p className="font-semibold text-gray-900">{previewData.subject}</p>
+                  <div className="space-y-3">
+                    {/* Preview Info Banner */}
+                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                      <p className="text-xs text-blue-700 flex items-center gap-2">
+                        <Eye className="h-3 w-3" />
+                        <span>Preview with sample data - actual emails will use real lead information</span>
+                      </p>
+                    </div>
+                    
+                    {/* Email Preview */}
+                    <div className="border border-gray-300 rounded-lg p-4 bg-gray-50">
+                      <div className="bg-white rounded-lg p-6 shadow-sm">
+                        <div className="border-b pb-4 mb-4">
+                          <p className="text-xs text-gray-500 mb-1">Subject:</p>
+                          <p className="font-semibold text-gray-900">{previewData.subject}</p>
+                        </div>
+                        <div 
+                          className="prose max-w-none"
+                          dangerouslySetInnerHTML={{ __html: previewData.html_content || previewData.text_content }}
+                        />
                       </div>
-                      <div 
-                        className="prose max-w-none"
-                        dangerouslySetInnerHTML={{ __html: previewData.html_content || previewData.text_content }}
-                      />
                     </div>
                   </div>
                 )}
@@ -381,6 +521,90 @@ Unsubscribe: {{ unsubscribe_link }}`}
                 <p className="text-xs text-gray-500 mt-1">
                   Use {'{{ variable }}'} for personalization. Click variables on the right to insert.
                 </p>
+              </div>
+
+              {/* Attachments Section */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <Paperclip className="inline h-4 w-4 mr-1" />
+                  Attachments
+                </label>
+                
+                {/* Upload Button */}
+                <div className="flex items-center gap-3 mb-3">
+                  <input
+                    type="file"
+                    id="file-upload-input"
+                    onChange={handleFileUpload}
+                    className="hidden"
+                    accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png,.gif,.xls,.xlsx,.csv,.ppt,.pptx,.zip,.rar"
+                    disabled={uploading || !template?.id}
+                  />
+                  <label
+                    htmlFor="file-upload-input"
+                    className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg border transition-colors ${
+                      uploading || !template?.id
+                        ? 'bg-gray-100 text-gray-400 border-gray-300 cursor-not-allowed'
+                        : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 cursor-pointer'
+                    }`}
+                  >
+                    <Upload className="h-4 w-4" />
+                    {uploading ? 'Uploading...' : 'Upload File'}
+                  </label>
+                  <span className="text-xs text-gray-500">
+                    Max 10MB • PDF, DOC, Images, etc.
+                  </span>
+                </div>
+
+                {/* Save first message */}
+                {!template?.id && (
+                  <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-3">
+                    <p className="text-xs text-yellow-700">
+                      💡 Save the template first to enable file attachments
+                    </p>
+                  </div>
+                )}
+
+                {/* Attachments List */}
+                {attachments.length > 0 && (
+                  <div className="space-y-2">
+                    {attachments.map((attachment, index) => (
+                      <div 
+                        key={index}
+                        className="flex items-center justify-between bg-gray-50 border border-gray-200 rounded-lg p-3"
+                      >
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                          <FileText className="h-5 w-5 text-blue-500 flex-shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium text-gray-900 truncate">
+                              {attachment.filename}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              {formatFileSize(attachment.size)}
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDeleteAttachment(attachment.filename)}
+                          className="text-red-600 hover:text-red-700 hover:bg-red-50 flex-shrink-0"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {attachments.length === 0 && template?.id && (
+                  <div className="text-center py-6 border-2 border-dashed border-gray-300 rounded-lg">
+                    <Paperclip className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                    <p className="text-sm text-gray-500">No attachments yet</p>
+                    <p className="text-xs text-gray-400 mt-1">Upload files to include with emails</p>
+                  </div>
+                )}
               </div>
 
               {/* Settings */}

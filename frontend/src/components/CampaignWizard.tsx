@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from './ui/Button';
 import { X, ChevronRight, ChevronLeft, Send, Sparkles, Mail, Users, Calendar } from 'lucide-react';
+import { RichTextEditor } from './RichTextEditor';
 
 interface Lead {
   id: number;
@@ -15,6 +16,9 @@ interface EmailTemplate {
   name: string;
   subject: string;
   body: string;
+  html_content?: string;
+  text_content?: string;
+  attachments?: any[];
 }
 
 interface CampaignData {
@@ -120,13 +124,28 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
           
           if (response.ok) {
             const data = await response.json();
+            console.log('📥 Templates fetched from API:', data.templates);
+            
             // Map API response to EmailTemplate format
-            const fetchedTemplates: EmailTemplate[] = data.templates?.map((template: any) => ({
-              id: template.id,
-              name: template.name,
-              subject: template.subject,
-              body: template.text_content || template.html_content || ''
-            })) || [];
+            const fetchedTemplates: EmailTemplate[] = data.templates?.map((template: any) => {
+              console.log(`📋 Mapping template "${template.name}":`, {
+                html_content: template.html_content,
+                text_content: template.text_content,
+                attachments: template.attachments
+              });
+              
+              return {
+                id: template.id,
+                name: template.name,
+                subject: template.subject,
+                body: template.html_content || template.text_content || '',
+                html_content: template.html_content,
+                text_content: template.text_content,
+                attachments: template.attachments || []
+              };
+            }) || [];
+            
+            console.log('✅ Processed templates:', fetchedTemplates);
             setTemplates(fetchedTemplates);
           } else {
             console.error('Failed to fetch templates');
@@ -165,9 +184,45 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
   };
 
   const useTemplate = (template: EmailTemplate) => {
+    console.log('='.repeat(50));
+    console.log('🆕 CODE VERSION: Nov 9, 2025 - 11:25 PM - TEXT TAB FIX');
+    console.log('🔍 Using template:', template);
+    console.log('📝 HTML content:', template.html_content);
+    console.log('📝 HTML content length:', template.html_content?.length || 0);
+    console.log('📝 Text content:', template.text_content);
+    console.log('📝 Text content length:', template.text_content?.length || 0);
+    console.log('📎 Attachments:', template.attachments);
+    console.log('📎 Attachments count:', template.attachments?.length || 0);
+    
+    // Check if HTML content is truly empty (ignoring whitespace and empty tags)
+    const isContentEmpty = (html: string | undefined): boolean => {
+      if (!html) return true;
+      const stripped = html.replace(/<[^>]*>/g, '').trim();
+      return stripped.length === 0;
+    };
+    
+    const htmlIsEmpty = isContentEmpty(template.html_content);
+    const textIsEmpty = isContentEmpty(template.text_content);
+    
+    console.log('📝 HTML isEmpty:', htmlIsEmpty);
+    console.log('📝 Text isEmpty:', textIsEmpty);
+    
+    // Use HTML content if it has text, otherwise use text content, fallback to body
+    const bodyContent = (!htmlIsEmpty && template.html_content) ? template.html_content :
+                       (!textIsEmpty && template.text_content) ? template.text_content :
+                       template.body;
+    
+    console.log('💡 Body content to use:', bodyContent);
+    console.log('💡 Body content length:', bodyContent?.length || 0);
+    
     handleChange('templateId', template.id);
     handleChange('subject', template.subject);
-    handleChange('body', template.body);
+    handleChange('body', bodyContent);
+    
+    console.log('✅ Template applied successfully!');
+    console.log('✅ Subject set to:', template.subject);
+    console.log('✅ Body set to:', bodyContent?.substring(0, 100) + '...');
+    console.log('='.repeat(50));
   };
 
   const handleGenerateWithAI = () => {
@@ -406,18 +461,32 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Email Body *
                 </label>
-                <textarea
-                  required
-                  value={campaignData.body}
-                  onChange={(e) => handleChange('body', e.target.value)}
-                  rows={12}
-                  placeholder="Hi {first_name},&#10;&#10;I hope this email finds you well...&#10;&#10;Best regards,&#10;SICS Digital Agency"
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent font-mono text-sm"
+                <RichTextEditor
+                  content={campaignData.body}
+                  onChange={(html) => handleChange('body', html)}
+                  placeholder="Hi {{ first_name }},&#10;&#10;I hope this email finds you well...&#10;&#10;Best regards,&#10;{{ sender_full_name }}"
                 />
                 <p className="text-xs text-gray-500 mt-1">
-                  Use {'{first_name}'}, {'{last_name}'}, {'{company}'} for personalization
+                  Use {'{{ first_name }}'}, {'{{ last_name }}'}, {'{{ company }}'} for personalization
                 </p>
               </div>
+
+              {/* Template Attachments Info */}
+              {campaignData.templateId && templates.find(t => t.id === campaignData.templateId)?.attachments && templates.find(t => t.id === campaignData.templateId)!.attachments!.length > 0 && (
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <h4 className="text-sm font-medium text-blue-900 mb-2">📎 Template Attachments</h4>
+                  <p className="text-xs text-blue-700 mb-2">The following files will be included with every email:</p>
+                  <div className="space-y-1">
+                    {templates.find(t => t.id === campaignData.templateId)!.attachments!.map((attachment: any, index: number) => (
+                      <div key={index} className="flex items-center gap-2 text-sm text-blue-800">
+                        <span>📄</span>
+                        <span>{attachment.filename}</span>
+                        <span className="text-xs text-blue-600">({(attachment.size / 1024).toFixed(1)} KB)</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -451,12 +520,62 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
                     <p className="text-sm text-gray-600">Subject:</p>
                     <p className="font-medium text-gray-900">{campaignData.subject}</p>
                   </div>
-                  <div className="whitespace-pre-wrap text-sm text-gray-700">
-                    {campaignData.body}
+                  <div 
+                    className="text-sm text-gray-700"
+                    style={{
+                      lineHeight: '1.6',
+                      whiteSpace: 'pre-wrap'
+                    }}
+                  >
+                    <style>{`
+                      .email-preview-content ul {
+                        list-style-type: disc;
+                        margin-left: 1.5rem;
+                        margin-bottom: 1rem;
+                      }
+                      .email-preview-content ol {
+                        list-style-type: decimal;
+                        margin-left: 1.5rem;
+                        margin-bottom: 1rem;
+                      }
+                      .email-preview-content li {
+                        margin-bottom: 0.25rem;
+                      }
+                      .email-preview-content p {
+                        margin-bottom: 1rem;
+                      }
+                      .email-preview-content strong {
+                        font-weight: 600;
+                      }
+                      .email-preview-content em {
+                        font-style: italic;
+                      }
+                      .email-preview-content u {
+                        text-decoration: underline;
+                      }
+                      .email-preview-content a {
+                        color: #2563eb;
+                        text-decoration: underline;
+                      }
+                      .email-preview-content h1 {
+                        font-size: 1.5rem;
+                        font-weight: 700;
+                        margin-bottom: 1rem;
+                      }
+                      .email-preview-content h2 {
+                        font-size: 1.25rem;
+                        font-weight: 600;
+                        margin-bottom: 0.75rem;
+                      }
+                    `}</style>
+                    <div 
+                      className="email-preview-content"
+                      dangerouslySetInnerHTML={{ __html: campaignData.body }}
+                    />
                   </div>
                 </div>
                 <p className="text-xs text-gray-500 mt-2">
-                  Variables like {'{first_name}'} will be replaced with actual lead data
+                  Variables like {'{{ first_name }}'} will be replaced with actual lead data
                 </p>
               </div>
 

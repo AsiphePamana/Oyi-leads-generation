@@ -1,7 +1,16 @@
 from pydantic import BaseModel, Field, validator
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from datetime import datetime
 from app.models.email_template import TemplateType
+
+
+class AttachmentMetadata(BaseModel):
+    """Schema for attachment metadata"""
+    filename: str
+    path: str
+    size: int
+    content_type: str
+    uploaded_at: Optional[str] = None
 
 
 class EmailTemplateBase(BaseModel):
@@ -13,6 +22,7 @@ class EmailTemplateBase(BaseModel):
     html_content: Optional[str] = None
     text_content: Optional[str] = None
     variables: Optional[str] = None  # JSON string of available variables
+    attachments: Optional[List[Dict[str, Any]]] = None  # List of attachment metadata
     is_active: bool = True
     is_default: bool = False
 
@@ -43,6 +53,7 @@ class EmailTemplateUpdate(BaseModel):
     html_content: Optional[str] = None
     text_content: Optional[str] = None
     variables: Optional[str] = None
+    attachments: Optional[List[Dict[str, Any]]] = None
     is_active: Optional[bool] = None
     is_default: Optional[bool] = None
     

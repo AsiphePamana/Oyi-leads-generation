@@ -203,7 +203,8 @@ class EmailService:
         html_content: Optional[str] = None,
         text_content: Optional[str] = None,
         tracking_id: Optional[str] = None,
-        reply_to: Optional[str] = None
+        reply_to: Optional[str] = None,
+        attachments: Optional[List[Dict[str, Any]]] = None
     ) -> Dict[str, Any]:
         """Send email asynchronously using aiosmtplib"""
         try:
@@ -229,6 +230,22 @@ class EmailService:
                     html_content = self.add_tracking_to_html(html_content, tracking_id)
                 html_part = MIMEText(html_content, "html")
                 message.attach(html_part)
+            
+            # Add attachments
+            if attachments:
+                for attachment in attachments:
+                    try:
+                        with open(attachment['path'], 'rb') as f:
+                            part = MIMEBase('application', 'octet-stream')
+                            part.set_payload(f.read())
+                        encoders.encode_base64(part)
+                        part.add_header(
+                            'Content-Disposition',
+                            f"attachment; filename={attachment['filename']}"
+                        )
+                        message.attach(part)
+                    except Exception as e:
+                        print(f"Error attaching file {attachment.get('filename', 'unknown')}: {str(e)}")
             
             # Send email
             await aiosmtplib.send(
@@ -262,7 +279,8 @@ class EmailService:
         html_content: Optional[str] = None,
         text_content: Optional[str] = None,
         tracking_id: Optional[str] = None,
-        reply_to: Optional[str] = None
+        reply_to: Optional[str] = None,
+        attachments: Optional[List[Dict[str, Any]]] = None
     ) -> Dict[str, Any]:
         """Send email synchronously using smtplib"""
         try:
@@ -288,6 +306,22 @@ class EmailService:
                     html_content = self.add_tracking_to_html(html_content, tracking_id)
                 html_part = MIMEText(html_content, "html")
                 message.attach(html_part)
+            
+            # Add attachments
+            if attachments:
+                for attachment in attachments:
+                    try:
+                        with open(attachment['path'], 'rb') as f:
+                            part = MIMEBase('application', 'octet-stream')
+                            part.set_payload(f.read())
+                        encoders.encode_base64(part)
+                        part.add_header(
+                            'Content-Disposition',
+                            f"attachment; filename={attachment['filename']}"
+                        )
+                        message.attach(part)
+                    except Exception as e:
+                        print(f"Error attaching file {attachment.get('filename', 'unknown')}: {str(e)}")
             
             # Create SMTP connection
             if self.smtp_use_ssl:

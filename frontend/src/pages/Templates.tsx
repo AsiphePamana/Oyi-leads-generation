@@ -385,9 +385,12 @@ export const Templates: React.FC = () => {
                     {/* Body Preview */}
                     <div>
                       <p className="text-xs text-gray-500 mb-1">Preview:</p>
-                      <p className="text-sm text-gray-700 line-clamp-3">
-                        {template.text_content || template.html_content?.replace(/<[^>]*>/g, '') || 'No content'}
-                      </p>
+                      <div 
+                        className="text-sm text-gray-700 line-clamp-3"
+                        dangerouslySetInnerHTML={{ 
+                          __html: template.html_content || template.text_content || '<p class="text-gray-400">No content</p>' 
+                        }}
+                      />
                     </div>
 
                     {/* Status */}

@@ -108,6 +108,11 @@ def send_single_email(self, email_send_id: int) -> Dict[str, Any]:
         rendered_html = email_service.render_template_content(email_send.html_content or "", variables) if email_send.html_content else None
         rendered_text = email_service.render_template_content(email_send.text_content or "", variables) if email_send.text_content else None
         
+        # Get attachments from template if available
+        attachments = None
+        if template and template.attachments:
+            attachments = template.attachments
+        
         # Send email synchronously using user's SMTP settings
         result = email_service.send_email_sync(
             to_email=email_send.recipient_email,
@@ -116,7 +121,8 @@ def send_single_email(self, email_send_id: int) -> Dict[str, Any]:
             html_content=rendered_html,
             text_content=rendered_text,
             tracking_id=email_send.tracking_id,
-            reply_to=user.email  # Use campaign creator's email for replies
+            reply_to=user.email,  # Use campaign creator's email for replies
+            attachments=attachments  # Include template attachments
         )
         
         if result["success"]:

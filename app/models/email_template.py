@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, ForeignKey, Enum as SQLEnum
+from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, ForeignKey, Enum as SQLEnum, JSON
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from enum import Enum
@@ -33,6 +33,9 @@ class EmailTemplate(Base):
     
     # Template variables (JSON string of available variables)
     variables = Column(Text)  # JSON: ["first_name", "company", "position", etc.]
+    
+    # Attachments (JSON array of attachment metadata)
+    attachments = Column(JSON)  # JSON: [{"filename": "doc.pdf", "path": "/uploads/...", "size": 12345, "type": "application/pdf"}]
     
     # Ownership and organization
     created_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
