@@ -32,21 +32,38 @@ ENV PYTHONUNBUFFERED=1 \
 # Create app user
 RUN groupadd -r appuser && useradd -r -g appuser appuser
 
-# Install runtime dependencies
+# Install runtime dependencies including Playwright system dependencies
 RUN apt-get update && apt-get install -y \
     libpq5 \
     curl \
+    wget \
+    gnupg \
+    ca-certificates \
+    fonts-liberation \
+    libasound2 \
+    libatk-bridge2.0-0 \
+    libatk1.0-0 \
+    libatspi2.0-0 \
+    libcups2 \
+    libdbus-1-3 \
+    libdrm2 \
+    libgbm1 \
+    libgtk-3-0 \
+    libnspr4 \
+    libnss3 \
+    libwayland-client0 \
+    libxcomposite1 \
+    libxdamage1 \
+    libxfixes3 \
+    libxkbcommon0 \
+    libxrandr2 \
+    xdg-utils \
     && rm -rf /var/lib/apt/lists/*
-
-# Install Playwright browsers
-RUN pip install playwright && \
-    playwright install-deps chromium && \
-    playwright install chromium
 
 # Set working directory
 WORKDIR /app
 
-# Copy Python dependencies from builder
+# Copy Python dependencies from builder (BEFORE installing Playwright)
 COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
 
@@ -57,6 +74,12 @@ COPY . .
 RUN chmod +x /app/start.sh && \
     mkdir -p /app/logs /app/uploads && \
     chown -R appuser:appuser /app
+
+# Install Playwright browsers as root (before switching to appuser)
+# Use PLAYWRIGHT_BROWSERS_PATH to install in a shared location
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN playwright install --with-deps chromium && \
+    chmod -R 755 /ms-playwright
 
 # Switch to non-root user
 USER appuser

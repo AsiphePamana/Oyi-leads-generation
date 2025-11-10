@@ -67,6 +67,9 @@ services:
         value: true
       - key: SYSTEM_SMTP_USE_SSL
         value: false
+      # Playwright configuration
+      - key: PLAYWRIGHT_BROWSERS_PATH
+        value: /ms-playwright
     autoDeploy: true
     buildFilter:
       paths:
@@ -100,6 +103,9 @@ services:
         sync: false  # Use same as backend
       - key: ENVIRONMENT
         value: production
+      # Playwright configuration (for scraping tasks)
+      - key: PLAYWRIGHT_BROWSERS_PATH
+        value: /ms-playwright
     autoDeploy: true
 
   # Celery Beat (Scheduler)
