@@ -333,10 +333,25 @@ def verify_email(
             logger.warning(f"   Used at: {used_token.used_at}")
             logger.warning(f"   Created at: {used_token.created_at}")
             logger.warning(f"   Expires at: {used_token.expires_at}")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="This verification link has already been used. Your email is already verified."
-            )
+            
+            # IDEMPOTENT FIX: Check if user is already verified
+            user = used_token.user
+            if user.is_email_verified:
+                # User already verified - return success (idempotent behavior)
+                logger.info(f"✅ User {user.id} ({user.email}) already verified - returning success")
+                logger.info(f"   This is expected behavior for duplicate verification attempts")
+                return {
+                    "message": "Email already verified",
+                    "status": "already_verified",
+                    "email": user.email
+                }
+            else:
+                # Token used but user not verified (edge case - shouldn't happen)
+                logger.error(f"❌ INCONSISTENT STATE: Token used but user {user.id} not verified!")
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Verification link already used but email not verified. Please request a new verification email."
+                )
         else:
             logger.error("❌ Token does NOT exist in database at all!")
             
@@ -395,20 +410,137 @@ def verify_email(
     
     return {"message": "Email verified successfully"}
 
+
+@router.post("/resend-verification-email", response_model=dict)
+def resend_verification_email(
+    email: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Resend verification email to user
+    Creates new token and invalidates old ones
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    logger.info("=" * 70)
+    logger.info("🔄 RESEND VERIFICATION EMAIL REQUEST")
+    logger.info("=" * 70)
+    logger.info(f"📧 Email: {email}")
+    
+    # Find user
+    user = db.query(User).filter(User.email == email).first()
+    
+    if not user:
+        # Security: Don't reveal if email exists or not
+        logger.info(f"⚠️  Email not found in database: {email}")
+        logger.info(f"   Returning generic success message for security")
+        return {
+            "message": "If this email is registered, a verification link has been sent.",
+            "status": "sent"
+        }
+    
+    logger.info(f"✅ User found: ID {user.id}, Name: {user.first_name} {user.last_name}")
+    
+    # Check if already verified
+    if user.is_email_verified:
+        logger.info(f"✅ User {user.id} already verified")
+        return {
+            "message": "Email already verified",
+            "status": "already_verified"
+        }
+    
+    logger.info(f"🔍 User {user.id} not verified yet, generating new token...")
+    
+    # Invalidate old unused tokens for this user (security best practice)
+    old_tokens_count = db.query(VerificationToken).filter(
+        VerificationToken.user_id == user.id,
+        VerificationToken.token_type == VerificationType.EMAIL_VERIFICATION,
+        VerificationToken.is_used == False
+    ).update({
+        "is_used": True,
+        "used_at": datetime.now(timezone.utc)
+    })
+    
+    if old_tokens_count > 0:
+        logger.info(f"🗑️  Invalidated {old_tokens_count} old unused token(s)")
+    
+    # Create new token
+    new_token_string = VerificationToken.generate_token()
+    new_token = VerificationToken(
+        token=new_token_string,
+        user_id=user.id,
+        token_type=VerificationType.EMAIL_VERIFICATION,
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=24)
+    )
+    db.add(new_token)
+    db.commit()
+    db.refresh(new_token)
+    
+    logger.info(f"✅ Created new token:")
+    logger.info(f"   Token ID: {new_token.id}")
+    logger.info(f"   Token: {new_token.token[:8]}...{new_token.token[-8:]}")
+    logger.info(f"   Expires at: {new_token.expires_at}")
+    
+    # Send verification email
+    user_name = f"{user.first_name} {user.last_name}".strip() or None
+    
+    try:
+        email_sent = email_service.send_verification_email(
+            email=user.email,
+            token=new_token.token,
+            user_name=user_name
+        )
+        
+        if email_sent:
+            logger.info(f"✅ Verification email sent successfully to {user.email}")
+            logger.info("=" * 70)
+            return {
+                "message": "Verification email sent. Please check your inbox.",
+                "status": "sent"
+            }
+        else:
+            logger.error(f"❌ Failed to send verification email to {user.email}")
+            logger.info("=" * 70)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to send verification email. Please try again later."
+            )
+    except Exception as e:
+        logger.error(f"❌ Exception while sending email: {e}")
+        logger.info("=" * 70)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to send verification email. Please try again later."
+        )
+
+
 @router.post("/request-password-reset", response_model=VerificationTokenResponse)
 def request_password_reset(
     reset_request: PasswordResetRequest,
     db: Session = Depends(get_db)
 ):
     """Request password reset email"""
+    import logging
+    logger = logging.getLogger(__name__)
+    
+    logger.info("=" * 70)
+    logger.info("🔑 PASSWORD RESET REQUEST")
+    logger.info("=" * 70)
+    logger.info(f"📧 Email: {reset_request.email}")
     
     # Find user
     user = db.query(User).filter(User.email == reset_request.email).first()
     if not user:
-        # Don't reveal if email exists or not
+        # Don't reveal if email exists or not (security)
+        logger.info(f"⚠️  Email not found in database: {reset_request.email}")
+        logger.info(f"   Returning generic message for security")
+        logger.info("=" * 70)
         return VerificationTokenResponse(
             message="If the email exists, a password reset link has been sent"
         )
+    
+    logger.info(f"✅ User found: ID {user.id}, Name: {user.first_name} {user.last_name}")
     
     # Create reset token
     token = VerificationToken(
@@ -421,14 +553,33 @@ def request_password_reset(
     db.commit()
     db.refresh(token)
     
-    # Send email
-    user_name = f"{user.first_name} {user.last_name}".strip() or None
-    email_service.send_password_reset_email(
-        email=user.email,
-        token=token.token,
-        user_name=user_name
-    )
+    logger.info(f"✅ Created password reset token:")
+    logger.info(f"   Token ID: {token.id}")
+    logger.info(f"   Token: {token.token[:8]}...{token.token[-8:]}")
+    logger.info(f"   Expires at: {token.expires_at}")
     
+    # Send email with error handling
+    user_name = f"{user.first_name} {user.last_name}".strip() or None
+    
+    try:
+        email_sent = email_service.send_password_reset_email(
+            email=user.email,
+            token=token.token,
+            user_name=user_name
+        )
+        
+        if email_sent:
+            logger.info(f"✅ Password reset email sent successfully to {user.email}")
+            logger.info("=" * 70)
+        else:
+            logger.error(f"❌ Failed to send password reset email to {user.email}")
+            logger.error(f"   SMTP or email service error occurred")
+            logger.info("=" * 70)
+    except Exception as e:
+        logger.error(f"❌ Exception while sending password reset email: {e}")
+        logger.info("=" * 70)
+    
+    # Always return generic message for security (don't reveal if email exists)
     return VerificationTokenResponse(
         message="If the email exists, a password reset link has been sent",
         expires_at=token.expires_at
