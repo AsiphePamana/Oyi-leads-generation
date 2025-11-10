@@ -3,6 +3,7 @@ import { Button } from './ui/Button';
 import { X, Plus, Sparkles, Eye, Code, Type, Send, Paperclip, Upload, Trash2, FileText } from 'lucide-react';
 import { templateApi, EmailTemplate, TemplateType, TemplateVariables } from '../services/templateApi';
 import { RichTextEditor } from './RichTextEditor';
+import { API_URL } from '../lib/api';
 
 interface EmailTemplateEditorProps {
   isOpen: boolean;
@@ -259,7 +260,7 @@ export const EmailTemplateEditor: React.FC<EmailTemplateEditorProps> = ({
       const formData = new FormData();
       formData.append('file', file);
 
-      const response = await fetch(`/api/v1/email-templates/${template.id}/attachments/upload`, {
+      const response = await fetch(`${API_URL}/email-templates/${template.id}/attachments/upload`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -293,7 +294,7 @@ export const EmailTemplateEditor: React.FC<EmailTemplateEditorProps> = ({
 
     try {
       const response = await fetch(
-        `/api/v1/email-templates/${template.id}/attachments/${encodeURIComponent(filename)}`,
+        `${API_URL}/email-templates/${template.id}/attachments/${encodeURIComponent(filename)}`,
         {
           method: 'DELETE',
           headers: {
