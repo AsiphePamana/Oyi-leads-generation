@@ -57,21 +57,13 @@ class GoogleMapsPlaywrightScraper:
                 '--disable-software-rasterizer',
             ]
             
-            try:
-                self.browser = await self.playwright.chromium.launch(
-                    executable_path='/usr/bin/chromium-browser',
-                    headless=True,
-                    args=browser_args
-                )
-                logger.info("✅ Playwright browser started (using system chromium)")
-            except Exception as e:
-                logger.warning(f"⚠️  System chromium failed, trying Playwright chromium: {e}")
-                # Fallback to Playwright's chromium
-                self.browser = await self.playwright.chromium.launch(
-                    headless=True,
-                    args=browser_args
-                )
-                logger.info("✅ Playwright browser started (using Playwright chromium)")
+            # Use Playwright's chromium directly (installed in Dockerfile)
+            # No need to try system chromium first - Playwright's version is reliable
+            self.browser = await self.playwright.chromium.launch(
+                headless=True,
+                args=browser_args
+            )
+            logger.info("✅ Playwright browser started")
         except Exception as e:
             logger.error(f"❌ Failed to start browser: {e}")
             raise
