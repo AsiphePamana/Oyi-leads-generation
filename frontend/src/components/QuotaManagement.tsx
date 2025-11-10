@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/Card';
 import { AlertCircle, TrendingUp, Users, Mail, Target, Database } from 'lucide-react';
+import { API_URL } from '../lib/api';
 
 interface OrganizationQuota {
   organization_id: number;
@@ -27,7 +28,7 @@ export function QuotaManagement() {
       setLoading(true);
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
       
-      const response = await fetch('http://localhost:8000/api/v1/super-admin/quotas', {
+      const response = await fetch(`${API_URL}/super-admin/quotas`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
 
