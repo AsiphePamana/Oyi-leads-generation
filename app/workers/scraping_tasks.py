@@ -480,13 +480,13 @@ def scrape_google_places_task(
         batches_without_progress = 0  # Track consecutive batches with no new complete leads
         start_time = time.time()  # Track start time for ETA calculation
         
-        # Initial progress update
+        # Initial progress update with more details
         initial_meta = {
             'current': 0,
             'total': max_results,
             'percentage': 0,
-            'eta_seconds': 0,
-            'status': f'Starting... (0/{max_results} complete leads)'
+            'eta_seconds': int(max_results * 15),  # Rough estimate: 15 seconds per complete lead
+            'status': f'🚀 Initializing scraper for {query} in {location}...'
         }
         self.update_state(state='PROGRESS', meta=initial_meta)
         
@@ -686,7 +686,7 @@ def scrape_google_places_task(
                                 'total': max_results,
                                 'percentage': percentage,
                                 'eta_seconds': eta_seconds,
-                                'status': f'Found {leads_with_emails}/{max_results} complete leads'
+                                'status': f'📊 Progress: {leads_with_emails}/{max_results} leads • ETA: {int(eta_seconds//60)}m {int(eta_seconds%60)}s'
                             }
                             self.update_state(state='PROGRESS', meta=progress_meta)
                             
@@ -763,7 +763,7 @@ def scrape_google_places_task(
                                 'total': max_results,
                                 'percentage': percentage,
                                 'eta_seconds': eta_seconds,
-                                'status': f'Found {leads_with_emails}/{max_results} complete leads'
+                                'status': f'📊 Progress: {leads_with_emails}/{max_results} leads • ETA: {int(eta_seconds//60)}m {int(eta_seconds%60)}s'
                             }
                             self.update_state(state='PROGRESS', meta=progress_meta)
                             

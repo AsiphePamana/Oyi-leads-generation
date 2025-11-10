@@ -244,8 +244,8 @@ async def invite_team_member(
     db.refresh(invitation)
     
     # Generate invitation link
-    base_url = "http://localhost:3000"  # TODO: Get from config
-    invitation_link = f"{base_url}/accept-invite?token={token}"
+    from app.core.config import settings
+    invitation_link = f"{settings.FRONTEND_URL}/accept-invite?token={token}"
     
     # Send invitation email
     email_sent = False

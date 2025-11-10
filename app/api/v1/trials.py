@@ -126,19 +126,24 @@ async def get_trial_stats(
         Organization.is_trial_expired == True
     ).count()
     
-    # Get expiring soon (3 days)
-    expiring_soon = len(trial_service.get_expiring_trials(db, 3))
+    # Get expiring soon (30 days to match dashboard label)
+    expiring_soon = len(trial_service.get_expiring_trials(db, 30))
     
     # Calculate conversion rate
     total_trials = db.query(Organization).filter(
         Organization.trial_start_date.isnot(None)
     ).count()
     
-    # Converted = organizations that had trial and now have paid package
+    # Converted = organizations that had trial and now have PAID (non-trial) package
+    # This should include users who converted during OR after trial period
+    from app.models.package import Package
     converted = db.query(Organization).filter(
         Organization.trial_start_date.isnot(None),
-        Organization.package_id.isnot(None),
-        Organization.is_trial_expired == False
+        Organization.package_id.isnot(None)
+    ).join(
+        Package, Organization.package_id == Package.id
+    ).filter(
+        Package.is_trial == False  # Only count paid packages, not trial packages
     ).count()
     
     conversion_rate = round((converted / total_trials * 100), 1) if total_trials > 0 else 0

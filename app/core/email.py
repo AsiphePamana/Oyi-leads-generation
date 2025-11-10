@@ -262,21 +262,81 @@ OYI Drive Team
         invitation_link: str,
         message: Optional[str] = None
     ) -> bool:
-        """Send team invitation email"""
+        """Send team invitation email via SMTP"""
         
-        # Mock email sending (in production, use real email service)
-        logger.info(f" MOCK EMAIL - Team Invitation")
-        logger.info(f"   To: {to_email}")
-        logger.info(f"   Subject: You've been invited to join {organization_name}")
-        logger.info(f"   Recipient: {first_name}")
-        logger.info(f"   Invited by: {invited_by_name}")
-        logger.info(f"   Organization: {organization_name}")
-        logger.info(f"   Invitation URL: {invitation_link}")
+        recipient_name = first_name or to_email.split('@')[0]
+        
+        subject = f"You've been invited to join {organization_name} - OYI Drive"
+        
+        # Build message section if provided
+        message_section = ""
         if message:
-            logger.info(f"   Personal Message: {message}")
-        logger.info(f"    Email logged (mock mode)")
+            message_section = f"\n\nPERSONAL MESSAGE FROM {invited_by_name.upper()}:\n\n{message}\n\n"
         
-        return True
+        body = f"""Dear {recipient_name},
+
+You have been invited to join {organization_name} on OYI Drive Lead Generation Platform.
+
+
+INVITATION DETAILS:
+
+Organization: {organization_name}
+Invited by: {invited_by_name}
+Role: Team Member{message_section}
+
+ACCEPT YOUR INVITATION:
+
+Click the link below to accept this invitation and create your account:
+
+{invitation_link}
+
+⏰ This invitation will expire in 7 days.
+
+
+
+If you did not expect this invitation or have any questions, 
+please contact {invited_by_name}.
+
+Best regards,
+OYI Drive Team
+
+
+This is an automated message. Please do not reply to this email.
+"""
+        
+        # Use system SMTP credentials from config
+        SYSTEM_SMTP_HOST = settings.SYSTEM_SMTP_HOST
+        SYSTEM_SMTP_PORT = settings.SYSTEM_SMTP_PORT
+        SYSTEM_SMTP_USERNAME = settings.SYSTEM_SMTP_USERNAME
+        SYSTEM_SMTP_PASSWORD = settings.SYSTEM_SMTP_PASSWORD
+        SYSTEM_USE_TLS = settings.SYSTEM_SMTP_USE_TLS
+        
+        try:
+            # Create email message
+            msg = MIMEMultipart()
+            msg['From'] = f"OYI Drive <{SYSTEM_SMTP_USERNAME}>"
+            msg['To'] = to_email
+            msg['Subject'] = subject
+            
+            # Attach body
+            msg.attach(MIMEText(body, 'plain'))
+            
+            # Send via system SMTP
+            with smtplib.SMTP(SYSTEM_SMTP_HOST, SYSTEM_SMTP_PORT, timeout=30) as server:
+                if SYSTEM_USE_TLS:
+                    server.starttls()
+                server.login(SYSTEM_SMTP_USERNAME, SYSTEM_SMTP_PASSWORD)
+                server.sendmail(SYSTEM_SMTP_USERNAME, [to_email], msg.as_string())
+            
+            logger.info(f" Team invitation email sent successfully to {to_email}")
+            return True
+            
+        except smtplib.SMTPAuthenticationError as e:
+            logger.error(f" Team invitation email authentication failed: {e}")
+            return False
+        except Exception as e:
+            logger.error(f" Failed to send team invitation email to {to_email}: {e}")
+            return False
 
     @staticmethod
     def send_email(
@@ -324,11 +384,11 @@ Access Level: Full System Access
 WHAT IS A SUPER ADMIN?
 
 As a Super Admin, you will have:
- Full access to the platform
- Ability to manage all organizations
- Control over system settings
- User management capabilities
- Access to analytics and reports
+✓ Full access to the platform
+✓ Ability to manage all organizations
+✓ Control over system settings
+✓ User management capabilities
+✓ Access to analytics and reports
 
 ACCEPT YOUR INVITATION:
 
@@ -350,12 +410,39 @@ OYI Drive Team
 This is an automated message. Please do not reply to this email.
 """
         
-        return EmailService._send_smtp_email(
-            to_emails=[to_email],
-            subject=subject,
-            body=body,
-            is_html=False
-        )
+        # Use system SMTP credentials from config
+        SYSTEM_SMTP_HOST = settings.SYSTEM_SMTP_HOST
+        SYSTEM_SMTP_PORT = settings.SYSTEM_SMTP_PORT
+        SYSTEM_SMTP_USERNAME = settings.SYSTEM_SMTP_USERNAME
+        SYSTEM_SMTP_PASSWORD = settings.SYSTEM_SMTP_PASSWORD
+        SYSTEM_USE_TLS = settings.SYSTEM_SMTP_USE_TLS
+        
+        try:
+            # Create email message
+            msg = MIMEMultipart()
+            msg['From'] = f"OYI Drive <{SYSTEM_SMTP_USERNAME}>"
+            msg['To'] = to_email
+            msg['Subject'] = subject
+            
+            # Attach body
+            msg.attach(MIMEText(body, 'plain'))
+            
+            # Send via system SMTP
+            with smtplib.SMTP(SYSTEM_SMTP_HOST, SYSTEM_SMTP_PORT, timeout=30) as server:
+                if SYSTEM_USE_TLS:
+                    server.starttls()
+                server.login(SYSTEM_SMTP_USERNAME, SYSTEM_SMTP_PASSWORD)
+                server.sendmail(SYSTEM_SMTP_USERNAME, [to_email], msg.as_string())
+            
+            logger.info(f"✅ Super Admin invitation email sent successfully to {to_email}")
+            return True
+            
+        except smtplib.SMTPAuthenticationError as e:
+            logger.error(f"❌ Super Admin invitation email authentication failed: {e}")
+            return False
+        except Exception as e:
+            logger.error(f"❌ Failed to send Super Admin invitation email to {to_email}: {e}")
+            return False
 
     @staticmethod
     def send_enterprise_inquiry(

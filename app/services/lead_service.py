@@ -194,6 +194,13 @@ class LeadService:
         for field, value in update_data.items():
             setattr(lead, field, value)
         
+        # Auto-sync is_qualified field when status changes to/from "qualified"
+        if 'status' in update_data:
+            if update_data['status'] == LeadStatus.QUALIFIED:
+                lead.is_qualified = True
+            elif lead.status != LeadStatus.QUALIFIED:
+                lead.is_qualified = False
+        
         # Create activity records for significant changes
         for change in changes:
             if change['field'] in ['status', 'priority', 'assigned_to_user_id', 'lead_score']:
@@ -264,6 +271,14 @@ class LeadService:
             for field, value in update_data.items():
                 if hasattr(lead, field):
                     setattr(lead, field, value)
+            
+            # Auto-sync is_qualified field when status changes to/from "qualified"
+            if 'status' in update_data:
+                if update_data['status'] == LeadStatus.QUALIFIED:
+                    lead.is_qualified = True
+                elif lead.status != LeadStatus.QUALIFIED:
+                    # If changing away from qualified, unmark is_qualified
+                    lead.is_qualified = False
             
             # Create activity record
             activity = LeadActivity(

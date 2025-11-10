@@ -117,7 +117,8 @@ async def invite_super_admin(
         raise HTTPException(status_code=500, detail=f"Error creating invitation: {str(e)}")
     
     # Send invitation email via SMTP
-    invitation_link = f"http://localhost:3000/accept-super-admin-invite?token={token}"
+    from app.core.config import settings
+    invitation_link = f"{settings.FRONTEND_URL}/accept-super-admin-invite?token={token}"
     
     email_sent = EmailService.send_super_admin_invitation(
         to_email=request.email,

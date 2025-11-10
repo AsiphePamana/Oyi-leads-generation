@@ -185,7 +185,17 @@ export function LeadGeneration() {
     ws.onopen = () => {
       console.log('✅ WebSocket connected');
       setWsConnection(ws);
-      setProgressMessage('Connected - waiting for progress updates...');
+      setProgressMessage('📡 Connected - receiving real-time updates...');
+      
+      // Detect if no progress after 15 seconds, fall back to HTTP polling
+      setTimeout(() => {
+        if (progress === 0 && isGenerating) {
+          console.warn('⚠️  No progress detected after 15s, falling back to HTTP polling');
+          setProgressMessage('⚠️  Slow response detected, switching to backup connection...');
+          ws.close();
+          pollTaskStatusHTTP(taskId);
+        }
+      }, 15000);  // 15 seconds
     };
     
     ws.onmessage = (event) => {
@@ -415,8 +425,22 @@ export function LeadGeneration() {
   const handleGenerateLeads = async () => {
     setIsGenerating(true);
     setProgress(0);
-    setProgressMessage('Starting lead generation...');
+    
+    // IMMEDIATE FEEDBACK: Show connection message
+    setProgressMessage('🔌 Connecting to scraping service...');
     setGeneratedLeads([]);
+    
+    // Calculate and show time estimate upfront
+    const estimatedMinutes = Math.ceil(maxResults * 0.25);  // Rough estimate: 15 seconds per lead
+    const estimatedTimeText = estimatedMinutes < 1 
+      ? 'less than 1 minute' 
+      : estimatedMinutes === 1 
+      ? '1-2 minutes' 
+      : `${estimatedMinutes}-${estimatedMinutes + 1} minutes`;
+    
+    // Show estimate after brief delay
+    await new Promise(resolve => setTimeout(resolve, 500));
+    setProgressMessage(`⏱️  Estimated time: ${estimatedTimeText} for ${maxResults} ${businessType} leads in ${location}`);
 
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
@@ -440,7 +464,7 @@ export function LeadGeneration() {
 
         if (response.ok) {
           const data = await response.json();
-          setProgressMessage('Task started! Scraping leads...');
+          setProgressMessage(`✅ Connected! Starting search for ${businessType} in ${location}...`);
           
           // Connect WebSocket for real-time progress (with HTTP fallback)
           connectWebSocket(data.task_id);

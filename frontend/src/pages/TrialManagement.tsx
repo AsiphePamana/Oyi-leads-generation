@@ -33,10 +33,10 @@ export const TrialManagement: React.FC = () => {
   useEffect(() => {
     fetchTrialData();
     
-    // Auto-refresh every 5 minutes (300 seconds)
+    // Auto-refresh every 30 seconds for real-time updates
     const intervalId = setInterval(() => {
       fetchTrialData();
-    }, 300000);
+    }, 30000);
     
     return () => clearInterval(intervalId);
   }, []);
@@ -50,13 +50,19 @@ export const TrialManagement: React.FC = () => {
         api.get('/super-admin/trials/expired')
       ]);
 
+      console.log('📊 Trial Stats Response:', statsResponse.data);
+      console.log('   Active Trials:', statsResponse.data.active_trials);
+      console.log('   Expired Trials:', statsResponse.data.expired_trials);
+      console.log('   Expiring Soon:', statsResponse.data.expiring_soon);
+      console.log('   Conversion Rate:', statsResponse.data.conversion_rate);
+
       setExpiringTrials(expiringResponse.data.organizations || expiringResponse.data.expiring_trials || []);
       setStats(statsResponse.data);
       setActiveTrials(activeResponse.data.organizations || activeResponse.data.active_trials || []);
       setExpiredTrials(expiredResponse.data.organizations || expiredResponse.data.expired_trials || []);
       setLastUpdated(new Date());
     } catch (error) {
-      console.error('Error fetching trial data:', error);
+      console.error('❌ Error fetching trial data:', error);
     } finally {
       setLoading(false);
     }
@@ -126,9 +132,22 @@ export const TrialManagement: React.FC = () => {
   return (
     <DashboardLayout>
       <div className="p-8">
-        <div className="mb-6">
-          <h1 className="text-3xl font-bold text-gray-900">Trial Management</h1>
-          <p className="text-gray-600 mt-1">Monitor and manage organization trial periods</p>
+        <div className="mb-6 flex justify-between items-start">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Trial Management</h1>
+            <p className="text-gray-600 mt-1">Monitor and manage organization trial periods</p>
+            <p className="text-sm text-gray-500 mt-1">
+              Last updated: {getTimeSinceUpdate()} • Auto-refreshes every 30 seconds
+            </p>
+          </div>
+          <Button
+            onClick={() => fetchTrialData()}
+            className="flex items-center gap-2"
+            disabled={loading}
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Refresh Now
+          </Button>
         </div>
 
         {/* Stats Cards */}
