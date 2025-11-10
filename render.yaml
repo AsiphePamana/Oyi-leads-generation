@@ -71,8 +71,11 @@ services:
     buildFilter:
       paths:
         - app/**
+        - migrations/**
+        - alembic.ini
         - requirements.txt
         - Dockerfile
+        - start.sh
 
   # Celery Worker
   - type: worker
