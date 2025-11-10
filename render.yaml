@@ -49,7 +49,7 @@ services:
       - key: DEBUG
         value: false
       - key: ALLOWED_ORIGINS
-        value: https://oyi-frontend-v2r6.onrender.com,https://oyi-frontend.onrender.com,http://localhost:5173,http://localhost:3000
+        value: https://oyidrive.sics.co.za,https://oyi-frontend-v2r6.onrender.com,https://oyi-frontend.onrender.com,http://localhost:5173,http://localhost:3000
       - key: EMAIL_TRACKING_DOMAIN
         value: yourdomain.com
       - key: EMAIL_TRACKING_ENABLED
