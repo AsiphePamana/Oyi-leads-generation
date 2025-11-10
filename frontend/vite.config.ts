@@ -26,10 +26,36 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: false, // Disable for production
     minify: 'terser',
-    chunkSizeWarningLimit: 1000, // Increase limit to 1000kb (default is 500kb)
+    chunkSizeWarningLimit: 500, // Keep default 500kb - we'll split chunks instead
     terserOptions: {
       compress: {
         drop_console: true, // Remove console.logs in production
+        drop_debugger: true,
+      },
+    },
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          // Core React libraries
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          
+          // UI Component libraries
+          'ui-vendor': [
+            'lucide-react',
+            'sonner',
+            'clsx',
+            'tailwind-merge',
+          ],
+          
+          // Rich Text Editor (TipTap)
+          'editor-vendor': [
+            '@tiptap/react',
+            '@tiptap/starter-kit',
+            '@tiptap/extension-link',
+            '@tiptap/extension-underline',
+            '@tiptap/extension-placeholder',
+          ],
+        },
       },
     },
   },
