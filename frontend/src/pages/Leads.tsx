@@ -8,7 +8,7 @@ import { leadApi, Lead, LeadFilters } from '../services/leadApi';
 import { LeadImportModal } from '../components/LeadImportModal';
 import { LeadDetailModal } from '../components/LeadDetailModal';
 import { SendEmailModal } from '../components/SendEmailModal';
-import { organizationsAPI } from '../lib/api';
+import { organizationsAPI, API_BASE_URL } from '../lib/api';
 import { Download, Upload, FileSpreadsheet } from 'lucide-react';
 
 export const Leads: React.FC = () => {
@@ -159,8 +159,7 @@ export const Leads: React.FC = () => {
         return;
       }
 
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const fullUrl = `${apiBaseUrl}/api/v1${endpoint}?${params.toString()}`;
+      const fullUrl = `${API_BASE_URL}/api/v1${endpoint}?${params.toString()}`;
       
       console.log('Exporting leads:', { format, endpoint, fullUrl, organizationId });
       

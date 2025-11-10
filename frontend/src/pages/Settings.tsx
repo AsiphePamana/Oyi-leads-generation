@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button';
 import { 
   Mail, User, Bell, Shield, Loader2, Check, AlertCircle, Send, Building2, Eye, EyeOff, Save 
 } from 'lucide-react';
+import { API_URL } from '../lib/api';
 
 export const Settings: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'profile' | 'smtp' | 'notifications' | 'account'>('profile');
@@ -80,10 +81,10 @@ export const Settings: React.FC = () => {
         return;
       }
       
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      // Using API_URL from lib/api
       
       if (activeTab === 'profile') {
-        const response = await fetch(`${apiBaseUrl}/api/v1/settings/profile`, {
+        const response = await fetch(`${API_URL}/settings/profile`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (response.ok) {
@@ -93,7 +94,7 @@ export const Settings: React.FC = () => {
           setMessage({ type: 'error', text: 'Session expired. Please log in again.' });
         }
       } else if (activeTab === 'smtp') {
-        const response = await fetch(`${apiBaseUrl}/api/v1/settings/smtp`, {
+        const response = await fetch(`${API_URL}/settings/smtp`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (response.ok) {
@@ -104,7 +105,7 @@ export const Settings: React.FC = () => {
           setMessage({ type: 'error', text: 'Session expired. Please log in again.' });
         }
       } else if (activeTab === 'notifications') {
-        const response = await fetch(`${apiBaseUrl}/api/v1/settings/notifications`, {
+        const response = await fetch(`${API_URL}/settings/notifications`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (response.ok) {
@@ -114,7 +115,7 @@ export const Settings: React.FC = () => {
           setMessage({ type: 'error', text: 'Session expired. Please log in again.' });
         }
       } else if (activeTab === 'account') {
-        const response = await fetch(`${apiBaseUrl}/api/v1/settings/account`, {
+        const response = await fetch(`${API_URL}/settings/account`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (response.ok) {
@@ -136,7 +137,7 @@ export const Settings: React.FC = () => {
     setMessage(null);
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/settings/profile', {
+      const response = await fetch(`${API_URL}/settings/profile`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -162,7 +163,7 @@ export const Settings: React.FC = () => {
     setMessage(null);
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      // Using API_URL from lib/api
       
       // Prepare SMTP config - only include password if it was changed
       const smtpConfig: any = { ...smtp };
@@ -171,7 +172,7 @@ export const Settings: React.FC = () => {
         smtpConfig.smtp_password = undefined;
       }
       
-      const response = await fetch(`${apiBaseUrl}/api/v1/settings/smtp`, {
+      const response = await fetch(`${API_URL}/settings/smtp`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -215,8 +216,8 @@ export const Settings: React.FC = () => {
     setTestingEmail(true);
     setMessage(null);
     try {
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${apiBaseUrl}/api/v1/settings/smtp/test`, {
+      // Using API_URL from lib/api
+      const response = await fetch(`${API_URL}/settings/smtp/test`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -244,8 +245,8 @@ export const Settings: React.FC = () => {
     setMessage(null);
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${apiBaseUrl}/api/v1/settings/notifications`, {
+      // Using API_URL from lib/api
+      const response = await fetch(`${API_URL}/settings/notifications`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -285,8 +286,8 @@ export const Settings: React.FC = () => {
     setMessage(null);
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${apiBaseUrl}/api/v1/users/change-password`, {
+      // Using API_URL from lib/api
+      const response = await fetch(`${API_URL}/users/change-password`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,

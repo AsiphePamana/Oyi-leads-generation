@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Button } from './ui/Button';
 import { X, ChevronRight, ChevronLeft, Send, Sparkles, Mail, Users, Calendar } from 'lucide-react';
 import { RichTextEditor } from './RichTextEditor';
+import { API_URL } from '../lib/api';
 
 interface Lead {
   id: number;
@@ -77,9 +78,9 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
         setLoading(true);
         try {
           const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-          const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+          // Using API_URL from lib/api
           
-          const response = await fetch(`${apiBaseUrl}/api/v1/leads/`, {
+          const response = await fetch(`${API_URL}/leads/`, {
             headers: { 'Authorization': `Bearer ${token}` }
           });
           
@@ -116,9 +117,9 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
         
         try {
           const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-          const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+          // Using API_URL from lib/api
           
-          const response = await fetch(`${apiBaseUrl}/api/v1/email-templates/?organization_id=${organizationId}&is_active=true`, {
+          const response = await fetch(`${API_URL}/email-templates/?organization_id=${organizationId}&is_active=true`, {
             headers: { 'Authorization': `Bearer ${token}` }
           });
           

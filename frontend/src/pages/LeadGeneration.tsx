@@ -8,6 +8,7 @@ import {
   Search, MapPin, Briefcase, Users, Building2, 
   Loader2, CheckCircle, XCircle, Download, Save, Lock, Sparkles
 } from 'lucide-react';
+import { API_URL, API_BASE_URL } from '../lib/api';
 
 interface Platform {
   id: string;
@@ -92,8 +93,8 @@ export function LeadGeneration() {
   const fetchOrganization = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${apiBaseUrl}/api/v1/organizations/`, {
+      // Using API_URL from lib/api
+      const response = await fetch(`${API_URL}/organizations/`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -114,8 +115,8 @@ export function LeadGeneration() {
   const fetchPlatforms = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${apiBaseUrl}/api/v1/lead-generation/platforms`, {
+      // Using API_URL from lib/api
+      const response = await fetch(`${API_URL}/lead-generation/platforms`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -138,10 +139,10 @@ export function LeadGeneration() {
   const fetchQuota = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      // Using API_URL from lib/api
       
       // Try new scraping API first
-      let response = await fetch(`${apiBaseUrl}/api/v1/scraping/quota`, {
+      let response = await fetch(`${API_URL}/scraping/quota`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -157,7 +158,7 @@ export function LeadGeneration() {
       }
       
       // Fallback to old endpoint
-      response = await fetch(`${apiBaseUrl}/api/v1/lead-generation/quota`, {
+      response = await fetch(`${API_URL}/lead-generation/quota`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -171,10 +172,9 @@ export function LeadGeneration() {
   };
 
   const connectWebSocket = (taskId: string) => {
-    // Determine WebSocket URL based on environment
-    const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-    const wsProtocol = apiBaseUrl.startsWith('https') ? 'wss' : 'ws';
-    const wsHost = apiBaseUrl.replace(/^https?:\/\//, '');
+    // Determine WebSocket URL based on environment using API_BASE_URL
+    const wsProtocol = API_BASE_URL.startsWith('https') ? 'wss' : 'ws';
+    const wsHost = API_BASE_URL.replace(/^https?:\/\//, '');
     const wsUrl = `${wsProtocol}://${wsHost}/api/v1/scraping/ws/${taskId}`;
     
     console.log('🔌 Connecting to WebSocket:', wsUrl);
@@ -305,8 +305,8 @@ export function LeadGeneration() {
     
     const pollInterval = setInterval(async () => {
       try {
-        const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-        const response = await fetch(`${apiBaseUrl}/api/v1/scraping/status/${taskId}`, {
+        // Using API_URL from lib/api
+        const response = await fetch(`${API_URL}/scraping/status/${taskId}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         
@@ -397,8 +397,8 @@ export function LeadGeneration() {
   const fetchRecentLeads = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${apiBaseUrl}/api/v1/leads?limit=50&sort_by=created_at&sort_order=desc`, {
+      // Using API_URL from lib/api
+      const response = await fetch(`${API_URL}/leads?limit=50&sort_by=created_at&sort_order=desc`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -444,11 +444,11 @@ export function LeadGeneration() {
 
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      // Using API_URL from lib/api
       
       // Use new scraping API
       if (selectedPlatform === 'google_maps') {
-        const response = await fetch(`${apiBaseUrl}/api/v1/scraping/google-places`, {
+        const response = await fetch(`${API_URL}/scraping/google-places`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -475,7 +475,7 @@ export function LeadGeneration() {
         }
       } else if (selectedPlatform === 'linkedin') {
         // LinkedIn scraping
-        const response = await fetch(`${apiBaseUrl}/api/v1/scraping/linkedin-profiles`, {
+        const response = await fetch(`${API_URL}/scraping/linkedin-profiles`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -503,7 +503,7 @@ export function LeadGeneration() {
         }
       } else if (selectedPlatform === 'facebook') {
         // Facebook scraping
-        const response = await fetch(`${apiBaseUrl}/api/v1/scraping/facebook-pages`, {
+        const response = await fetch(`${API_URL}/scraping/facebook-pages`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -542,7 +542,7 @@ export function LeadGeneration() {
           requestBody.company_size = companySize;
         }
 
-        const response = await fetch(`${apiBaseUrl}/api/v1/lead-generation/generate`, {
+        const response = await fetch(`${API_URL}/lead-generation/generate`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -577,8 +577,8 @@ export function LeadGeneration() {
 
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${apiBaseUrl}/api/v1/lead-generation/save-leads`, {
+      // Using API_URL from lib/api
+      const response = await fetch(`${API_URL}/lead-generation/save-leads`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

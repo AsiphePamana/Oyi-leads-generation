@@ -3,6 +3,7 @@ import {
   TrendingUp, TrendingDown, Mail, Eye, MousePointer, 
   AlertCircle, UserX, BarChart3, Calendar, Clock 
 } from 'lucide-react';
+import { API_URL } from '../lib/api';
 
 interface CampaignAnalyticsProps {
   campaignId: number;
@@ -56,7 +57,7 @@ export const CampaignAnalytics: React.FC<CampaignAnalyticsProps> = ({
       
       // Fetch campaign details (which includes stats)
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch(`http://localhost:8000/api/v1/campaigns/${campaignId}`, {
+      const response = await fetch(`${API_URL}/campaigns/${campaignId}`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -82,7 +83,7 @@ export const CampaignAnalytics: React.FC<CampaignAnalyticsProps> = ({
 
       // Fetch email sends
       const sendsResponse = await fetch(
-        `http://localhost:8000/api/v1/email-tracking/campaign/${campaignId}/sends`,
+        `${API_URL}/email-tracking/campaign/${campaignId}/sends`,
         {
           headers: {
             'Authorization': `Bearer ${token}`

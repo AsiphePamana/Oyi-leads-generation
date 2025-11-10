@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Sparkles, Loader2, RefreshCw, Copy, Check } from 'lucide-react';
 import { Button } from './ui/Button';
+import { API_URL } from '../lib/api';
 
 interface AIEmailGeneratorProps {
   leadId: number;
@@ -40,7 +41,7 @@ export const AIEmailGenerator: React.FC<AIEmailGeneratorProps> = ({
 
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/ai/generate-email', {
+      const response = await fetch(`${API_URL}/ai/generate-email`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

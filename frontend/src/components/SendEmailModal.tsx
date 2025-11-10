@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Button } from './ui/Button';
 import { X, Send } from 'lucide-react';
+import { API_URL } from '../lib/api';
 
 interface SendEmailModalProps {
   leadIds: number[];
@@ -26,9 +27,7 @@ export const SendEmailModal: React.FC<SendEmailModalProps> = ({ leadIds, onClose
 
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-
-      const response = await fetch(`${apiBaseUrl}/api/v1/campaigns/send-bulk`, {
+      const response = await fetch(`${API_URL}/campaigns/send-bulk`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

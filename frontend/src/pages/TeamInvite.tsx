@@ -3,6 +3,7 @@ import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { UserPlus, ArrowLeft, CheckCircle } from 'lucide-react';
+import { API_URL } from '../lib/api';
 
 export const TeamInvite: React.FC = () => {
   const [formData, setFormData] = useState({
@@ -23,7 +24,7 @@ export const TeamInvite: React.FC = () => {
         const token = localStorage.getItem('access_token') || localStorage.getItem('token');
         console.log('[TeamInvite] Fetching organizations...');
         
-        const response = await fetch('http://localhost:8000/api/v1/organizations/', {
+        const response = await fetch(`${API_URL}/organizations/`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         
@@ -68,7 +69,7 @@ export const TeamInvite: React.FC = () => {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
       console.log('[TeamInvite] Sending request to backend...');
       
-      const response = await fetch('http://localhost:8000/api/v1/team/invite-team-member', {
+      const response = await fetch(`${API_URL}/team/invite-team-member`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,

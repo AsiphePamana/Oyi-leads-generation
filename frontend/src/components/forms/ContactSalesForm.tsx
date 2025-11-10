@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Send, Loader2, CheckCircle } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { API_URL } from '../../lib/api';
 
 interface ContactSalesFormProps {
   isOpen: boolean;
@@ -45,7 +46,7 @@ export const ContactSalesForm: React.FC<ContactSalesFormProps> = ({
 
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/contact/enterprise-inquiry', {
+      const response = await fetch(`${API_URL}/contact/enterprise-inquiry`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,

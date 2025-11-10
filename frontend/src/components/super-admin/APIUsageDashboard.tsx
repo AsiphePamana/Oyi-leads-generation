@@ -5,6 +5,7 @@ import {
   AlertTriangle, CheckCircle, XCircle, TrendingUp, 
   RefreshCw, Bell, BellOff, Settings
 } from 'lucide-react';
+import { API_URL } from '../../lib/api';
 
 interface APIUsageStat {
   provider: string;
@@ -47,7 +48,7 @@ export function APIUsageDashboard() {
   const fetchUsageStats = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/super-admin/usage/stats', {
+      const response = await fetch(`${API_URL}/super-admin/usage/stats`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -65,7 +66,7 @@ export function APIUsageDashboard() {
   const fetchNotifications = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch('http://localhost:8000/api/v1/super-admin/usage/notifications', {
+      const response = await fetch(`${API_URL}/super-admin/usage/notifications`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -82,7 +83,7 @@ export function APIUsageDashboard() {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
       const response = await fetch(
-        `http://localhost:8000/api/v1/super-admin/usage/notifications/${notificationId}/read`,
+        `${API_URL}/super-admin/usage/notifications/${notificationId}/read`,
         {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${token}` }

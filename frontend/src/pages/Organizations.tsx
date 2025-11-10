@@ -4,6 +4,7 @@ import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Building2, Users, Plus, Settings, Trash2, UserPlus } from 'lucide-react';
+import { API_URL } from '../lib/api';
 
 interface Organization {
   id: number;
@@ -28,9 +29,9 @@ export const Organizations: React.FC = () => {
     try {
       setLoading(true);
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      // Using API_URL from lib/api
       
-      const response = await fetch(`${apiBaseUrl}/api/v1/organizations/`, {
+      const response = await fetch(`${API_URL}/organizations/`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
 
@@ -59,9 +60,9 @@ export const Organizations: React.FC = () => {
   const createOrganization = async (name: string) => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      // Using API_URL from lib/api
       
-      const response = await fetch(`${apiBaseUrl}/api/v1/organizations/`, {
+      const response = await fetch(`${API_URL}/organizations/`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -89,11 +90,9 @@ export const Organizations: React.FC = () => {
 
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      console.log('Deleting organization:', { id, name, url: `${API_URL}/organizations/${id}` });
       
-      console.log('Deleting organization:', { id, name, url: `${apiBaseUrl}/api/v1/organizations/${id}` });
-      
-      const response = await fetch(`${apiBaseUrl}/api/v1/organizations/${id}`, {
+      const response = await fetch(`${API_URL}/organizations/${id}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });

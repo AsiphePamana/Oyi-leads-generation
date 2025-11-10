@@ -3,6 +3,7 @@ import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Package, Plus, Edit, Trash2, Check, X, Archive, Eye, EyeOff } from 'lucide-react';
+import { API_URL } from '../lib/api';
 
 interface PackageData {
   id: number;
@@ -89,11 +90,11 @@ export const PackageManagement: React.FC = () => {
   const fetchPackages = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      // Using API_URL from lib/api
       
       // Fetch all packages including archived ones
       // Frontend will handle filtering based on showArchived state
-      const response = await fetch(`${apiBaseUrl}/api/v1/super-admin/packages?include_inactive=true`, {
+      const response = await fetch(`${API_URL}/super-admin/packages?include_inactive=true`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
@@ -121,7 +122,7 @@ export const PackageManagement: React.FC = () => {
     
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      // Using API_URL from lib/api
       
       // Transform nested structure to flat structure for backend
       const payload = {
@@ -150,7 +151,7 @@ export const PackageManagement: React.FC = () => {
         is_active: editingPackage.is_active
       };
 
-      const response = await fetch(`${apiBaseUrl}/api/v1/super-admin/packages/${editingPackage.id}`, {
+      const response = await fetch(`${API_URL}/super-admin/packages/${editingPackage.id}`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -178,8 +179,8 @@ export const PackageManagement: React.FC = () => {
     
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${apiBaseUrl}/api/v1/super-admin/packages/${pkg.id}`, {
+      // Using API_URL from lib/api
+      const response = await fetch(`${API_URL}/super-admin/packages/${pkg.id}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -203,8 +204,8 @@ export const PackageManagement: React.FC = () => {
     
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${apiBaseUrl}/api/v1/super-admin/packages/${pkg.id}`, {
+      // Using API_URL from lib/api
+      const response = await fetch(`${API_URL}/super-admin/packages/${pkg.id}`, {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -236,7 +237,7 @@ export const PackageManagement: React.FC = () => {
 
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+      // Using API_URL from lib/api
       
       const payload = {
         name: newPackage.name,
@@ -265,7 +266,7 @@ export const PackageManagement: React.FC = () => {
         is_default: false
       };
 
-      const response = await fetch(`${apiBaseUrl}/api/v1/super-admin/packages`, {
+      const response = await fetch(`${API_URL}/super-admin/packages`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,

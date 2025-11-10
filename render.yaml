@@ -136,11 +136,11 @@ services:
     dockerfilePath: ./frontend/Dockerfile
     dockerContext: ./frontend
     healthCheckPath: /
+    # Docker build arguments (passed during build)
+    dockerBuildArgs:
+      VITE_API_URL: https://oyi-backend-v2r6.onrender.com
+      VITE_APP_NAME: OYI Lead Generator
     envVars:
-      - key: VITE_API_URL
-        value: https://oyi-backend-v2r6.onrender.com/api/v1
-      - key: VITE_APP_NAME
-        value: OYI Lead Generator
       - key: NODE_ENV
         value: production
     autoDeploy: true

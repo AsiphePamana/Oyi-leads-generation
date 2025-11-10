@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button';
 import { CampaignWizard } from '../components/CampaignWizard';
 import { CampaignAnalytics } from '../components/CampaignAnalytics';
 import { campaignApi, Campaign } from '../services/campaignApi';
+import { API_URL } from '../lib/api';
 import { 
   Send, 
   Plus, 
@@ -55,8 +56,7 @@ export const Campaigns: React.FC = () => {
       }
 
       try {
-        const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-        const response = await fetch(`${apiBaseUrl}/api/v1/organizations/`, {
+        const response = await fetch(`${API_URL}/organizations/`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         
@@ -94,7 +94,7 @@ export const Campaigns: React.FC = () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
       console.log('Calling organizations API...');
-      const response = await fetch('http://localhost:8000/api/v1/organizations/', {
+      const response = await fetch(`${API_URL}/organizations/`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -140,7 +140,7 @@ export const Campaigns: React.FC = () => {
     
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const response = await fetch(`http://localhost:8000/api/v1/campaigns/quotas?organization_id=${organizationId}`, {
+      const response = await fetch(`${API_URL}/campaigns/quotas?organization_id=${organizationId}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       
