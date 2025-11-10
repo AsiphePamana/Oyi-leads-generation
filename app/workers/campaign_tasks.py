@@ -5,6 +5,8 @@ from datetime import datetime, timezone, timedelta
 import json
 import logging
 import redis
+import re
+from html import unescape
 
 from app.core.celery_app import celery_app
 from app.core.database import get_db
@@ -20,6 +22,34 @@ from app.workers.email_tasks import send_campaign_batch
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+def strip_html_tags(html_text: str) -> str:
+    """
+    Convert HTML to plain text for email text version
+    
+    Args:
+        html_text: HTML content string
+        
+    Returns:
+        Plain text version with HTML tags removed
+    """
+    if not html_text:
+        return ""
+    
+    # Remove HTML tags
+    text = re.sub(r'<[^>]+>', '', html_text)
+    
+    # Unescape HTML entities (&nbsp;, &lt;, etc.)
+    text = unescape(text)
+    
+    # Clean up excessive whitespace
+    text = re.sub(r'\s+', ' ', text).strip()
+    
+    # Replace multiple line breaks with double line break
+    text = re.sub(r'\n\s*\n', '\n\n', text)
+    
+    return text
 
 
 def send_websocket_notification(user_id: int, notification_data: dict):
@@ -83,15 +113,51 @@ def start_campaign(self, campaign_id: int) -> Dict[str, Any]:
             if not template:
                 return {"success": False, "error": "Email template not found"}
             subject = template.subject
-            html_content = template.html_content
-            text_content = template.text_content
+            
+            # Check if template has proper html_content
+            if template.html_content and template.html_content.strip():
+                # Template has HTML content - use it
+                html_content = template.html_content
+                text_content = template.text_content or strip_html_tags(template.html_content)
+                logger.info(f"Campaign {campaign_id}: Using template's html_content")
+            elif template.text_content and template.text_content.strip():
+                # Template only has text_content - check if it's HTML
+                if '<' in template.text_content and '>' in template.text_content:
+                    # text_content contains HTML - use as HTML
+                    html_content = template.text_content
+                    text_content = strip_html_tags(template.text_content)
+                    logger.info(f"Campaign {campaign_id}: Template text_content contains HTML, converting")
+                else:
+                    # Plain text
+                    html_content = None
+                    text_content = template.text_content
+                    logger.info(f"Campaign {campaign_id}: Template has plain text content")
+            else:
+                # Template has no content - this shouldn't happen but handle it
+                logger.warning(f"Campaign {campaign_id}: Template has no content, using campaign body as fallback")
+                if campaign.body and ('<' in campaign.body and '>' in campaign.body):
+                    html_content = campaign.body
+                    text_content = strip_html_tags(campaign.body)
+                else:
+                    html_content = None
+                    text_content = campaign.body or ""
         else:
             # Using direct campaign content
             if not campaign.subject or not campaign.body:
                 return {"success": False, "error": "Campaign must have subject and body"}
             subject = campaign.subject
-            html_content = None
-            text_content = campaign.body
+            
+            # Detect if body contains HTML tags
+            if campaign.body and ('<' in campaign.body and '>' in campaign.body):
+                # Body contains HTML - send as HTML with plain text fallback
+                html_content = campaign.body
+                text_content = strip_html_tags(campaign.body)
+                logger.info(f"Campaign {campaign_id}: Detected HTML content, sending both HTML and plain text versions")
+            else:
+                # Body is plain text only
+                html_content = None
+                text_content = campaign.body
+                logger.info(f"Campaign {campaign_id}: Plain text content detected")
         
         # Get target leads
         logger.info(f"Campaign {campaign_id}: Fetching target leads...")
