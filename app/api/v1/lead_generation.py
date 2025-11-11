@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
 from typing import List, Optional, Dict, Any
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import asyncio
 import json
 
@@ -25,7 +25,12 @@ class LeadGenerationRequest(BaseModel):
     business_type: Optional[str] = None
     page_category: Optional[str] = None
     company_size: Optional[str] = None
-    max_results: int = 50
+    max_results: int = Field(
+        default=50,
+        gt=0,
+        le=200,
+        description="Number of leads to generate (maximum 200 per request for performance)"
+    )
     save_immediately: bool = False
 
 

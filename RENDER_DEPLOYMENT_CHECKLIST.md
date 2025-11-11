@@ -93,8 +93,9 @@ APIFY_API_TOKEN=your-apify-token-here
 
 ### **Build Command:**
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt && playwright install chromium && playwright install-deps chromium
 ```
+**⚠️ IMPORTANT:** Added Playwright install for FREE scraping (no Apify costs)
 
 ### **Start Command (Backend):**
 ```bash

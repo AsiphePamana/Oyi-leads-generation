@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
@@ -74,6 +74,7 @@ export function LeadGeneration() {
   const [generatedLeads, setGeneratedLeads] = useState<GeneratedLead[]>([]);
   const [selectedLeads, setSelectedLeads] = useState<Set<number>>(new Set());
   const [wsConnection, setWsConnection] = useState<WebSocket | null>(null);
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   
   useEffect(() => {
     fetchOrganization();
@@ -209,6 +210,10 @@ export function LeadGeneration() {
           console.log('✅ WebSocket: Connected message received');
           setProgressMessage('Connected - scraping started...');
         }
+        else if (data.type === 'ping') {
+          // Keepalive ping from server - just log it, no action needed
+          console.log('🏓 WebSocket ping received - connection alive');
+        }
         else if (data.type === 'progress') {
           const percentage = data.percentage || 0;
           const etaSeconds = data.eta_seconds || 0;
@@ -284,6 +289,13 @@ export function LeadGeneration() {
       console.log('WebSocket disconnected', event.code, event.reason);
       setWsConnection(null);
       clearTimeout(timeoutId);
+      
+      // If task is still generating, fall back to HTTP polling
+      if (isGenerating) {
+        console.log('⚠️  WebSocket closed while task running - falling back to HTTP polling');
+        setProgressMessage('📡 Reconnecting... switching to backup connection');
+        pollTaskStatusHTTP(taskId);
+      }
     };
     
     // Timeout after 10 minutes
@@ -302,6 +314,13 @@ export function LeadGeneration() {
   // Renamed original function to pollTaskStatusHTTP for fallback
   const pollTaskStatusHTTP = async (taskId: string) => {
     const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+    
+    // Clear any existing polling interval to prevent duplicates
+    if (pollingIntervalRef.current) {
+      console.log('⚠️  Clearing existing polling interval');
+      clearInterval(pollingIntervalRef.current);
+      pollingIntervalRef.current = null;
+    }
     
     const pollInterval = setInterval(async () => {
       try {
@@ -339,6 +358,7 @@ export function LeadGeneration() {
             }
           } else if (data.status === 'completed') {
             clearInterval(pollInterval);
+            pollingIntervalRef.current = null;
             setProgress(100);
             
             // Fetch the generated leads
@@ -370,6 +390,7 @@ export function LeadGeneration() {
             setIsGenerating(false);
           } else if (data.status === 'failed') {
             clearInterval(pollInterval);
+            pollingIntervalRef.current = null;
             setProgressMessage(`Error: ${data.message || 'Lead generation failed'}`);
             setIsGenerating(false);
             
@@ -384,9 +405,13 @@ export function LeadGeneration() {
       }
     }, 2000); // Poll every 2 seconds
     
+    // Store interval reference
+    pollingIntervalRef.current = pollInterval;
+    
     // Stop polling after 10 minutes
     setTimeout(() => {
       clearInterval(pollInterval);
+      pollingIntervalRef.current = null;
       if (isGenerating) {
         setProgressMessage('Task timeout - please check leads page');
         setIsGenerating(false);
@@ -924,13 +949,13 @@ export function LeadGeneration() {
                 <input
                   type="number"
                   value={maxResults}
-                  onChange={(e) => setMaxResults(Math.min(parseInt(e.target.value) || 50, quota?.quota_remaining || 1000))}
+                  onChange={(e) => setMaxResults(Math.min(parseInt(e.target.value) || 50, 200))}
                   min="1"
-                  max={quota?.quota_remaining || 1000}
+                  max="200"
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
                 <p className="text-sm text-gray-500 mt-1">
-                  Maximum: {quota?.quota_remaining.toLocaleString() || 0} (based on your quota)
+                  Maximum: 200 leads per request • Your quota: {quota?.quota_remaining.toLocaleString() || 0} remaining
                 </p>
               </div>
 

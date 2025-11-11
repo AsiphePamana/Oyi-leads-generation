@@ -471,8 +471,8 @@ def scrape_google_places_task(
             scraper_method = 'apify'
             scraper_name = "Apify"
         
-        # Track COMPLETE leads (with BOTH email AND phone)
-        leads_with_emails = 0  # Counter for complete leads (email + phone)
+        # Track qualified leads (with email OR phone)
+        leads_with_emails = 0  # Counter for qualified leads (email or phone)
         total_leads_created = 0  # All leads created (including partial)
         total_leads_updated = 0  # All leads updated
         total_scraped = 0
@@ -668,8 +668,8 @@ def scrape_google_places_task(
                         existing_lead.notes = f"Updated from {scraper_source}.\nAddress: {lead_data.get('address')}\nRating: {lead_data.get('rating')}\nReviews: {lead_data.get('total_reviews')}"
                         
                         batch_updated += 1
-                        # Only count if has BOTH email AND phone (user's goal)
-                        if email and phone:
+                        # Count if has email OR phone (accept either)
+                        if email or phone:
                             batch_emails_found += 1
                             leads_with_emails += 1  # Update total immediately for real-time progress
                             
@@ -724,9 +724,9 @@ def scrape_google_places_task(
                         
                         scraper_source = "Google Maps API" if not use_apify else "Google Maps via Apify"
                         
-                        # Only count if has BOTH email AND phone (user's goal)
-                        # For quota management, we ONLY create leads with BOTH email AND phone
-                        if email and phone:
+                        # Count if has email OR phone (accept either for better results)
+                        # For quota management, we create leads with email OR phone
+                        if email or phone:
                             # Create the lead object
                             lead = Lead(
                                 organization_id=organization_id,

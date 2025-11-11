@@ -548,8 +548,23 @@ async def websocket_scraping_status(websocket: WebSocket, task_id: str):
         }
         await websocket.send_json(initial_status)
         
+        # Keepalive: Send ping every 30 seconds to prevent connection timeout
+        last_ping_time = asyncio.get_event_loop().time()
+        PING_INTERVAL = 30  # seconds
+        
         # Listen for messages from Redis pub/sub
         async for message in pubsub.listen():
+            # Send periodic keepalive ping to prevent connection timeout
+            current_time = asyncio.get_event_loop().time()
+            if current_time - last_ping_time >= PING_INTERVAL:
+                try:
+                    await websocket.send_json({
+                        "type": "ping",
+                        "timestamp": current_time
+                    })
+                    last_ping_time = current_time
+                except Exception:
+                    break  # Connection lost
             if message["type"] == "message":
                 try:
                     # Forward progress update to WebSocket client
