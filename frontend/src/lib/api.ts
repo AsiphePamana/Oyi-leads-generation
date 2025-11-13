@@ -15,13 +15,13 @@ export const API_URL = normalizeUrl(ENV_URL);
 export const API_BASE_URL = API_URL.replace(/\/api\/v1$/, '');
 
 // Log configuration (helpful for debugging)
-if (import.meta.env.DEV) {
-  console.log('[API] Configuration:', {
-    VITE_API_URL: import.meta.env.VITE_API_URL,
-    API_URL,
-    API_BASE_URL
-  });
-}
+console.log('[API] Configuration:', {
+  VITE_API_URL: import.meta.env.VITE_API_URL,
+  API_URL,
+  API_BASE_URL,
+  DEV: import.meta.env.DEV,
+  MODE: import.meta.env.MODE
+});
 
 const api = axios.create({
   baseURL: API_URL,
@@ -37,8 +37,36 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+  console.log('[API] Request:', {
+    method: config.method?.toUpperCase(),
+    url: config.url,
+    baseURL: config.baseURL,
+    fullURL: `${config.baseURL}${config.url}`,
+    headers: config.headers
+  });
   return config;
 });
+
+// Add response interceptor to log responses and errors
+api.interceptors.response.use(
+  (response) => {
+    console.log('[API] Response:', {
+      status: response.status,
+      url: response.config.url,
+      headers: response.headers
+    });
+    return response;
+  },
+  (error) => {
+    console.error('[API] Error:', {
+      message: error.message,
+      status: error.response?.status,
+      url: error.config?.url,
+      headers: error.response?.headers
+    });
+    return Promise.reject(error);
+  }
+);
 
 export interface User {
   id: number;

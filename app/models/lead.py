@@ -16,6 +16,11 @@ class LeadStatus(str, enum.Enum):
     NURTURING = "nurturing"
     UNQUALIFIED = "unqualified"
 
+class EmailOutreachStatus(str, enum.Enum):
+    NEW = "new"        # Lead exists but no email has been sent yet
+    PENDING = "pending"  # Lead was created but email send action hasn't been triggered yet
+    SENT = "sent"      # Email has been successfully delivered
+
 class LeadPriority(str, enum.Enum):
     LOW = "low"
     MEDIUM = "medium"
@@ -37,6 +42,7 @@ class Lead(Base):
     
     # Lead Details
     status = Column(Enum(LeadStatus), default=LeadStatus.NEW, nullable=False, index=True)
+    email_outreach_status = Column(Enum(EmailOutreachStatus), default=EmailOutreachStatus.NEW, nullable=False, index=True)
     priority = Column(Enum(LeadPriority), default=LeadPriority.MEDIUM, nullable=False)
     estimated_value = Column(Numeric(10, 2), nullable=True)  # Potential deal value
     

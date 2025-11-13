@@ -30,9 +30,9 @@ CELERY_PID=$!
 sleep 2
 
 # Start Frontend (in frontend directory)
-echo " Starting Frontend on http://localhost:3000..."
+echo " Starting Frontend on http://localhost:3001..."
 cd frontend
-npm run dev &
+VITE_API_URL=http://192.168.0.177:8000 npm run dev &
 FRONTEND_PID=$!
 
 # Return to root directory
@@ -43,7 +43,7 @@ echo " All Services Started!"
 echo "================================"
 echo " Backend:  http://localhost:8000"
 echo " API Docs: http://localhost:8000/docs"
-echo " Frontend: http://localhost:3000"
+echo " Frontend: http://localhost:3001"
 echo "  Celery:  Running in background"
 echo ""
 echo "Process IDs:"

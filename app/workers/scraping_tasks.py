@@ -19,6 +19,7 @@ from app.services.enrichment_service import enrichment_service
 import os
 from app.services.google_places_service import google_places_service
 from app.services.hunter_service import hunter_service
+from app.services.lead_deduplication_service import get_lead_deduplication_service
 from app.models.scraping_job import ScrapingJob, ScrapingStatus, ScrapingQuota
 from app.models.lead import Lead, LeadStatus, LeadPriority
 from app.models.organization import Organization
@@ -440,9 +441,15 @@ def scrape_google_places_task(
     """
     
     db = next(get_db())
+    dedup_service = get_lead_deduplication_service()
     
     try:
         logger.info(f"Starting Google Maps scraping: {query} in {location} - Target: {max_results} leads WITH emails")
+        
+        # Get existing leads for this query+location to avoid duplicates
+        existing_business_names = dedup_service.get_existing_leads_for_query(
+            query, location, organization_id, db
+        )
         
         # Update task progress
         self.update_state(state='PROGRESS', meta={'current': 0, 'total': max_results, 'status': 'Initializing...'})
@@ -582,6 +589,11 @@ def scrape_google_places_task(
                 # Run async enrichment in event loop
                 enriched_leads = asyncio.run(enrichment_service.enrich_leads_batch(places))
             
+            # Apply location filtering to ensure leads are from the exact target location
+            logger.info(f"Applying location filtering for '{location}' to {len(enriched_leads)} leads")
+            enriched_leads = dedup_service.filter_leads_by_location(enriched_leads, location)
+            logger.info(f"After location filtering: {len(enriched_leads)} leads remain")
+            
             # Save leads
             self.update_state(
                 state='PROGRESS',
@@ -632,24 +644,27 @@ def scrape_google_places_task(
                     
                     logger.info(f"✅ Valid lead found: {lead_data.get('business_name')} (has {' + '.join(contact_info)})")
                     
-                    # Check if lead already exists (by company name + location OR by email)
+                    # Check if this business name already exists from previous scraping
                     company_name = lead_data.get("business_name")
+                    if company_name:
+                        normalized_name = dedup_service.normalize_business_name(company_name)
+                        if normalized_name in existing_business_names:
+                            logger.info(f"⏭️  Skipping known business: {company_name} (already exists from previous scraping)")
+                            continue
                     
-                    existing_lead = None
-                    # Try to find by email first (only if email exists)
-                    if email:
-                        existing_lead = db.query(Lead).filter(
-                            Lead.email == email,
-                            Lead.organization_id == organization_id
-                        ).first()
+                    # Enhanced duplicate detection using deduplication service
+                    company_name = lead_data.get("business_name")
+                    business_address = lead_data.get("address", "")
                     
-                    if not existing_lead and company_name and phone:
-                        # Try to find by company name + phone
-                        existing_lead = db.query(Lead).filter(
-                            Lead.company == company_name,
-                            Lead.phone == phone,
-                            Lead.organization_id == organization_id
-                        ).first()
+                    existing_lead = dedup_service.find_duplicate_leads(
+                        business_name=company_name,
+                        business_address=business_address,
+                        business_type=query,  # Use the search query as business type
+                        email=email,
+                        phone=phone,
+                        organization_id=organization_id,
+                        db=db
+                    )
                     
                     if existing_lead:
                         # Update existing lead with new data (only safe fields)

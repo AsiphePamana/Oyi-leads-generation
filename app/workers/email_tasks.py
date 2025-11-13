@@ -15,7 +15,7 @@ from app.models.email_send import EmailSend, EmailStatus
 from app.models.email_event import EmailEvent, EventType
 from app.models.campaign import Campaign, CampaignStatus
 from app.models.email_template import EmailTemplate
-from app.models.lead import Lead
+from app.models.lead import Lead, EmailOutreachStatus
 from app.models.user import User
 from app.models.organization import Organization
 
@@ -142,6 +142,10 @@ def send_single_email(self, email_send_id: int) -> Dict[str, Any]:
             
             # Update campaign statistics
             campaign.emails_sent += 1
+            
+            # Update lead email outreach status to SENT
+            lead.email_outreach_status = EmailOutreachStatus.SENT
+            lead.last_contacted_at = datetime.now(timezone.utc)
             
             # Check if all emails have been processed (sent, failed, or bounced)
             total_processed = campaign.emails_sent + campaign.emails_failed + campaign.emails_bounced

@@ -1,0 +1,288 @@
+"""
+Lead Deduplication and Location Filtering Service
+
+Handles:
+1. Advanced duplicate detection based on business name, location, and business type
+2. Strict location matching to prevent leads from wrong locations
+3. Intelligent lead filtering before database insertion
+"""
+
+import logging
+import re
+from typing import List, Dict, Any, Optional, Tuple
+from sqlalchemy.orm import Session
+from sqlalchemy import and_, or_, func
+from difflib import SequenceMatcher
+from geopy.geocoders import Nominatim
+from geopy.distance import geodesic
+import time
+
+from app.models.lead import Lead
+
+logger = logging.getLogger(__name__)
+
+
+class LeadDeduplicationService:
+    """Service for advanced lead deduplication and location filtering"""
+    
+    def __init__(self):
+        self.geocoder = Nominatim(user_agent="oyi-lead-generator")
+        self.similarity_threshold = 0.85  # 85% similarity for business names
+        self.location_radius_km = 5  # 5km radius for location matching
+        
+    def normalize_business_name(self, name: str) -> str:
+        """Normalize business name for comparison"""
+        if not name:
+            return ""
+        
+        # Convert to lowercase
+        normalized = name.lower().strip()
+        
+        # Remove common business suffixes/prefixes
+        suffixes = [
+            r'\b(pty\s*ltd|ltd|llc|inc|corp|corporation|company|co\.|co\b)',
+            r'\b(restaurant|hotel|motel|lodge|guesthouse|guest\s*house)',
+            r'\b(the\s+)',  # Remove "the" at the beginning
+            r'\s*[&+]\s*',  # Remove & and + symbols
+        ]
+        
+        for suffix in suffixes:
+            normalized = re.sub(suffix, '', normalized, flags=re.IGNORECASE)
+        
+        # Remove extra whitespace
+        normalized = re.sub(r'\s+', ' ', normalized).strip()
+        
+        return normalized
+    
+    def normalize_location(self, location: str) -> str:
+        """Normalize location string for comparison"""
+        if not location:
+            return ""
+        
+        normalized = location.lower().strip()
+        
+        # Remove common location suffixes
+        suffixes = [
+            r'\b(south\s*africa|sa)\b',
+            r'\b(eastern\s*cape|western\s*cape|gauteng|kwazulu\s*natal)\b',
+            r'\b(street|st|road|rd|avenue|ave|drive|dr)\b',
+        ]
+        
+        for suffix in suffixes:
+            normalized = re.sub(suffix, '', normalized, flags=re.IGNORECASE)
+        
+        # Remove extra whitespace and punctuation
+        normalized = re.sub(r'[,\-\s]+', ' ', normalized).strip()
+        
+        return normalized
+    
+    def calculate_business_similarity(self, name1: str, name2: str) -> float:
+        """Calculate similarity between two business names"""
+        norm1 = self.normalize_business_name(name1)
+        norm2 = self.normalize_business_name(name2)
+        
+        if not norm1 or not norm2:
+            return 0.0
+        
+        return SequenceMatcher(None, norm1, norm2).ratio()
+    
+    def is_location_match(self, target_location: str, business_address: str) -> bool:
+        """
+        Check if business address matches the target location
+        
+        Args:
+            target_location: The location specified by the user (e.g., "Quigney, Eastern Cape")
+            business_address: The address of the scraped business
+            
+        Returns:
+            True if the business is in the target location, False otherwise
+        """
+        if not target_location or not business_address:
+            return False
+        
+        # Normalize both locations
+        target_norm = self.normalize_location(target_location)
+        address_norm = self.normalize_location(business_address)
+        
+        # Extract key location terms from target
+        target_terms = set(target_norm.split())
+        address_terms = set(address_norm.split())
+        
+        # Check if main location terms are present in the address
+        # At least 60% of target terms should be in the address
+        if len(target_terms) == 0:
+            return True  # If no specific location terms, accept all
+        
+        matching_terms = target_terms.intersection(address_terms)
+        match_ratio = len(matching_terms) / len(target_terms)
+        
+        logger.debug(f"Location match check: '{target_location}' vs '{business_address}' = {match_ratio:.2f}")
+        
+        return match_ratio >= 0.6  # 60% of location terms must match
+    
+    def find_duplicate_leads(
+        self,
+        business_name: str,
+        business_address: str,
+        business_type: str,
+        email: Optional[str],
+        phone: Optional[str],
+        organization_id: int,
+        db: Session
+    ) -> Optional[Lead]:
+        """
+        Advanced duplicate detection based on multiple criteria
+        
+        Args:
+            business_name: Name of the business
+            business_address: Address of the business  
+            business_type: Type/category of business
+            email: Email address (if available)
+            phone: Phone number (if available)
+            organization_id: Organization ID
+            db: Database session
+            
+        Returns:
+            Existing Lead if duplicate found, None otherwise
+        """
+        
+        # 1. Exact email match (strongest indicator)
+        if email:
+            existing = db.query(Lead).filter(
+                Lead.email == email,
+                Lead.organization_id == organization_id,
+                Lead.is_active == True
+            ).first()
+            if existing:
+                logger.info(f"Duplicate found by email: {email}")
+                return existing
+        
+        # 2. Exact phone match
+        if phone:
+            # Clean phone number for comparison
+            clean_phone = re.sub(r'[^\d+]', '', phone)
+            existing = db.query(Lead).filter(
+                Lead.phone.ilike(f"%{clean_phone[-9:]}%"),  # Match last 9 digits
+                Lead.organization_id == organization_id,
+                Lead.is_active == True
+            ).first()
+            if existing:
+                logger.info(f"Duplicate found by phone: {phone}")
+                return existing
+        
+        # 3. Business name + location similarity
+        if business_name:
+            # Get all leads in the same organization
+            potential_duplicates = db.query(Lead).filter(
+                Lead.organization_id == organization_id,
+                Lead.is_active == True,
+                Lead.company.isnot(None)
+            ).all()
+            
+            for existing_lead in potential_duplicates:
+                # Calculate business name similarity
+                name_similarity = self.calculate_business_similarity(
+                    business_name, 
+                    existing_lead.company or ""
+                )
+                
+                # Check location similarity if addresses are available
+                location_match = True  # Default to True if no address comparison
+                if business_address and existing_lead.address:
+                    location_match = self.is_location_match(
+                        business_address, 
+                        existing_lead.address
+                    )
+                
+                # Consider it a duplicate if:
+                # - High name similarity (85%+) AND location match
+                # - OR exact name match
+                if (name_similarity >= self.similarity_threshold and location_match) or name_similarity >= 0.95:
+                    logger.info(f"Duplicate found by name+location similarity: {business_name} (similarity: {name_similarity:.2f})")
+                    return existing_lead
+        
+        return None
+    
+    def filter_leads_by_location(
+        self,
+        leads: List[Dict[str, Any]], 
+        target_location: str
+    ) -> List[Dict[str, Any]]:
+        """
+        Filter scraped leads to only include those in the target location
+        
+        Args:
+            leads: List of scraped lead data
+            target_location: The exact location specified by user
+            
+        Returns:
+            Filtered list containing only leads from target location
+        """
+        if not target_location:
+            return leads
+        
+        filtered_leads = []
+        
+        for lead in leads:
+            business_address = lead.get('address', '')
+            business_name = lead.get('business_name', lead.get('name', ''))
+            
+            if self.is_location_match(target_location, business_address):
+                filtered_leads.append(lead)
+                logger.debug(f"✅ Location match: {business_name} in {business_address}")
+            else:
+                logger.debug(f"❌ Location mismatch: {business_name} in {business_address} (target: {target_location})")
+        
+        logger.info(f"Location filtering: {len(filtered_leads)}/{len(leads)} leads match target location '{target_location}'")
+        
+        return filtered_leads
+    
+    def get_existing_leads_for_query(
+        self,
+        query: str,
+        location: str,
+        organization_id: int,
+        db: Session
+    ) -> List[str]:
+        """
+        Get list of business names that already exist for this query+location combination
+        
+        Args:
+            query: Business type query
+            location: Target location
+            organization_id: Organization ID
+            db: Database session
+            
+        Returns:
+            List of normalized business names that already exist
+        """
+        # Get all leads for this organization that match the business type
+        existing_leads = db.query(Lead).filter(
+            Lead.organization_id == organization_id,
+            Lead.is_active == True,
+            or_(
+                Lead.job_title.ilike(f"%{query}%"),
+                Lead.notes.ilike(f"%{query}%"),
+                Lead.source_details.ilike(f"%{query}%")
+            )
+        ).all()
+        
+        existing_names = []
+        for lead in existing_leads:
+            if lead.company:
+                # Check if this lead is from the target location
+                if not location or self.is_location_match(location, lead.address or ""):
+                    normalized_name = self.normalize_business_name(lead.company)
+                    existing_names.append(normalized_name)
+        
+        logger.info(f"Found {len(existing_names)} existing leads for query '{query}' in '{location}'")
+        return existing_names
+
+
+# Global service instance
+lead_deduplication_service = LeadDeduplicationService()
+
+
+def get_lead_deduplication_service() -> LeadDeduplicationService:
+    """Get the global lead deduplication service instance"""
+    return lead_deduplication_service

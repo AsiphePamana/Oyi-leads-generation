@@ -79,7 +79,7 @@ export const Leads: React.FC = () => {
       };
 
       if (search) filters.search = search;
-      if (statusFilter) filters.status = [statusFilter];
+      if (statusFilter) filters.email_outreach_status = [statusFilter];
       if (priorityFilter) filters.priority = [priorityFilter];
 
       const response = await leadApi.getLeads(filters);
@@ -254,6 +254,15 @@ export const Leads: React.FC = () => {
     navigate('/campaigns', { state: { selectedLeads: selectedLeads, openWizard: true } });
   };
 
+  const getEmailOutreachStatusColor = (status: string) => {
+    const colors: Record<string, string> = {
+      new: 'bg-green-100 text-green-800',        // Fresh leads - Green
+      pending: 'bg-amber-100 text-amber-800',    // Waiting for email - Amber/Yellow
+      sent: 'bg-blue-100 text-blue-800',         // Email delivered - Blue
+    };
+    return colors[status] || 'bg-gray-100 text-gray-800';
+  };
+
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
       new: 'bg-blue-100 text-blue-800',
@@ -363,14 +372,8 @@ export const Leads: React.FC = () => {
               >
                 <option value="">All Statuses</option>
                 <option value="new">New</option>
-                <option value="contacted">Contacted</option>
-                <option value="qualified">Qualified</option>
-                <option value="proposal">Proposal</option>
-                <option value="negotiation">Negotiation</option>
-                <option value="closed_won">Closed Won</option>
-                <option value="closed_lost">Closed Lost</option>
-                <option value="nurturing">Nurturing</option>
-                <option value="unqualified">Unqualified</option>
+                <option value="pending">Pending</option>
+                <option value="sent">Sent</option>
               </select>
             </div>
 
@@ -509,8 +512,8 @@ export const Leads: React.FC = () => {
                           {lead.company || '-'}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(lead.status)}`}>
-                            {lead.status}
+                          <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${getEmailOutreachStatusColor(lead.email_outreach_status)}`}>
+                            {lead.email_outreach_status}
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm">

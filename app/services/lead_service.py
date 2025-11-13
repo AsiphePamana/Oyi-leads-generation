@@ -118,6 +118,9 @@ class LeadService:
             if filters.status:
                 query = query.filter(Lead.status.in_(filters.status))
             
+            if filters.email_outreach_status:
+                query = query.filter(Lead.email_outreach_status.in_(filters.email_outreach_status))
+            
             if filters.priority:
                 query = query.filter(Lead.priority.in_(filters.priority))
             

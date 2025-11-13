@@ -109,8 +109,9 @@ class GoogleMapsPlaywrightScraper:
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
             })
             
-            # Build search URL
-            search_query = f"{query} {location}"
+            # Build search URL with more specific location targeting
+            # Use "in" to be more specific about location constraint
+            search_query = f"{query} in {location}"
             maps_url = f"https://www.google.com/maps/search/{quote(search_query)}"
             
             logger.info(f"📍 Navigating to: {maps_url}")

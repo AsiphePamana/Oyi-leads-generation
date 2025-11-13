@@ -2,7 +2,7 @@ from pydantic import BaseModel, EmailStr, ConfigDict, Field
 from typing import Optional, List
 from datetime import datetime
 from decimal import Decimal
-from app.models.lead import LeadStatus, LeadPriority
+from app.models.lead import LeadStatus, LeadPriority, EmailOutreachStatus
 
 class LeadBase(BaseModel):
     first_name: str = Field(..., min_length=1, max_length=100)
@@ -13,6 +13,7 @@ class LeadBase(BaseModel):
     job_title: Optional[str] = Field(None, max_length=150)
     
     status: LeadStatus = LeadStatus.NEW
+    email_outreach_status: EmailOutreachStatus = EmailOutreachStatus.NEW
     priority: LeadPriority = LeadPriority.MEDIUM
     estimated_value: Optional[Decimal] = Field(None, ge=0)
     
@@ -49,6 +50,7 @@ class LeadUpdate(BaseModel):
     job_title: Optional[str] = Field(None, max_length=150)
     
     status: Optional[LeadStatus] = None
+    email_outreach_status: Optional[EmailOutreachStatus] = None
     priority: Optional[LeadPriority] = None
     estimated_value: Optional[Decimal] = Field(None, ge=0)
     
@@ -99,6 +101,7 @@ class LeadListItem(BaseModel):
     email: Optional[str] = None  # Email is optional
     company: Optional[str] = None
     status: LeadStatus
+    email_outreach_status: EmailOutreachStatus
     priority: LeadPriority
     lead_score: int
     estimated_value: Optional[Decimal] = None
@@ -126,6 +129,7 @@ class LeadStats(BaseModel):
 class LeadFilters(BaseModel):
     """Filters for lead queries"""
     status: Optional[List[LeadStatus]] = None
+    email_outreach_status: Optional[List[EmailOutreachStatus]] = None
     priority: Optional[List[LeadPriority]] = None
     assigned_to_user_id: Optional[int] = None
     team_id: Optional[int] = None

@@ -70,6 +70,7 @@ def get_leads(
     
     # Filters
     status: Optional[List[str]] = Query(None, description="Filter by status"),
+    email_outreach_status: Optional[List[str]] = Query(None, description="Filter by email outreach status"),
     priority: Optional[List[str]] = Query(None, description="Filter by priority"),
     assigned_to_user_id: Optional[int] = Query(None, description="Filter by assigned user"),
     team_id: Optional[int] = Query(None, description="Filter by team"),
@@ -97,6 +98,7 @@ def get_leads(
     # Build filters object
     filters = LeadFilters(
         status=status,
+        email_outreach_status=email_outreach_status,
         priority=priority,
         assigned_to_user_id=assigned_to_user_id,
         team_id=team_id,

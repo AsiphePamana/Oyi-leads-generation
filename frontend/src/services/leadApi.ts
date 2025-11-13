@@ -9,6 +9,7 @@ export interface Lead {
   company?: string;
   job_title?: string;
   status: string;
+  email_outreach_status: string;
   priority: string;
   estimated_value?: number;
   source_id?: number;
@@ -46,6 +47,7 @@ export interface LeadCreate {
   company?: string;
   job_title?: string;
   status?: string;
+  email_outreach_status?: string;
   priority?: string;
   estimated_value?: number;
   source_id?: number;
@@ -74,6 +76,7 @@ export interface LeadUpdate {
   company?: string;
   job_title?: string;
   status?: string;
+  email_outreach_status?: string;
   priority?: string;
   estimated_value?: number;
   source_id?: number;
@@ -120,6 +123,7 @@ export interface LeadFilters {
   sort_by?: string;
   sort_order?: 'asc' | 'desc';
   status?: string[];
+  email_outreach_status?: string[];
   priority?: string[];
   assigned_to_user_id?: number;
   team_id?: number;

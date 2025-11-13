@@ -16,7 +16,7 @@ from email.mime.multipart import MIMEMultipart
 from app.workers.celery_app import celery_app
 from app.core.database import get_db
 from app.models.campaign import Campaign, CampaignStatus
-from app.models.lead import Lead, LeadStatus
+from app.models.lead import Lead, LeadStatus, EmailOutreachStatus
 from app.models.user import User
 from app.models.email_send import EmailSend, EmailStatus
 from app.services.ai_service import AIService
@@ -911,6 +911,7 @@ def send_campaign_batch(
                     
                     if result.get('success'):
                         lead.status = LeadStatus.CONTACTED
+                        lead.email_outreach_status = EmailOutreachStatus.SENT
                         lead.last_contacted = datetime.utcnow()
                         total_sent += 1
                     else:

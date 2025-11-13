@@ -86,24 +86,34 @@ def setup_super_admin():
         import traceback
         logger.error(traceback.format_exc())
 
-# CORS middleware - Use ALLOWED_ORIGINS from environment variable
-# This allows the app to work in both development and production
-allowed_origins = settings.ALLOWED_ORIGINS.split(",") if settings.ALLOWED_ORIGINS else [
+# CORS middleware - Always include development origins plus any from environment
+development_origins = [
     "http://localhost:3000",
-    "http://localhost:5173",
+    "http://localhost:5173", 
     "http://localhost:3001",
     "http://127.0.0.1:3000",
     "http://127.0.0.1:5173",
     "http://127.0.0.1:3001",
-    # Local network IPs for mobile/tablet testing
+    # Current machine IP (updated)
+    "http://192.168.0.177:3000",
+    "http://192.168.0.177:3001", 
+    "http://192.168.0.177:5173",
+    # Previous IP that frontend might be using
+    "http://192.168.0.137:3000",
+    "http://192.168.0.137:3001",
+    "http://192.168.0.137:5173",
+    # Other local network IPs
     "http://192.168.0.145:3000",
     "http://192.168.0.145:3001",
     "http://192.168.0.145:5173",
-    # Current local network IP (actual machine IP)
     "http://192.168.0.240:3000",
     "http://192.168.0.240:3001",
     "http://192.168.0.240:5173",
 ]
+
+# Combine environment origins with development origins
+env_origins = settings.ALLOWED_ORIGINS.split(",") if settings.ALLOWED_ORIGINS else []
+allowed_origins = list(set(development_origins + env_origins))  # Remove duplicates
 
 print(f" [CORS] Allowed origins configured: {allowed_origins}")
 
@@ -112,8 +122,18 @@ app.add_middleware(
     allow_origins=allowed_origins,  # Use the list of allowed origins
     allow_origin_regex=r"http://(localhost|127\.0\.0\.1|192\.168\.0\.\d+):(3000|3001|5173)",  # Regex as backup
     allow_credentials=True,
-    allow_methods=["*"],  # Allow all HTTP methods (GET, POST, PUT, DELETE, OPTIONS, etc.)
-    allow_headers=["*"],  # Allow all headers (Content-Type, Authorization, etc.)
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH", "HEAD"],  # Explicit methods
+    allow_headers=[
+        "Accept",
+        "Accept-Language", 
+        "Content-Language",
+        "Content-Type",
+        "Authorization",
+        "X-Requested-With",
+        "X-CSRFToken",
+        "Cache-Control",
+        "Pragma"
+    ],  # Explicit headers that are commonly used
     expose_headers=["*"],  # Expose all headers to the frontend
 )
 
@@ -170,6 +190,12 @@ async def health_check():
 async def favicon():
     """Return empty response for favicon requests to avoid 404 errors"""
     return Response(status_code=204)
+
+# Test CORS endpoint
+@app.get("/api/v1/test-cors")
+async def test_cors():
+    """Test endpoint to verify CORS is working"""
+    return {"message": "CORS is working!", "timestamp": "2025-11-13T22:40:00Z"}
 
 # Include API routes
 from app.api.v1.api import api_router

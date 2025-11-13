@@ -10,6 +10,7 @@ interface Lead {
   last_name: string;
   email?: string;  // Email is optional
   company: string;
+  email_outreach_status?: string;  // Track email outreach status
 }
 
 interface EmailTemplate {
@@ -80,7 +81,13 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
           const token = localStorage.getItem('access_token') || localStorage.getItem('token');
           // Using API_URL from lib/api
           
-          const response = await fetch(`${API_URL}/leads/`, {
+          // Only fetch leads that haven't been sent emails yet (NEW or PENDING status)
+          const params = new URLSearchParams({
+            email_outreach_status: 'new',
+          });
+          params.append('email_outreach_status', 'pending');
+          
+          const response = await fetch(`${API_URL}/leads/?${params.toString()}`, {
             headers: { 'Authorization': `Bearer ${token}` }
           });
           
@@ -94,7 +101,8 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
               first_name: lead.first_name,
               last_name: lead.last_name,
               email: lead.email,
-              company: lead.company || 'N/A'
+              company: lead.company || 'N/A',
+              email_outreach_status: lead.email_outreach_status
             }));
             setLeads(fetchedLeads);
           } else {
@@ -325,6 +333,15 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
               </div>
 
               <div>
+                {/* Info about filtered leads */}
+                <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <p className="text-sm text-blue-800 font-medium mb-1">📧 Smart Lead Filtering</p>
+                  <p className="text-sm text-blue-700">
+                    Only showing leads that haven't received emails yet (status: "New" or "Pending"). 
+                    This prevents duplicate emails to the same recipients.
+                  </p>
+                </div>
+
                 <div className="flex items-center justify-between mb-3">
                   <label className="block text-sm font-medium text-gray-700">
                     Select Recipients * ({campaignData.selectedLeads.length} selected)
@@ -391,14 +408,27 @@ export const CampaignWizard: React.FC<CampaignWizardProps> = ({
                         </p>
                         {lead.email ? (
                           <p className="text-sm text-gray-600 flex items-center gap-1">
-                            <span className="text-green-600"></span> {lead.email}
+                            <span className="text-green-600">✓</span> {lead.email}
                           </p>
                         ) : (
                           <p className="text-sm text-orange-600 flex items-center gap-1">
-                            <span></span> No email - will be skipped
+                            <span>⚠</span> No email - will be skipped
                           </p>
                         )}
-                        <p className="text-xs text-gray-500">{lead.company}</p>
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs text-gray-500">{lead.company}</p>
+                          {lead.email_outreach_status && (
+                            <span className={`px-2 py-1 text-xs font-medium rounded-full ${
+                              lead.email_outreach_status === 'new' 
+                                ? 'bg-green-100 text-green-800' 
+                                : lead.email_outreach_status === 'pending'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-gray-100 text-gray-800'
+                            }`}>
+                              {lead.email_outreach_status}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </label>
                   ))}
