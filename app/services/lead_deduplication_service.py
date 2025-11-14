@@ -86,6 +86,33 @@ class LeadDeduplicationService:
         
         return SequenceMatcher(None, norm1, norm2).ratio()
     
+    def fuzzy_match_terms(self, term1: str, term2: str, threshold: float = 0.85) -> bool:
+        """
+        Check if two location terms are similar enough (handles typos)
+        
+        Args:
+            term1: First term to compare
+            term2: Second term to compare
+            threshold: Similarity threshold (0.0 to 1.0, default 0.85)
+        
+        Returns:
+            True if terms are similar enough, False otherwise
+        
+        Examples:
+            - "queenstowns" vs "queenstown" → 0.95 similarity → True
+            - "cape" vs "cape" → 1.0 similarity → True
+            - "durban" vs "johannesburg" → 0.0 similarity → False
+        """
+        if not term1 or not term2:
+            return False
+        
+        # Skip very short terms (less than 3 chars) to avoid false positives
+        if len(term1) < 3 or len(term2) < 3:
+            return term1.lower() == term2.lower()
+        
+        similarity = SequenceMatcher(None, term1.lower(), term2.lower()).ratio()
+        return similarity >= threshold
+    
     def is_location_match(self, target_location: str, business_address: str) -> bool:
         """
         Check if business address matches the target location
@@ -131,12 +158,35 @@ class LeadDeduplicationService:
         if len(target_terms) == 0:
             return True  # If no specific location terms, accept all
         
+        # First try exact matching
         matching_terms = target_terms.intersection(address_terms)
         match_ratio = len(matching_terms) / len(target_terms)
         
-        logger.debug(f"Location match check: '{target_location}' vs '{business_address}' = {match_ratio:.2f}")
+        if match_ratio >= 0.4:
+            logger.debug(f"Location match via exact terms: '{target_location}' vs '{business_address}' = {match_ratio:.2f}")
+            return True
         
-        return match_ratio >= 0.4  # 40% of location terms must match (more lenient)
+        # If exact matching fails, try fuzzy matching (handles typos)
+        fuzzy_matches = 0
+        matched_pairs = []
+        
+        for target_term in target_terms:
+            for address_term in address_terms:
+                if self.fuzzy_match_terms(target_term, address_term, threshold=0.85):
+                    fuzzy_matches += 1
+                    matched_pairs.append(f"{target_term}≈{address_term}")
+                    break  # Found a match for this target term, move to next
+        
+        fuzzy_ratio = fuzzy_matches / len(target_terms)
+        
+        if fuzzy_ratio >= 0.4:
+            logger.info(f"✅ Location match via fuzzy matching: '{target_location}' ≈ '{business_address}'")
+            logger.info(f"   Matched pairs: {', '.join(matched_pairs)}")
+            logger.info(f"   Fuzzy ratio: {fuzzy_ratio:.2%}")
+            return True
+        
+        logger.debug(f"Location no match: '{target_location}' vs '{business_address}' (exact: {match_ratio:.2f}, fuzzy: {fuzzy_ratio:.2f})")
+        return False
     
     def find_duplicate_leads(
         self,
