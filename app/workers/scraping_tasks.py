@@ -897,7 +897,11 @@ def scrape_google_places_task(
         
     except Exception as e:
         logger.error(f"❌ Error in Google Places scraping: {str(e)}", exc_info=True)
-        logger.error(f"❌ Task failed at leads_with_emails={leads_with_emails}, total_scraped={total_scraped}")
+        # Log progress if variables are defined
+        try:
+            logger.error(f"❌ Task failed at leads_with_emails={leads_with_emails}, total_scraped={total_scraped}")
+        except NameError:
+            logger.error(f"❌ Task failed during initialization")
         
         # Rollback any pending transactions
         try:
