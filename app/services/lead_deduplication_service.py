@@ -196,6 +196,7 @@ class LeadDeduplicationService:
         email: Optional[str],
         phone: Optional[str],
         organization_id: int,
+        user_id: int,
         db: Session
     ) -> Optional[Lead]:
         """
@@ -219,10 +220,11 @@ class LeadDeduplicationService:
             existing = db.query(Lead).filter(
                 Lead.email == email,
                 Lead.organization_id == organization_id,
+                Lead.created_by_user_id == user_id,
                 Lead.is_active == True
             ).first()
             if existing:
-                logger.info(f"Duplicate found by email: {email}")
+                logger.info(f"Duplicate found by email: {email} (user: {user_id})")
                 return existing
         
         # 2. Exact phone match
@@ -232,17 +234,19 @@ class LeadDeduplicationService:
             existing = db.query(Lead).filter(
                 Lead.phone.ilike(f"%{clean_phone[-9:]}%"),  # Match last 9 digits
                 Lead.organization_id == organization_id,
+                Lead.created_by_user_id == user_id,
                 Lead.is_active == True
             ).first()
             if existing:
-                logger.info(f"Duplicate found by phone: {phone}")
+                logger.info(f"Duplicate found by phone: {phone} (user: {user_id})")
                 return existing
         
         # 3. Business name + location similarity
         if business_name:
-            # Get all leads in the same organization
+            # Get all leads for this specific user (data isolation)
             potential_duplicates = db.query(Lead).filter(
                 Lead.organization_id == organization_id,
+                Lead.created_by_user_id == user_id,
                 Lead.is_active == True,
                 Lead.company.isnot(None)
             ).all()
@@ -266,7 +270,7 @@ class LeadDeduplicationService:
                 # - High name similarity (85%+) AND location match
                 # - OR exact name match
                 if (name_similarity >= self.similarity_threshold and location_match) or name_similarity >= 0.95:
-                    logger.info(f"Duplicate found by name+location similarity: {business_name} (similarity: {name_similarity:.2f})")
+                    logger.info(f"Duplicate found by name+location similarity: {business_name} (similarity: {name_similarity:.2f}, user: {user_id})")
                     return existing_lead
         
         return None

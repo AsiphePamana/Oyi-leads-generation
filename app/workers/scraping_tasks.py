@@ -21,7 +21,7 @@ from app.services.google_places_service import google_places_service
 from app.services.hunter_service import hunter_service
 from app.services.lead_deduplication_service import get_lead_deduplication_service
 from app.models.scraping_job import ScrapingJob, ScrapingStatus, ScrapingQuota
-from app.models.lead import Lead, LeadStatus, LeadPriority
+from app.models.lead import Lead, LeadStatus, LeadPriority, EmailOutreachStatus
 from app.models.organization import Organization
 
 # Configure logging
@@ -487,6 +487,27 @@ def scrape_google_places_task(
         batches_without_progress = 0  # Track consecutive batches with no new complete leads
         start_time = time.time()  # Track start time for ETA calculation
         
+        # IMPORTANT: Transition previous "NEW" leads to "PENDING" before creating new batch
+        # This ensures only the MOST RECENT batch shows as "NEW"
+        try:
+            previous_new_leads = db.query(Lead).filter(
+                Lead.organization_id == organization_id,
+                Lead.created_by_user_id == user_id,
+                Lead.email_outreach_status == EmailOutreachStatus.NEW,
+                Lead.is_active == True
+            ).all()
+            
+            if previous_new_leads:
+                for lead in previous_new_leads:
+                    lead.email_outreach_status = EmailOutreachStatus.PENDING
+                db.commit()
+                logger.info(f"📊 Status transition: {len(previous_new_leads)} previous 'NEW' leads changed to 'PENDING'")
+            else:
+                logger.info(f"📊 Status transition: No previous 'NEW' leads found")
+        except Exception as e:
+            logger.error(f"❌ Error transitioning lead statuses: {e}")
+            db.rollback()
+        
         # Initial progress update with more details
         initial_meta = {
             'current': 0,
@@ -663,6 +684,7 @@ def scrape_google_places_task(
                         email=email,
                         phone=phone,
                         organization_id=organization_id,
+                        user_id=user_id,
                         db=db
                     )
                     
@@ -754,6 +776,7 @@ def scrape_google_places_task(
                                 website=lead_data.get("website"),
                                 job_title=lead_data.get("category") or lead_data.get("business_type"),
                                 status=LeadStatus.NEW,
+                                email_outreach_status=EmailOutreachStatus.NEW,
                                 lead_score=enrichment_service.calculate_lead_score(lead_data),
                                 notes=f"Scraped from {scraper_source}.\nAddress: {lead_data.get('address')}\nRating: {lead_data.get('rating')}\nReviews: {lead_data.get('total_reviews')}",
                                 source_details="google_maps_api" if not use_apify else "google_maps_apify"
