@@ -98,18 +98,36 @@ class LeadDeduplicationService:
             True if the business is in the target location, False otherwise
         """
         if not target_location or not business_address:
-            return False
+            # If no location specified or no address, accept the lead
+            return True
         
         # Normalize both locations
         target_norm = self.normalize_location(target_location)
         address_norm = self.normalize_location(business_address)
+        
+        # City name aliases (e.g., Port Elizabeth = Gqeberha)
+        city_aliases = {
+            'port elizabeth': ['gqeberha', 'pe', 'port elizabeth'],
+            'gqeberha': ['port elizabeth', 'pe', 'gqeberha'],
+            'cape town': ['kaapstad', 'cape town'],
+            'durban': ['ethekwini', 'durban'],
+            'pretoria': ['tshwane', 'pretoria'],
+        }
+        
+        # Check for city aliases
+        for city, aliases in city_aliases.items():
+            if city in target_norm:
+                # If target has a city with aliases, check if any alias is in address
+                if any(alias in address_norm for alias in aliases):
+                    logger.debug(f"Location match via alias: '{target_location}' matches '{business_address}'")
+                    return True
         
         # Extract key location terms from target
         target_terms = set(target_norm.split())
         address_terms = set(address_norm.split())
         
         # Check if main location terms are present in the address
-        # At least 60% of target terms should be in the address
+        # Reduced threshold to 40% for more lenient matching
         if len(target_terms) == 0:
             return True  # If no specific location terms, accept all
         
@@ -118,7 +136,7 @@ class LeadDeduplicationService:
         
         logger.debug(f"Location match check: '{target_location}' vs '{business_address}' = {match_ratio:.2f}")
         
-        return match_ratio >= 0.6  # 60% of location terms must match
+        return match_ratio >= 0.4  # 40% of location terms must match (more lenient)
     
     def find_duplicate_leads(
         self,
