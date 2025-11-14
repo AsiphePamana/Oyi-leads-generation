@@ -9,7 +9,7 @@ import redis
 import json
 
 from app.core.celery_app import celery_app
-from app.core.database import get_db
+from app.core.database import SessionLocal
 from app.core.config import settings
 from app.services.lead_scraping_service import lead_scraping_service
 from app.services.scraping.google_places import get_scraper
@@ -65,7 +65,7 @@ def publish_progress(task_id: str, progress_data: dict):
 def start_scraping_job_task(self, job_id: int) -> Dict[str, Any]:
     """Start a lead scraping job"""
     
-    db = next(get_db())
+    db = SessionLocal()
     
     try:
         logger.info(f"Starting scraping job {job_id}")
@@ -140,7 +140,7 @@ def start_scraping_job_task(self, job_id: int) -> Dict[str, Any]:
 def process_scraped_leads_task(job_id: int) -> Dict[str, Any]:
     """Process scraped leads into actual Lead records"""
     
-    db = next(get_db())
+    db = SessionLocal()
     
     try:
         logger.info(f"Processing scraped leads for job {job_id}")
@@ -189,7 +189,7 @@ def process_scraped_leads_task(job_id: int) -> Dict[str, Any]:
 def enhance_scraped_leads_with_ai_task(job_id: int) -> Dict[str, Any]:
     """Enhance scraped leads using AI"""
     
-    db = next(get_db())
+    db = SessionLocal()
     
     try:
         logger.info(f"AI enhancing scraped leads for job {job_id}")
@@ -255,7 +255,7 @@ def enhance_scraped_leads_with_ai_task(job_id: int) -> Dict[str, Any]:
 def cleanup_old_scraping_jobs() -> Dict[str, Any]:
     """Clean up old completed scraping jobs and data"""
     
-    db = next(get_db())
+    db = SessionLocal()
     
     try:
         from datetime import datetime, timedelta
@@ -310,7 +310,7 @@ def cleanup_old_scraping_jobs() -> Dict[str, Any]:
 def reset_daily_scraping_quotas() -> Dict[str, Any]:
     """Reset daily scraping quotas"""
     
-    db = next(get_db())
+    db = SessionLocal()
     
     try:
         from datetime import datetime, timedelta
@@ -349,7 +349,7 @@ def reset_daily_scraping_quotas() -> Dict[str, Any]:
 def reset_monthly_scraping_quotas() -> Dict[str, Any]:
     """Reset monthly scraping quotas"""
     
-    db = next(get_db())
+    db = SessionLocal()
     
     try:
         from datetime import datetime, timedelta
@@ -440,7 +440,7 @@ def scrape_google_places_task(
         use_apify: Whether to use Apify (True = force Apify, False = try Playwright first)
     """
     
-    db = next(get_db())
+    db = SessionLocal()
     dedup_service = get_lead_deduplication_service()
     
     try:
@@ -810,7 +810,13 @@ def scrape_google_places_task(
                     continue
             
             # Commit batch (if not already committed due to mid-batch target reached)
-            db.commit()
+            try:
+                db.commit()
+                logger.info(f"✅ Batch {batch_number} committed: {batch_created} created, {batch_updated} updated")
+            except Exception as commit_error:
+                logger.error(f"❌ Failed to commit batch {batch_number}: {commit_error}", exc_info=True)
+                db.rollback()
+                raise
             
             # Update counters
             total_leads_created += batch_created
@@ -890,7 +896,15 @@ def scrape_google_places_task(
         }
         
     except Exception as e:
-        logger.error(f"Error in Google Places scraping: {str(e)}")
+        logger.error(f"❌ Error in Google Places scraping: {str(e)}", exc_info=True)
+        logger.error(f"❌ Task failed at leads_with_emails={leads_with_emails}, total_scraped={total_scraped}")
+        
+        # Rollback any pending transactions
+        try:
+            db.rollback()
+            logger.info("🔄 Database transaction rolled back")
+        except Exception as rollback_error:
+            logger.error(f"❌ Rollback failed: {rollback_error}")
         
         # Retry if possible
         try:
@@ -901,7 +915,11 @@ def scrape_google_places_task(
         return {"success": False, "error": str(e)}
     
     finally:
-        db.close()
+        try:
+            db.close()
+            logger.info("✅ Database session closed successfully")
+        except Exception as close_error:
+            logger.error(f"❌ Error closing database session: {close_error}")
 
 
 @celery_app.task
@@ -914,7 +932,7 @@ def enrich_existing_leads_task(organization_id: int, limit: int = 50) -> Dict[st
         limit: Maximum number of leads to enrich
     """
     
-    db = next(get_db())
+    db = SessionLocal()
     
     try:
         logger.info(f"Enriching existing leads for organization {organization_id}")
@@ -1003,7 +1021,7 @@ def scrape_linkedin_profiles_task(
         Scraping results
     """
     
-    db = next(get_db())
+    db = SessionLocal()
     
     try:
         logger.info(f"Starting LinkedIn scraping: {job_title} in {location}")
@@ -1169,7 +1187,7 @@ def scrape_facebook_pages_task(
         Scraping results
     """
     
-    db = next(get_db())
+    db = SessionLocal()
     
     try:
         logger.info(f"Starting Facebook scraping: {query} in {location}")

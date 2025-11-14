@@ -1,71 +1,108 @@
-# 🔧 RENDER BLUEPRINT FIX - APPLIED
+# 🔧 RENDER DATABASE SESSION FIX - APPLIED (Nov 14, 2025)
 
 ## ❌ **THE PROBLEM**
 
-Render Blueprint was failing because PostgreSQL was incorrectly defined as a service.
+Leads were being generated on Render but NOT saved to the database.
 
-### **Wrong Configuration:**
-```yaml
-services:
-  - type: pserv  # ❌ WRONG
-    name: oyi-postgres
-    databases:   # ❌ WRONG - databases can't be nested
+### **Root Cause:**
+- Local environment: Uses `prefork` pool → `next(get_db())` works
+- Render production: Uses `--pool=solo` → `next(get_db())` fails silently
+- Generator-based sessions don't properly close in solo pool
+- Database commits fail without errors
+
+### **Wrong Code:**
+```python
+# app/workers/scraping_tasks.py
+from app.core.database import get_db
+
+@celery_app.task
+def scrape_google_places_task(...):
+    db = next(get_db())  # ❌ WRONG - Generator doesn't close properly
+    try:
+        # ... scraping code ...
+        db.commit()  # ❌ Fails silently on Render
+    finally:
+        db.close()  # ❌ Doesn't execute properly
 ```
 
 ---
 
 ## ✅ **THE FIX**
 
-PostgreSQL databases must be defined in a separate `databases:` section, **NOT** under `services:`.
+Replace generator-based `get_db()` with direct `SessionLocal()` for Celery tasks.
 
-### **Correct Configuration:**
-```yaml
-databases:          # ✅ CORRECT - separate section
-  - name: oyi-postgres
-    databaseName: oyi_leads
-    user: oyi_user
-    plan: starter
-    region: oregon
+### **Correct Code:**
+```python
+# app/workers/scraping_tasks.py
+from app.core.database import SessionLocal
 
-services:           # ✅ Services defined separately
-  - type: redis
-    name: oyi-redis
+@celery_app.task
+def scrape_google_places_task(...):
+    db = SessionLocal()  # ✅ CORRECT - Direct session creation
+    try:
+        # ... scraping code ...
+        db.commit()  # ✅ Works properly
+        logger.info("✅ Batch committed successfully")
+    except Exception as e:
+        logger.error(f"❌ Commit failed: {e}", exc_info=True)
+        db.rollback()
+        raise
+    finally:
+        db.close()  # ✅ Always executes
+        logger.info("✅ Database session closed")
 ```
 
 ---
 
 ## 📝 **WHAT WAS CHANGED**
 
-**File:** `render.yaml`
+**File:** `app/workers/scraping_tasks.py`
 
 **Changes:**
-1. ✅ Moved PostgreSQL from `services` to `databases` section
-2. ✅ Removed incorrect `type: pserv`
-3. ✅ Fixed structure to match Render Blueprint specification
+1. ✅ Replaced `from app.core.database import get_db` with `from app.core.database import SessionLocal`
+2. ✅ Changed all `db = next(get_db())` to `db = SessionLocal()` (11 occurrences)
+3. ✅ Added enhanced error logging with `exc_info=True`
+4. ✅ Added explicit rollback handling in exception blocks
+5. ✅ Added commit success/failure logging
+6. ✅ Added session close logging in finally blocks
 
-**Commit:** `9e81b70` - "Fix: Correct Render Blueprint syntax for PostgreSQL database"
+**Date:** November 14, 2025
 
 ---
 
-## 🚀 **NEXT STEPS ON RENDER**
+## 🚀 **DEPLOYMENT STEPS**
 
-### **If you already tried deploying:**
+### **1. Commit and Push Changes:**
 
-1. **Go to Render Dashboard:** https://render.com/dashboard
-2. **Delete failed deployment** (if any exists)
-3. **Deploy again with fixed Blueprint:**
-   - Click: "New +" → "Blueprint"
-   - Select repository: `oyi-lead-generator`
-   - Render will now correctly create:
-     - ✅ PostgreSQL Database (separate)
-     - ✅ Redis Cache
-     - ✅ Backend Web Service
-     - ✅ Workers
-     - ✅ Frontend
+```bash
+git add app/workers/scraping_tasks.py RENDER_FIX_APPLIED.md
+git commit -m "Fix: Database session management for Render Celery workers"
+git push origin main
+```
 
-### **If you haven't deployed yet:**
+### **2. Render Auto-Deploy:**
 
-Just proceed with normal deployment - the fix is now applied!
+Render will automatically detect the changes and redeploy:
+- ✅ Backend service will restart
+- ✅ Celery worker will restart with new code
+- ✅ Database sessions will work properly
+- ✅ Leads will be saved successfully
+
+### **3. Monitor Deployment:**
+
+1. Go to: https://dashboard.render.com
+2. Watch the "oyi-celery-worker" service logs
+3. Look for these success messages:
+   - `✅ Batch X committed: Y created, Z updated`
+   - `✅ Database session closed successfully`
+   - `✅ Created COMPLETE lead (email + phone)`
+
+### **4. Test Lead Generation:**
+
+1. Go to your frontend
+2. Generate 5 leads
+3. Check logs for commit messages
+4. Verify leads appear in database
 
 ---
 

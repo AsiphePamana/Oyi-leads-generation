@@ -13,9 +13,9 @@ cd "$SCRIPT_DIR"
 # Activate virtual environment
 source venv/bin/activate
 
-# Start Backend (Uvicorn) - Production config for 20+ concurrent users
+# Start Backend (with virtual environment)
 echo " Starting Backend on http://localhost:8000..."
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 --workers 4 --timeout-keep-alive 75 &
+source venv/bin/activate && uvicorn app.main:app --reload --host 0.0.0.0 --port 8000 --workers 4 --timeout-keep-alive 75 &
 BACKEND_PID=$!
 
 # Wait a bit for backend to start
@@ -23,7 +23,7 @@ sleep 3
 
 # Start Celery Worker - Production config for 20+ concurrent users
 echo "  Starting Celery Worker..."
-celery -A app.core.celery_app worker --loglevel=info --concurrency=20 --max-tasks-per-child=1000 -Q campaigns,email,scraping,celery &
+source venv/bin/activate && celery -A app.core.celery_app worker --loglevel=info --concurrency=20 --max-tasks-per-child=1000 -Q campaigns,email,scraping,celery &
 CELERY_PID=$!
 
 # Wait a bit for celery to start
@@ -32,7 +32,7 @@ sleep 2
 # Start Frontend (in frontend directory)
 echo " Starting Frontend on http://localhost:3001..."
 cd frontend
-VITE_API_URL=http://192.168.0.177:8000 npm run dev &
+VITE_API_URL=http://192.168.0.185:8000 npm run dev &
 FRONTEND_PID=$!
 
 # Return to root directory

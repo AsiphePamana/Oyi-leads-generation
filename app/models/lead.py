@@ -75,6 +75,11 @@ class Lead(Base):
     notes = Column(Text, nullable=True)
     tags = Column(Text, nullable=True)  # JSON string of tags
     
+    # Location fields (added for scraping compatibility)
+    address = Column(Text, nullable=True)
+    city = Column(String(100), nullable=True)
+    industry = Column(String(200), nullable=True)
+    
     # Metadata
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
