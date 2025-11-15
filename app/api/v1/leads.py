@@ -11,6 +11,8 @@ from openpyxl.styles import Font, PatternFill
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.user import User
+from app.models.lead import Lead
+from app.models.organization import Organization
 from app.schemas.lead import (
     LeadCreate, LeadUpdate, LeadResponse, LeadListItem, 
     LeadFilters, BulkLeadUpdate, LeadStats, LeadListResponse
@@ -47,14 +49,25 @@ def create_lead(
     try:
         quota_service.check_lead_generation_quota(current_user, lead_data.organization_id, leads_to_generate=1)
     except QuotaExceededError as e:
+        # Log quota exceeded error
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(
+            f"LEAD QUOTA EXCEEDED - User {current_user.email} (Org {lead_data.organization_id}): "
+            f"Current leads: {e.current}/{e.limit}"
+        )
+        
         raise HTTPException(
             status_code=403,
             detail={
+                "error_code": "LEAD_QUOTA_EXCEEDED",
                 "message": e.message,
                 "quota_type": e.quota_type,
-                "current": e.current,
-                "limit": e.limit,
-                "upgrade_required": True
+                "current_usage": e.current,
+                "quota_limit": e.limit,
+                "remaining": max(0, e.limit - e.current),
+                "upgrade_required": True,
+                "action_required": "Please upgrade your package to add more leads."
             }
         )
     
@@ -150,7 +163,8 @@ def get_lead_stats(
 
 @router.get("/export/csv")
 def export_leads_csv(
-    organization_id: int = Query(..., description="Organization ID"),
+    organization_id: Optional[int] = Query(None, description="Organization ID"),
+    lead_ids: Optional[str] = Query(None, description="Comma-separated lead IDs to export (if provided, only these leads will be exported)"),
     status: Optional[List[str]] = Query(None, description="Filter by status"),
     priority: Optional[List[str]] = Query(None, description="Filter by priority"),
     source_id: Optional[int] = Query(None, description="Filter by source"),
@@ -162,20 +176,38 @@ def export_leads_csv(
     """
     Export leads to CSV format
     
-    Returns a CSV file with all leads matching the filters.
+    If lead_ids is provided, exports only those specific leads.
+    Otherwise, exports all leads matching the filters.
     """
-    # Get leads using the same filters as the list endpoint
-    filters = LeadFilters(
-        organization_id=organization_id,
-        status=status,
-        priority=priority,
-        source_id=source_id,
-        assigned_to_user_id=assigned_to_user_id,
-        search=search
-    )
     
     try:
-        leads, total = LeadService.get_leads(db, current_user, filters, skip=0, limit=10000)
+        # If specific lead IDs are provided, export only those
+        if lead_ids:
+            lead_id_list = [int(id.strip()) for id in lead_ids.split(',') if id.strip()]
+            from app.models.associations import UserOrganization
+            # Query with explicit join conditions to avoid ambiguity
+            leads = db.query(Lead).join(
+                Organization, Lead.organization_id == Organization.id
+            ).join(
+                UserOrganization, Organization.id == UserOrganization.organization_id
+            ).filter(
+                Lead.id.in_(lead_id_list),
+                UserOrganization.user_id == current_user.id,
+                UserOrganization.is_active == True,
+                Lead.is_active == True
+            ).all()
+            total = len(leads)
+        else:
+            # Export all leads matching filters
+            filters = LeadFilters(
+                organization_id=organization_id,
+                status=status,
+                priority=priority,
+                source_id=source_id,
+                assigned_to_user_id=assigned_to_user_id,
+                search=search
+            )
+            leads, total = LeadService.get_leads(db, current_user, filters, skip=0, limit=10000)
         
         # Create CSV in memory using csv module (no pandas - memory efficient)
         output = io.StringIO()
@@ -225,7 +257,8 @@ def export_leads_csv(
 
 @router.get("/export/excel")
 def export_leads_excel(
-    organization_id: int = Query(..., description="Organization ID"),
+    organization_id: Optional[int] = Query(None, description="Organization ID"),
+    lead_ids: Optional[str] = Query(None, description="Comma-separated lead IDs to export (if provided, only these leads will be exported)"),
     status: Optional[List[str]] = Query(None, description="Filter by status"),
     priority: Optional[List[str]] = Query(None, description="Filter by priority"),
     source_id: Optional[int] = Query(None, description="Filter by source"),
@@ -237,20 +270,38 @@ def export_leads_excel(
     """
     Export leads to Excel format
     
-    Returns an Excel file (.xlsx) with all leads matching the filters.
+    If lead_ids is provided, exports only those specific leads.
+    Otherwise, exports all leads matching the filters.
     """
-    # Get leads using the same filters as the list endpoint
-    filters = LeadFilters(
-        organization_id=organization_id,
-        status=status,
-        priority=priority,
-        source_id=source_id,
-        assigned_to_user_id=assigned_to_user_id,
-        search=search
-    )
     
     try:
-        leads, total = LeadService.get_leads(db, current_user, filters, skip=0, limit=10000)
+        # If specific lead IDs are provided, export only those
+        if lead_ids:
+            lead_id_list = [int(id.strip()) for id in lead_ids.split(',') if id.strip()]
+            from app.models.associations import UserOrganization
+            # Query with explicit join conditions to avoid ambiguity
+            leads = db.query(Lead).join(
+                Organization, Lead.organization_id == Organization.id
+            ).join(
+                UserOrganization, Organization.id == UserOrganization.organization_id
+            ).filter(
+                Lead.id.in_(lead_id_list),
+                UserOrganization.user_id == current_user.id,
+                UserOrganization.is_active == True,
+                Lead.is_active == True
+            ).all()
+            total = len(leads)
+        else:
+            # Export all leads matching filters
+            filters = LeadFilters(
+                organization_id=organization_id,
+                status=status,
+                priority=priority,
+                source_id=source_id,
+                assigned_to_user_id=assigned_to_user_id,
+                search=search
+            )
+            leads, total = LeadService.get_leads(db, current_user, filters, skip=0, limit=10000)
         
         # Create Excel file using openpyxl directly (no pandas - memory efficient)
         wb = Workbook()

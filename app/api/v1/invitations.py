@@ -34,14 +34,25 @@ def invite_to_organization(
     try:
         quota_service.check_team_member_quota(current_user, invitation.organization_id)
     except QuotaExceededError as e:
+        # Log quota exceeded error
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(
+            f"TEAM MEMBER QUOTA EXCEEDED - User {current_user.email} (Org {invitation.organization_id}): "
+            f"Current team members: {e.current}/{e.limit}"
+        )
+        
         raise HTTPException(
             status_code=403,
             detail={
+                "error_code": "TEAM_MEMBER_QUOTA_EXCEEDED",
                 "message": e.message,
                 "quota_type": e.quota_type,
-                "current": e.current,
-                "limit": e.limit,
-                "upgrade_required": True
+                "current_usage": e.current,
+                "quota_limit": e.limit,
+                "remaining": max(0, e.limit - e.current),
+                "upgrade_required": True,
+                "action_required": "Please upgrade your package to invite more team members."
             }
         )
     

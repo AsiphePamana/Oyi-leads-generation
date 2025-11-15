@@ -700,9 +700,12 @@ def scrape_google_places_task(
                             existing_lead.linkedin_profile = lead_data["linkedin_profile"]
                         # Update lead score
                         existing_lead.lead_score = enrichment_service.calculate_lead_score(lead_data)
-                        # Update notes with new scraping data
-                        scraper_source = "Google Maps API" if not use_apify else "Google Maps via Apify"
-                        existing_lead.notes = f"Updated from {scraper_source}.\nAddress: {lead_data.get('address')}\nRating: {lead_data.get('rating')}\nReviews: {lead_data.get('total_reviews')}"
+                        # Update address and other fields (don't expose scraping source to users)
+                        if lead_data.get('address'):
+                            existing_lead.address = lead_data.get('address')
+                        # Store source internally for tracking (not visible to users)
+                        scraper_source = "google_maps_api" if not use_apify else "google_maps_apify"
+                        existing_lead.source_details = scraper_source
                         
                         batch_updated += 1
                         # Count if has email OR phone (accept either)
@@ -759,7 +762,8 @@ def scrape_google_places_task(
                             first_name = business_name
                             last_name = ""  # Leave empty, not "Contact"
                         
-                        scraper_source = "Google Maps API" if not use_apify else "Google Maps via Apify"
+                        # Store source internally for tracking (not visible to users)
+                        scraper_source = "google_maps_api" if not use_apify else "google_maps_apify"
                         
                         # Count if has email OR phone (accept either for better results)
                         # For quota management, we create leads with email OR phone
@@ -778,8 +782,11 @@ def scrape_google_places_task(
                                 status=LeadStatus.NEW,
                                 email_outreach_status=EmailOutreachStatus.NEW,
                                 lead_score=enrichment_service.calculate_lead_score(lead_data),
-                                notes=f"Scraped from {scraper_source}.\nAddress: {lead_data.get('address')}\nRating: {lead_data.get('rating')}\nReviews: {lead_data.get('total_reviews')}",
-                                source_details="google_maps_api" if not use_apify else "google_maps_apify"
+                                address=lead_data.get('address'),  # Store address in dedicated field
+                                city=lead_data.get('city'),
+                                industry=lead_data.get('category') or lead_data.get('business_type'),
+                                notes=None,  # Leave notes empty for user to add their own
+                                source_details=scraper_source  # Internal tracking only
                             )
                             
                             # Add to session

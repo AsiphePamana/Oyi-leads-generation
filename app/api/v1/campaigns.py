@@ -39,14 +39,23 @@ async def create_campaign(
     try:
         quota_service.check_campaign_quota(current_user, campaign_data.organization_id)
     except QuotaExceededError as e:
+        # Log quota exceeded error
+        logger.error(
+            f"CAMPAIGN QUOTA EXCEEDED - User {current_user.email} (Org {campaign_data.organization_id}): "
+            f"Current campaigns: {e.current}/{e.limit}"
+        )
+        
         raise HTTPException(
             status_code=403,
             detail={
+                "error_code": "CAMPAIGN_QUOTA_EXCEEDED",
                 "message": e.message,
                 "quota_type": e.quota_type,
-                "current": e.current,
-                "limit": e.limit,
-                "upgrade_required": True
+                "current_usage": e.current,
+                "quota_limit": e.limit,
+                "remaining": max(0, e.limit - e.current),
+                "upgrade_required": True,
+                "action_required": "Please upgrade your package to create more campaigns."
             }
         )
     
@@ -139,16 +148,27 @@ async def create_campaign(
             emails_to_send=leads_with_email_count  # Use actual count of leads with emails
         )
     except QuotaExceededError as e:
+        # Log quota exceeded error for monitoring
+        logger.error(
+            f"QUOTA EXCEEDED - User {current_user.email} (Org {campaign_data.organization_id}): "
+            f"Attempted to send {leads_with_email_count} emails. "
+            f"Current usage: {e.current}/{e.limit}. "
+            f"Remaining: {e.limit - e.current}"
+        )
+        
+        # Return detailed error response
         raise HTTPException(
             status_code=403,
             detail={
+                "error_code": "QUOTA_EXCEEDED",
                 "message": e.message,
                 "quota_type": e.quota_type,
-                "current": e.current,
-                "limit": e.limit,
-                "remaining": e.limit - e.current,
-                "required": target_leads_count,
-                "upgrade_required": True
+                "current_usage": e.current,
+                "quota_limit": e.limit,
+                "remaining": max(0, e.limit - e.current),
+                "emails_attempted": leads_with_email_count,
+                "upgrade_required": True,
+                "action_required": "Please upgrade your package to send more emails or wait for your quota to reset."
             }
         )
     

@@ -144,13 +144,20 @@ export const Leads: React.FC = () => {
 
     try {
       setExporting(true);
-      const params = new URLSearchParams({
-        organization_id: organizationId.toString()
-      });
-
-      if (search) params.append('search', search);
-      if (statusFilter) params.append('status', statusFilter);
-      if (priorityFilter) params.append('priority', priorityFilter);
+      const params = new URLSearchParams();
+      
+      // If leads are selected, export only those leads
+      if (selectedLeads.length > 0) {
+        params.append('lead_ids', selectedLeads.join(','));
+        console.log(`Exporting ${selectedLeads.length} selected leads:`, selectedLeads);
+      } else {
+        // Export all leads with filters
+        params.append('organization_id', organizationId.toString());
+        if (search) params.append('search', search);
+        if (statusFilter) params.append('status', statusFilter);
+        if (priorityFilter) params.append('priority', priorityFilter);
+        console.log('Exporting all leads with filters');
+      }
 
       const endpoint = format === 'csv' ? '/leads/export/csv' : '/leads/export/excel';
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
@@ -161,7 +168,13 @@ export const Leads: React.FC = () => {
 
       const fullUrl = `${API_BASE_URL}/api/v1${endpoint}?${params.toString()}`;
       
-      console.log('Exporting leads:', { format, endpoint, fullUrl, organizationId });
+      console.log('Exporting leads:', { 
+        format, 
+        endpoint, 
+        fullUrl, 
+        organizationId,
+        selectedCount: selectedLeads.length 
+      });
       
       const response = await fetch(fullUrl, {
         headers: {
@@ -466,7 +479,7 @@ export const Leads: React.FC = () => {
                         Phone
                       </th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Company
+                        Address
                       </th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Status
@@ -508,8 +521,10 @@ export const Leads: React.FC = () => {
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                           {lead.phone || '-'}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {lead.company || '-'}
+                        <td className="px-6 py-4 text-sm text-gray-900 max-w-xs">
+                          <div className="truncate" title={lead.address || 'No address'}>
+                            {lead.address || '-'}
+                          </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${getEmailOutreachStatusColor(lead.email_outreach_status)}`}>

@@ -37,6 +37,11 @@ class LeadBase(BaseModel):
     linkedin_profile: Optional[str] = Field(None, max_length=255)
     notes: Optional[str] = None
     tags: Optional[str] = None
+    
+    # Location and business info
+    address: Optional[str] = None
+    city: Optional[str] = Field(None, max_length=100)
+    industry: Optional[str] = Field(None, max_length=200)
 
 class LeadCreate(LeadBase):
     organization_id: int
@@ -74,6 +79,11 @@ class LeadUpdate(BaseModel):
     linkedin_profile: Optional[str] = Field(None, max_length=255)
     notes: Optional[str] = None
     tags: Optional[str] = None
+    
+    # Location and business info
+    address: Optional[str] = None
+    city: Optional[str] = Field(None, max_length=100)
+    industry: Optional[str] = Field(None, max_length=200)
 
 class LeadResponse(LeadBase):
     id: int
@@ -99,7 +109,9 @@ class LeadListItem(BaseModel):
     first_name: str
     last_name: str
     email: Optional[str] = None  # Email is optional
+    phone: Optional[str] = None
     company: Optional[str] = None
+    job_title: Optional[str] = None
     status: LeadStatus
     email_outreach_status: EmailOutreachStatus
     priority: LeadPriority
@@ -108,6 +120,11 @@ class LeadListItem(BaseModel):
     assigned_to_user_id: Optional[int] = None
     created_at: datetime
     last_contacted_at: Optional[datetime] = None
+    
+    # Location and business info
+    address: Optional[str] = None
+    city: Optional[str] = None
+    industry: Optional[str] = None
     
     # Related data
     assigned_to_name: Optional[str] = None

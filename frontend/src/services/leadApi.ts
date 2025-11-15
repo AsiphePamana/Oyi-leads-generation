@@ -29,6 +29,9 @@ export interface Lead {
   linkedin_profile?: string;
   notes?: string;
   tags?: string;
+  address?: string;  // Business/lead address
+  city?: string;     // City location
+  industry?: string; // Business industry/category
   is_active: boolean;
   created_at: string;
   updated_at: string;
