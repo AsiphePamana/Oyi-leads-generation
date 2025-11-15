@@ -19,6 +19,7 @@ interface AuthProviderProps {
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<Date | null>(null);
 
   const login = async (email: string, password: string) => {
     try {
@@ -31,6 +32,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       localStorage.setItem('token', access_token);
       localStorage.setItem('access_token', access_token);
       console.log('[AuthContext] Token stored in localStorage');
+      
+      // Set initial session expiration (24 hours from now)
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + 24);
+      setSessionExpiresAt(expiresAt);
+      console.log(`[AuthContext] Session expires at: ${expiresAt.toLocaleString()}`);
       
       // Get user data
       console.log('[AuthContext] Calling refreshUser...');
@@ -73,6 +80,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     localStorage.removeItem('access_token');
     localStorage.removeItem('token');
     setUser(null);
+    setSessionExpiresAt(null);
+    console.log('[AuthContext] Logged out - session cleared');
     window.location.href = '/login';
   };
 
@@ -96,10 +105,36 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
+  // Listen for token refresh events from API interceptor
+  useEffect(() => {
+    const handleTokenRefresh = (event: Event) => {
+      const customEvent = event as CustomEvent;
+      const { newToken } = customEvent.detail;
+      
+      // Update session expiration (24 hours from now)
+      const expiresAt = new Date();
+      expiresAt.setHours(expiresAt.getHours() + 24);
+      setSessionExpiresAt(expiresAt);
+      
+      console.log(`[AuthContext] ✅ Session extended until ${expiresAt.toLocaleString()}`);
+    };
+
+    window.addEventListener('tokenRefreshed', handleTokenRefresh);
+    
+    return () => {
+      window.removeEventListener('tokenRefreshed', handleTokenRefresh);
+    };
+  }, []);
+
   useEffect(() => {
     const initAuth = async () => {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
       if (token) {
+        // Set initial session expiration
+        const expiresAt = new Date();
+        expiresAt.setHours(expiresAt.getHours() + 24);
+        setSessionExpiresAt(expiresAt);
+        
         await refreshUser();
       }
       setLoading(false);
@@ -115,6 +150,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     register,
     logout,
     refreshUser,
+    sessionExpiresAt,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

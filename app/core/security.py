@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Optional, Dict
 from jose import JWTError, jwt
 import bcrypt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, status, Response
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from app.core.config import settings
@@ -52,9 +52,18 @@ def verify_token(token: str) -> Optional[str]:
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(security),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    response: Response = None
 ) -> User:
-    """Get the current authenticated user."""
+    """Get the current authenticated user with sliding session support.
+    
+    On each API call, this function:
+    1. Validates the current token
+    2. Issues a new token with fresh 24-hour expiration
+    3. Returns the new token in X-New-Token header
+    
+    This implements sliding session - user stays logged in as long as they're active.
+    """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -68,6 +77,18 @@ def get_current_user(
     user = db.query(User).filter(User.email == email).first()
     if user is None:
         raise credentials_exception
+    
+    # Sliding session: Issue new token with fresh 24-hour expiration
+    # Frontend should replace old token with this new one
+    new_token = create_access_token(
+        data={"sub": user.email},
+        expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+    
+    # Add new token to response header if response object is available
+    if response:
+        response.headers["X-New-Token"] = new_token
+        response.headers["Access-Control-Expose-Headers"] = "X-New-Token"
     
     return user
 

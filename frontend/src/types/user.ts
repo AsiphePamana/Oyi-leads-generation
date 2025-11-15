@@ -77,4 +77,5 @@ export interface AuthContextType {
   logout: () => void;
   register: (email: string, password: string, firstName?: string, lastName?: string, companyName?: string) => Promise<void>;
   refreshUser: () => Promise<any>;
+  sessionExpiresAt: Date | null;
 }

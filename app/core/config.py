@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     # Security
     SECRET_KEY: str = os.getenv("SECRET_KEY", "your-secret-key-change-this-in-production")
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 120  # 2 hours - improved UX while maintaining security
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours - sliding session (extends on each API call)
     
     # CORS
     ALLOWED_ORIGINS: str = os.getenv(

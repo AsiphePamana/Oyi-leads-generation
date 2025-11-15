@@ -47,7 +47,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Add response interceptor to log responses and errors
+// Add response interceptor for sliding session management
 api.interceptors.response.use(
   (response) => {
     console.log('[API] Response:', {
@@ -55,6 +55,25 @@ api.interceptors.response.use(
       url: response.config.url,
       headers: response.headers
     });
+    
+    // Sliding Session: Check for new token in response headers
+    const newToken = response.headers['x-new-token'];
+    
+    if (newToken) {
+      const oldToken = localStorage.getItem('token') || localStorage.getItem('access_token');
+      
+      // Replace old token with new token
+      localStorage.setItem('token', newToken);
+      localStorage.setItem('access_token', newToken);
+      
+      console.log('[API] ✅ Session extended - token refreshed');
+      
+      // Dispatch custom event for token refresh
+      window.dispatchEvent(new CustomEvent('tokenRefreshed', {
+        detail: { newToken, oldToken }
+      }));
+    }
+    
     return response;
   },
   (error) => {
@@ -64,6 +83,21 @@ api.interceptors.response.use(
       url: error.config?.url,
       headers: error.response?.headers
     });
+    
+    // Handle 401 Unauthorized - token expired
+    if (error.response?.status === 401) {
+      console.log('[API] ❌ Session expired - redirecting to login');
+      
+      // Clear tokens
+      localStorage.removeItem('token');
+      localStorage.removeItem('access_token');
+      
+      // Redirect to login (only if not already on login page)
+      if (!window.location.pathname.includes('/login')) {
+        window.location.href = '/login';
+      }
+    }
+    
     return Promise.reject(error);
   }
 );
