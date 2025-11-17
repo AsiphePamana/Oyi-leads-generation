@@ -9,6 +9,8 @@ export interface WebSocketNotification {
   total?: number;
   percentage?: number;
   timestamp?: string;
+  message_id?: string;
+  requires_ack?: boolean;
   [key: string]: any;
 }
 
@@ -16,6 +18,7 @@ interface UseWebSocketOptions {
   onNotification?: (notification: WebSocketNotification) => void;
   reconnectInterval?: number;
   maxReconnectAttempts?: number;
+  heartbeatInterval?: number;
 }
 
 export const useWebSocket = (
@@ -26,14 +29,24 @@ export const useWebSocket = (
   const {
     onNotification,
     reconnectInterval = 3000,
-    maxReconnectAttempts = 5
+    maxReconnectAttempts = 5,
+    heartbeatInterval = 30000
   } = options;
 
   const [isConnected, setIsConnected] = useState(false);
   const [lastNotification, setLastNotification] = useState<WebSocketNotification | null>(null);
+  const [connectionHealth, setConnectionHealth] = useState({
+    pingsSent: 0,
+    pongsReceived: 0,
+    lastPong: null as Date | null,
+    missedPongs: 0
+  });
+  
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectAttemptsRef = useRef(0);
   const reconnectTimeoutRef = useRef<number | null>(null);
+  const heartbeatIntervalRef = useRef<number | null>(null);
+  const pendingAcksRef = useRef<Set<string>>(new Set());
 
   const connect = useCallback(() => {
     if (!userId || !token) {
@@ -56,12 +69,63 @@ export const useWebSocket = (
         console.log('[WebSocket] Connected');
         setIsConnected(true);
         reconnectAttemptsRef.current = 0;
+        
+        // Start heartbeat
+        if (heartbeatIntervalRef.current) {
+          window.clearInterval(heartbeatIntervalRef.current);
+        }
+        
+        heartbeatIntervalRef.current = window.setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            // Send ping
+            ws.send(JSON.stringify({ type: 'ping', timestamp: new Date().toISOString() }));
+            
+            setConnectionHealth(prev => ({
+              ...prev,
+              pingsSent: prev.pingsSent + 1,
+              missedPongs: prev.missedPongs + 1
+            }));
+            
+            console.log('[WebSocket] Ping sent');
+          }
+        }, heartbeatInterval);
       };
 
       ws.onmessage = (event) => {
         try {
           const data: WebSocketNotification = JSON.parse(event.data);
-          console.log('[WebSocket] Notification received:', data);
+          console.log('[WebSocket] Message received:', data);
+          
+          // Handle different message types
+          if (data.type === 'ping') {
+            // Respond to server ping with pong
+            ws.send(JSON.stringify({ type: 'pong', timestamp: new Date().toISOString() }));
+            console.log('[WebSocket] Pong sent in response to ping');
+            return;
+          }
+          
+          if (data.type === 'pong') {
+            // Server responded to our ping
+            setConnectionHealth(prev => ({
+              ...prev,
+              pongsReceived: prev.pongsReceived + 1,
+              lastPong: new Date(),
+              missedPongs: Math.max(0, prev.missedPongs - 1)
+            }));
+            console.log('[WebSocket] Pong received from server');
+            return;
+          }
+          
+          // Handle acknowledgment requirement
+          if (data.requires_ack && data.message_id) {
+            // Send acknowledgment
+            ws.send(JSON.stringify({
+              type: 'ack',
+              message_id: data.message_id,
+              timestamp: new Date().toISOString()
+            }));
+            console.log('[WebSocket] Acknowledgment sent for message:', data.message_id);
+          }
           
           setLastNotification(data);
           
@@ -108,12 +172,22 @@ export const useWebSocket = (
       window.clearTimeout(reconnectTimeoutRef.current);
     }
 
+    if (heartbeatIntervalRef.current) {
+      window.clearInterval(heartbeatIntervalRef.current);
+    }
+
     if (wsRef.current) {
       wsRef.current.close();
       wsRef.current = null;
     }
 
     setIsConnected(false);
+    setConnectionHealth({
+      pingsSent: 0,
+      pongsReceived: 0,
+      lastPong: null,
+      missedPongs: 0
+    });
   }, []);
 
   const sendMessage = useCallback((message: any) => {
@@ -135,6 +209,7 @@ export const useWebSocket = (
   return {
     isConnected,
     lastNotification,
+    connectionHealth,
     sendMessage,
     reconnect: connect,
     disconnect

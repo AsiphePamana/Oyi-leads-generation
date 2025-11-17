@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Response
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
 import logging
@@ -8,7 +9,8 @@ from app.core.security import (
     get_password_hash, 
     verify_password, 
     create_access_token,
-    get_current_user
+    get_current_user,
+    security
 )
 from app.core.email import email_service
 from app.models.user import User, UserRole
@@ -184,8 +186,46 @@ def login_user(user_credentials: UserLogin, db: Session = Depends(get_db)):
     }
 
 
+def get_current_user_with_response(
+    response: Response,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db)
+) -> User:
+    """Get current user with response object for token refresh."""
+    from app.core.security import verify_token, create_access_token
+    from app.core.config import settings
+    
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    
+    email = verify_token(credentials.credentials)
+    if email is None:
+        raise credentials_exception
+    
+    user = db.query(User).filter(User.email == email).first()
+    if user is None:
+        raise credentials_exception
+    
+    # Sliding session: Issue new token with fresh 24-hour expiration
+    new_token = create_access_token(
+        data={"sub": user.email},
+        expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+    
+    # Add new token to response header
+    response.headers["X-New-Token"] = new_token
+    response.headers["Access-Control-Expose-Headers"] = "X-New-Token"
+    
+    return user
+
 @router.get("/me")
-def get_current_user_me(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_current_user_me(
+    current_user: User = Depends(get_current_user_with_response), 
+    db: Session = Depends(get_db)
+):
     """Get current authenticated user information with package status
     
     This endpoint is called by the frontend after login to verify authentication

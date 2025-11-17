@@ -15,6 +15,7 @@ from app.core.permissions import get_current_user
 from app.models.user import User
 from app.models.organization import Organization
 from app.models.lead import Lead
+from app.models.scraping_job import ScrapingJob, ScrapingStatus
 from app.services.quota_service import QuotaService, QuotaExceededError
 from sqlalchemy import func
 from datetime import datetime, timedelta
@@ -605,3 +606,106 @@ async def websocket_scraping_status(websocket: WebSocket, task_id: str):
             await websocket.close()
         except:
             pass
+
+
+@router.get("/jobs/{job_id}/status")
+async def get_scraping_job_status(
+    job_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Get the status of a scraping job
+    
+    This endpoint allows the frontend to poll for job status,
+    providing a fallback when WebSocket connections are unreliable.
+    """
+    # Get the scraping job
+    job = db.query(ScrapingJob).filter(
+        ScrapingJob.id == job_id,
+        ScrapingJob.user_id == current_user.id
+    ).first()
+    
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Scraping job not found"
+        )
+    
+    # Calculate time elapsed
+    time_elapsed = None
+    if job.started_at:
+        elapsed_delta = datetime.now(job.started_at.tzinfo) - job.started_at
+        time_elapsed = int(elapsed_delta.total_seconds())
+    
+    # Estimate time remaining
+    time_remaining = None
+    if job.progress_percentage > 0 and time_elapsed and job.status == ScrapingStatus.RUNNING:
+        estimated_total = time_elapsed / (job.progress_percentage / 100)
+        time_remaining = int(estimated_total - time_elapsed)
+    
+    return {
+        "job_id": job.id,
+        "name": job.name,
+        "status": job.status.value,
+        "progress_percentage": job.progress_percentage,
+        "current_page": job.current_page,
+        "total_pages": job.total_pages,
+        "total_found": job.total_found,
+        "total_scraped": job.total_scraped,
+        "total_leads_created": job.total_leads_created,
+        "error_message": job.error_message,
+        "created_at": job.created_at.isoformat() if job.created_at else None,
+        "started_at": job.started_at.isoformat() if job.started_at else None,
+        "completed_at": job.completed_at.isoformat() if job.completed_at else None,
+        "time_elapsed": time_elapsed,
+        "time_remaining": time_remaining,
+        "search_query": job.search_query,
+        "location": job.location,
+        "source": job.source.value
+    }
+
+
+@router.get("/jobs/active")
+async def get_active_scraping_jobs(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Get all active (running or pending) scraping jobs for the current user
+    
+    This helps the frontend restore state after page refresh by showing
+    any jobs that are still in progress.
+    """
+    active_jobs = db.query(ScrapingJob).filter(
+        ScrapingJob.user_id == current_user.id,
+        ScrapingJob.status.in_([ScrapingStatus.PENDING, ScrapingStatus.RUNNING])
+    ).order_by(ScrapingJob.created_at.desc()).all()
+    
+    jobs_data = []
+    for job in active_jobs:
+        # Calculate time elapsed
+        time_elapsed = None
+        if job.started_at:
+            elapsed_delta = datetime.now(job.started_at.tzinfo) - job.started_at
+            time_elapsed = int(elapsed_delta.total_seconds())
+        
+        jobs_data.append({
+            "job_id": job.id,
+            "name": job.name,
+            "status": job.status.value,
+            "progress_percentage": job.progress_percentage,
+            "total_found": job.total_found,
+            "total_leads_created": job.total_leads_created,
+            "created_at": job.created_at.isoformat() if job.created_at else None,
+            "started_at": job.started_at.isoformat() if job.started_at else None,
+            "time_elapsed": time_elapsed,
+            "search_query": job.search_query,
+            "location": job.location,
+            "source": job.source.value
+        })
+    
+    return {
+        "active_jobs": jobs_data,
+        "total_active": len(jobs_data)
+    }

@@ -3,12 +3,13 @@ WebSocket Connection Manager
 Manages WebSocket connections and broadcasts notifications
 """
 
-from typing import Dict, List, Set
+from typing import Dict, List, Set, Optional
 from fastapi import WebSocket
 import logging
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 import asyncio
+import uuid
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +24,19 @@ class ConnectionManager:
         # Store connection metadata
         self.connection_metadata: Dict[WebSocket, Dict] = {}
         
-        logger.info("WebSocket ConnectionManager initialized")
+        # Message acknowledgment tracking: {message_id: {user_id, timestamp, acknowledged}}
+        self.pending_messages: Dict[str, Dict] = {}
+        
+        # Connection health tracking
+        self.connection_health: Dict[WebSocket, Dict] = {}
+        
+        # Heartbeat interval (seconds)
+        self.heartbeat_interval = 30
+        
+        # Message timeout (seconds)
+        self.message_timeout = 60
+        
+        logger.info("WebSocket ConnectionManager initialized with reliability features")
     
     async def connect(self, websocket: WebSocket, user_id: int):
         """
@@ -42,10 +55,21 @@ class ConnectionManager:
         self.active_connections[user_id].append(websocket)
         
         # Store metadata
+        connection_id = str(uuid.uuid4())
         self.connection_metadata[websocket] = {
+            "connection_id": connection_id,
             "user_id": user_id,
             "connected_at": datetime.utcnow(),
-            "last_ping": datetime.utcnow()
+            "last_ping": datetime.utcnow(),
+            "last_pong": datetime.utcnow()
+        }
+        
+        # Initialize health tracking
+        self.connection_health[websocket] = {
+            "ping_count": 0,
+            "pong_count": 0,
+            "missed_pongs": 0,
+            "last_activity": datetime.utcnow()
         }
         
         logger.info(f"WebSocket connected: user_id={user_id}, total_connections={len(self.active_connections[user_id])}")
@@ -87,18 +111,42 @@ class ConnectionManager:
         if websocket in self.connection_metadata:
             del self.connection_metadata[websocket]
         
+        # Remove health tracking
+        if websocket in self.connection_health:
+            del self.connection_health[websocket]
+        
         logger.info(f"WebSocket disconnected: user_id={user_id}")
     
-    async def send_personal_message(self, message: dict, websocket: WebSocket):
+    async def send_personal_message(self, message: dict, websocket: WebSocket, require_ack: bool = False):
         """
         Send message to a specific WebSocket connection
         
         Args:
             message: Message dictionary
             websocket: Target WebSocket
+            require_ack: Whether to require acknowledgment
         """
         try:
+            # Add message ID for acknowledgment tracking
+            if require_ack:
+                message_id = str(uuid.uuid4())
+                message["message_id"] = message_id
+                message["requires_ack"] = True
+                
+                # Track pending message
+                self.pending_messages[message_id] = {
+                    "user_id": self.connection_metadata.get(websocket, {}).get("user_id"),
+                    "timestamp": datetime.utcnow(),
+                    "acknowledged": False,
+                    "websocket": websocket
+                }
+            
             await websocket.send_json(message)
+            
+            # Update connection activity
+            if websocket in self.connection_health:
+                self.connection_health[websocket]["last_activity"] = datetime.utcnow()
+                
         except Exception as e:
             logger.error(f"Error sending personal message: {e}")
             self.disconnect(websocket)
@@ -242,6 +290,71 @@ class ConnectionManager:
         for ws in disconnected:
             self.disconnect(ws)
     
+    async def handle_message_acknowledgment(self, message_id: str, websocket: WebSocket):
+        """
+        Handle acknowledgment of a message
+        
+        Args:
+            message_id: ID of the acknowledged message
+            websocket: WebSocket that sent the acknowledgment
+        """
+        if message_id in self.pending_messages:
+            self.pending_messages[message_id]["acknowledged"] = True
+            logger.debug(f"Message {message_id} acknowledged")
+        else:
+            logger.warning(f"Received acknowledgment for unknown message: {message_id}")
+    
+    async def handle_pong(self, websocket: WebSocket):
+        """
+        Handle pong response from client
+        
+        Args:
+            websocket: WebSocket that sent the pong
+        """
+        if websocket in self.connection_health:
+            self.connection_health[websocket]["pong_count"] += 1
+            self.connection_health[websocket]["missed_pongs"] = 0
+            self.connection_health[websocket]["last_activity"] = datetime.utcnow()
+            
+        if websocket in self.connection_metadata:
+            self.connection_metadata[websocket]["last_pong"] = datetime.utcnow()
+            
+        logger.debug(f"Pong received from user {self.connection_metadata.get(websocket, {}).get('user_id')}")
+    
+    async def cleanup_expired_messages(self):
+        """Clean up expired pending messages"""
+        now = datetime.utcnow()
+        expired_messages = []
+        
+        for message_id, message_info in self.pending_messages.items():
+            if (now - message_info["timestamp"]).total_seconds() > self.message_timeout:
+                expired_messages.append(message_id)
+        
+        for message_id in expired_messages:
+            logger.warning(f"Message {message_id} expired without acknowledgment")
+            del self.pending_messages[message_id]
+    
+    async def check_connection_health(self):
+        """Check health of all connections and disconnect unhealthy ones"""
+        now = datetime.utcnow()
+        unhealthy_connections = []
+        
+        for websocket, health in self.connection_health.items():
+            # Check if connection has been inactive for too long
+            inactive_time = (now - health["last_activity"]).total_seconds()
+            
+            # Check for missed pongs
+            if health["missed_pongs"] >= 3:
+                logger.warning(f"Connection has {health['missed_pongs']} missed pongs - marking as unhealthy")
+                unhealthy_connections.append(websocket)
+            elif inactive_time > 300:  # 5 minutes of inactivity
+                logger.warning(f"Connection inactive for {inactive_time} seconds - marking as unhealthy")
+                unhealthy_connections.append(websocket)
+        
+        # Disconnect unhealthy connections
+        for websocket in unhealthy_connections:
+            self.disconnect(websocket)
+
     def get_stats(self) -> dict:
         """Get connection statistics"""
         return {
@@ -251,6 +364,11 @@ class ConnectionManager:
             "connections_per_user": {
                 user_id: len(conns) 
                 for user_id, conns in self.active_connections.items()
+            },
+            "pending_messages": len(self.pending_messages),
+            "health_stats": {
+                "healthy_connections": len([h for h in self.connection_health.values() if h["missed_pongs"] < 3]),
+                "total_tracked": len(self.connection_health)
             }
         }
 

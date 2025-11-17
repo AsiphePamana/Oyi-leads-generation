@@ -99,7 +99,16 @@ async def websocket_endpoint(
                         # Handle different message types
                         if message_type == "pong":
                             # Client responded to ping
+                            await manager.handle_pong(websocket)
                             logger.debug(f"Received pong from user {user_id}")
+                        
+                        elif message_type == "ack":
+                            # Message acknowledgment
+                            message_id = message.get("message_id")
+                            if message_id:
+                                await manager.handle_message_acknowledgment(message_id, websocket)
+                            else:
+                                logger.warning("Received ack without message_id")
                         
                         elif message_type == "mark_read":
                             # Mark notification as read
@@ -225,10 +234,44 @@ async def ping_connections():
         except Exception as e:
             logger.error(f"Error pinging connections: {e}")
 
+# Background task for health monitoring
+async def health_monitor():
+    """Monitor connection health and clean up expired messages"""
+    while True:
+        await asyncio.sleep(60)  # Check every minute
+        try:
+            await manager.check_connection_health()
+            await manager.cleanup_expired_messages()
+        except Exception as e:
+            logger.error(f"Error in health monitor: {e}")
 
-# DISABLED: WebSocket replaced with simple polling on frontend
-# @router.on_event("startup")
-# async def startup_event():
-#     """Start background tasks"""
-#     asyncio.create_task(ping_connections())
-#     logger.info("WebSocket ping task started")
+# Background tasks
+_background_tasks = []
+
+async def start_background_tasks():
+    """Start all background tasks"""
+    global _background_tasks
+    
+    # Start ping task
+    ping_task = asyncio.create_task(ping_connections())
+    _background_tasks.append(ping_task)
+    
+    # Start health monitor
+    health_task = asyncio.create_task(health_monitor())
+    _background_tasks.append(health_task)
+    
+    logger.info("WebSocket background tasks started")
+
+async def stop_background_tasks():
+    """Stop all background tasks"""
+    global _background_tasks
+    
+    for task in _background_tasks:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+    
+    _background_tasks.clear()
+    logger.info("WebSocket background tasks stopped")
