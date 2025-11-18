@@ -50,19 +50,20 @@ def verify_token(token: str) -> Optional[str]:
     except JWTError:
         return None
 
-def get_current_user(
+def get_current_user_with_refresh(
+    response: Response,
     credentials: HTTPAuthorizationCredentials = Depends(security),
-    db: Session = Depends(get_db),
-    response: Response = None
+    db: Session = Depends(get_db)
 ) -> User:
-    """Get the current authenticated user with sliding session support.
+    """Get the current authenticated user with guaranteed token refresh.
     
-    On each API call, this function:
+    This function ALWAYS refreshes the token on each API call:
     1. Validates the current token
     2. Issues a new token with fresh 24-hour expiration
     3. Returns the new token in X-New-Token header
     
     This implements sliding session - user stays logged in as long as they're active.
+    Use this for all API endpoints to ensure consistent token refresh.
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -79,7 +80,42 @@ def get_current_user(
         raise credentials_exception
     
     # Sliding session: Issue new token with fresh 24-hour expiration
-    # Frontend should replace old token with this new one
+    new_token = create_access_token(
+        data={"sub": user.email},
+        expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+    
+    # Always add new token to response header
+    response.headers["X-New-Token"] = new_token
+    response.headers["Access-Control-Expose-Headers"] = "X-New-Token"
+    
+    return user
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db),
+    response: Response = None
+) -> User:
+    """Get the current authenticated user with optional token refresh.
+    
+    DEPRECATED: Use get_current_user_with_refresh instead for consistent token refresh.
+    This function is kept for backward compatibility but may not refresh tokens consistently.
+    """
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    
+    email = verify_token(credentials.credentials)
+    if email is None:
+        raise credentials_exception
+    
+    user = db.query(User).filter(User.email == email).first()
+    if user is None:
+        raise credentials_exception
+    
+    # Sliding session: Issue new token with fresh 24-hour expiration
     new_token = create_access_token(
         data={"sub": user.email},
         expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)

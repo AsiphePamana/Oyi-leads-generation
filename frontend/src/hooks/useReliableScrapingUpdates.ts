@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { useWebSocket, WebSocketNotification } from './useWebSocket';
 import { useScrapingJobState, ScrapingJob } from './useScrapingJobState';
 import { useAuth } from '../contexts/AuthContext';
+import { useSessionKeepalive } from './useSessionKeepalive';
 
 interface UseReliableScrapingUpdatesOptions {
   onJobComplete?: (job: ScrapingJob) => void;
@@ -26,6 +27,17 @@ export const useReliableScrapingUpdates = (options: UseReliableScrapingUpdatesOp
   
   const fallbackTimeoutRef = useRef<number | null>(null);
   const strategyRef = useRef<'websocket' | 'polling' | 'hybrid'>('websocket');
+
+  // Session keepalive during active scraping
+  const { startKeepalive, stopKeepalive, isKeepaliveActive } = useSessionKeepalive({
+    interval: 10 * 60 * 1000, // 10 minutes
+    onKeepaliveSuccess: () => {
+      console.log('[ReliableUpdates] ✅ Session extended during scraping');
+    },
+    onKeepaliveError: (error) => {
+      console.error('[ReliableUpdates] ❌ Session keepalive failed:', error);
+    }
+  });
 
   // WebSocket connection
   const {
@@ -95,6 +107,12 @@ export const useReliableScrapingUpdates = (options: UseReliableScrapingUpdatesOp
         onJobComplete(job);
       }
       removeJob(job.job_id);
+      
+      // Stop keepalive if no more active jobs
+      if (activeJobs.length <= 1 && isKeepaliveActive) {
+        console.log('[ReliableUpdates] 🛑 Stopping session keepalive - no more active jobs');
+        stopKeepalive();
+      }
     },
     onJobFailed: (job) => {
       console.log('[ReliableUpdates] Job failed via polling:', job);
@@ -102,6 +120,12 @@ export const useReliableScrapingUpdates = (options: UseReliableScrapingUpdatesOp
         onJobFailed(job);
       }
       removeJob(job.job_id);
+      
+      // Stop keepalive if no more active jobs
+      if (activeJobs.length <= 1 && isKeepaliveActive) {
+        console.log('[ReliableUpdates] 🛑 Stopping session keepalive - no more active jobs');
+        stopKeepalive();
+      }
     },
     enablePolling: connectionStrategy === 'polling' || connectionStrategy === 'hybrid'
   });
@@ -201,7 +225,13 @@ export const useReliableScrapingUpdates = (options: UseReliableScrapingUpdatesOp
       setConnectionStrategy('websocket');
       setLastWebSocketActivity(new Date());
     }
-  }, [addJob, wsConnected]);
+    
+    // Start session keepalive when tracking first job
+    if (!isKeepaliveActive) {
+      console.log('[ReliableUpdates] 🚀 Starting session keepalive for scraping job');
+      startKeepalive();
+    }
+  }, [addJob, wsConnected, isKeepaliveActive, startKeepalive]);
 
   return {
     // Connection status

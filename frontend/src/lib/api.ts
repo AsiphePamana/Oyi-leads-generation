@@ -86,7 +86,16 @@ api.interceptors.response.use(
     
     // Handle 401 Unauthorized - token expired
     if (error.response?.status === 401) {
-      console.log('[API] ❌ Session expired - redirecting to login');
+      console.log('[API] ❌ Session expired - triggering recovery flow');
+      
+      // Dispatch session expiration event for recovery handling
+      window.dispatchEvent(new CustomEvent('sessionExpired', {
+        detail: { 
+          error: error.response?.data,
+          url: error.config?.url,
+          timestamp: Date.now()
+        }
+      }));
       
       // Clear tokens
       localStorage.removeItem('token');

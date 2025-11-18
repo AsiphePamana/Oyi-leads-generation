@@ -3,7 +3,7 @@ Lead Scraping API v2
 Enhanced lead scraping with Google Places and enrichment
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks, WebSocket, WebSocketDisconnect, Response
 from sqlalchemy.orm import Session
 from typing import Optional
 from pydantic import BaseModel
@@ -11,7 +11,7 @@ import json
 import asyncio
 
 from app.core.database import get_db
-from app.core.permissions import get_current_user
+from app.core.security import get_current_user_with_refresh
 from app.models.user import User
 from app.models.organization import Organization
 from app.models.lead import Lead
@@ -69,8 +69,9 @@ class ScrapingStatusResponse(BaseModel):
 @router.post("/scraping/google-places")
 async def start_google_places_scraping(
     request: GooglePlacesScrapingRequest,
+    response: Response,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user_with_refresh)
 ):
     """
     Start Google Places scraping task
@@ -231,8 +232,9 @@ async def get_scraping_status(
 @router.post("/scraping/enrich-existing")
 async def enrich_existing_leads(
     limit: int = 50,
+    response: Response,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user_with_refresh)
 ):
     """
     Enrich existing leads that don't have emails
@@ -277,8 +279,9 @@ async def enrich_existing_leads(
 
 @router.get("/scraping/quota")
 async def get_scraping_quota(
+    response: Response,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user_with_refresh)
 ):
     """
     Get user's lead generation quota

@@ -79,7 +79,29 @@ services:
       dockerfile: Dockerfile
     container_name: oyi-celery-worker
     restart: unless-stopped
-    command: celery -A app.workers.celery_app worker --loglevel=info --queues=emails,campaigns,followups,scraping
+    command: celery -A app.workers.celery_app worker --loglevel=info --queues=emails,campaigns,followups --concurrency=4
+    env_file:
+      - .env.app
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-oyi_leads}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-changeme}@redis:6379/0
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      - postgres
+      - redis
+      - backend
+    networks:
+      - oyi-network
+
+  # Dedicated Celery Worker for Scraping (High Concurrency)
+  celery-worker-scraping:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: oyi-celery-worker-scraping
+    restart: unless-stopped
+    command: celery -A app.workers.celery_app worker --loglevel=info --queues=scraping --concurrency=6 --max-tasks-per-child=50
     env_file:
       - .env.app
     environment:

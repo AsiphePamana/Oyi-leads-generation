@@ -54,7 +54,7 @@ celery_app.conf.update(
         },
         # Scraping rate limits (prevent overwhelming external APIs)
         "app.workers.scraping_tasks.scrape_google_places_task": {
-            "rate_limit": "20/m"  # Max 20 scraping tasks per minute (supports 20 concurrent users)
+            "rate_limit": "60/m"  # Max 60 scraping tasks per minute (supports 60 concurrent users)
         },
         "app.workers.scraping_tasks.scrape_linkedin_profiles_task": {
             "rate_limit": "10/m"  # LinkedIn is more restrictive

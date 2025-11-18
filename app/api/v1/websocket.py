@@ -10,9 +10,11 @@ import json
 import redis.asyncio as aioredis
 
 from app.core.websocket_manager import manager
-from app.core.security import get_current_user
+from app.core.security import verify_token
 from app.core.config import settings
+from app.core.database import get_db
 from app.models.user import User
+from sqlalchemy.orm import Session
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -38,11 +40,41 @@ async def websocket_endpoint(
     
     # Authenticate user
     try:
-        # Accept connection with or without token (TODO: add proper validation in production)
+        # Validate token if provided
+        authenticated_user = None
         if token:
             logger.info(f"WebSocket connection WITH token: user_id={user_id}")
+            
+            # Verify JWT token
+            email = verify_token(token)
+            if not email:
+                logger.warning(f"Invalid token for WebSocket connection: user_id={user_id}")
+                await websocket.close(code=4001, reason="Invalid token")
+                return
+            
+            # Get user from database to verify they exist and match user_id
+            from app.core.database import SessionLocal
+            db = SessionLocal()
+            try:
+                authenticated_user = db.query(User).filter(User.email == email).first()
+                if not authenticated_user:
+                    logger.warning(f"User not found for email {email}")
+                    await websocket.close(code=4002, reason="User not found")
+                    return
+                
+                # Verify user_id matches the authenticated user
+                if authenticated_user.id != user_id:
+                    logger.warning(f"User ID mismatch: token user {authenticated_user.id} != requested {user_id}")
+                    await websocket.close(code=4003, reason="User ID mismatch")
+                    return
+                    
+                logger.info(f"WebSocket authenticated successfully: {authenticated_user.email}")
+            finally:
+                db.close()
         else:
             logger.warning(f"WebSocket connection WITHOUT token: user_id={user_id}")
+            # In production, you might want to reject connections without tokens
+            # For now, we'll allow it but log a warning
         
         # Connect to WebSocket
         await manager.connect(websocket, user_id)
@@ -121,6 +153,30 @@ async def websocket_endpoint(
                             channels = message.get("channels", [])
                             logger.debug(f"Subscribe to channels: {channels}")
                             # TODO: Implement channel subscription
+                        
+                        elif message_type == "token_refresh":
+                            # Handle token refresh request
+                            new_token = message.get("token")
+                            if new_token:
+                                # Verify the new token
+                                email = verify_token(new_token)
+                                if email and authenticated_user and authenticated_user.email == email:
+                                    logger.info(f"WebSocket token refreshed for user {user_id}")
+                                    # Send confirmation
+                                    await websocket.send_json({
+                                        "type": "token_refresh_ack",
+                                        "status": "success",
+                                        "message": "Token refreshed successfully"
+                                    })
+                                else:
+                                    logger.warning(f"Invalid token refresh attempt for user {user_id}")
+                                    await websocket.send_json({
+                                        "type": "token_refresh_ack",
+                                        "status": "error",
+                                        "message": "Invalid token"
+                                    })
+                            else:
+                                logger.warning(f"Token refresh without token for user {user_id}")
                         
                         else:
                             logger.warning(f"Unknown message type: {message_type}")
