@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     # Application
     APP_NAME: str = "Oyi Lead Generator"
     DEBUG: bool = False
+    LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
     
     # Database
     DATABASE_URL: str = os.getenv("DATABASE_URL", "postgresql://oyi_leads_user:OyiLeads2025!Secure@localhost:5432/oyi_leads_db")

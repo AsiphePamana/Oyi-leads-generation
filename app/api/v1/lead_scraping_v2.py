@@ -11,7 +11,7 @@ import json
 import asyncio
 
 from app.core.database import get_db
-from app.core.security import get_current_user_with_refresh
+from app.core.security import get_current_user_with_refresh, get_current_user
 from app.models.user import User
 from app.models.organization import Organization
 from app.models.lead import Lead
@@ -231,8 +231,8 @@ async def get_scraping_status(
 
 @router.post("/scraping/enrich-existing")
 async def enrich_existing_leads(
-    limit: int = 50,
     response: Response,
+    limit: int = 50,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user_with_refresh)
 ):

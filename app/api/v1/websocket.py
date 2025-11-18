@@ -10,7 +10,7 @@ import json
 import redis.asyncio as aioredis
 
 from app.core.websocket_manager import manager
-from app.core.security import verify_token
+from app.core.security import verify_token, get_current_user
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.user import User

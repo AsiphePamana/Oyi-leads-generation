@@ -1,0 +1,222 @@
+# Render Blueprint for OYI Lead Generator - FIXED VERSION
+# Multi-service deployment configuration
+
+# Databases are defined separately from services
+databases:
+  - name: oyi-postgres
+    databaseName: oyi_leads
+    user: oyi_user
+    plan: free  # Free tier - can upgrade to paid plan after deployment via dashboard
+    region: oregon
+    ipAllowList: []  # Allow all IPs
+
+services:
+  # Redis Cache
+  - type: redis
+    name: oyi-redis
+    plan: free  # Free tier
+    region: oregon
+    ipAllowList: []
+
+  # Backend API (FastAPI) - FIXED
+  - type: web
+    name: oyi-backend
+    env: docker
+    region: oregon
+    plan: starter  # $7/month - scale up as needed
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: oyi-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
+      # FIXED: Added missing Celery environment variables
+      - key: CELERY_BROKER_URL
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+        length: 64
+      - key: ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: 1440  # 24 hours - sliding session
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: false
+      - key: LOG_LEVEL
+        value: INFO
+      - key: ALLOWED_ORIGINS
+        value: https://oyidrive.sics.co.za,https://oyi-frontend-v2r6.onrender.com,https://oyi-frontend.onrender.com,http://localhost:5173,http://localhost:3000
+      - key: EMAIL_TRACKING_DOMAIN
+        value: yourdomain.com
+      - key: EMAIL_TRACKING_ENABLED
+        value: true
+      # System SMTP for verification emails (CONFIGURE IN RENDER DASHBOARD)
+      - key: SYSTEM_SMTP_HOST
+        sync: false  # Set in Render dashboard
+      - key: SYSTEM_SMTP_PORT
+        value: 587
+      - key: SYSTEM_SMTP_USERNAME
+        sync: false  # Set in Render dashboard
+      - key: SYSTEM_SMTP_PASSWORD
+        sync: false  # Set in Render dashboard (IMPORTANT: Keep this secret!)
+      - key: SYSTEM_SMTP_USE_TLS
+        value: true
+      - key: SYSTEM_SMTP_USE_SSL
+        value: false
+      # Playwright configuration
+      - key: PLAYWRIGHT_BROWSERS_PATH
+        value: /ms-playwright
+      - key: ENABLE_SCRAPING
+        value: true
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - app/**
+        - migrations/**
+        - alembic.ini
+        - requirements.txt
+        - Dockerfile
+        - start.sh
+
+  # Celery Worker - FIXED
+  - type: worker
+    name: oyi-celery-worker
+    env: docker
+    region: oregon
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # FIXED: Correct celery app path and queue names
+    dockerCommand: celery -A app.workers.celery_app worker --loglevel=info -Q emails,campaigns,followups,scraping --concurrency=1 --pool=solo --max-tasks-per-child=100
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: oyi-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
+      # FIXED: Added missing Celery environment variables
+      - key: CELERY_BROKER_URL
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
+      - key: SECRET_KEY
+        sync: false  # Use same as backend
+      - key: ENVIRONMENT
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      # Playwright configuration (for scraping tasks)
+      - key: PLAYWRIGHT_BROWSERS_PATH
+        value: /ms-playwright
+      - key: ENABLE_SCRAPING
+        value: true
+    autoDeploy: true
+
+  # Celery Beat (Scheduler) - FIXED
+  - type: worker
+    name: oyi-celery-beat
+    env: docker
+    region: oregon
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # FIXED: Correct celery app path
+    dockerCommand: celery -A app.workers.celery_app beat --loglevel=info
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: oyi-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
+      # FIXED: Added missing Celery environment variables
+      - key: CELERY_BROKER_URL
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
+      - key: SECRET_KEY
+        sync: false
+      - key: ENVIRONMENT
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+    autoDeploy: true
+
+  # Frontend (React + Nginx)
+  - type: web
+    name: oyi-frontend
+    env: docker
+    region: oregon
+    plan: starter
+    dockerfilePath: ./frontend/Dockerfile
+    dockerContext: ./frontend
+    healthCheckPath: /
+    # Docker build arguments (passed during build)
+    dockerBuildArgs:
+      VITE_API_URL: https://oyi-backend-v2r6.onrender.com
+      VITE_APP_NAME: OYI Lead Generator
+    envVars:
+      - key: NODE_ENV
+        value: production
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - frontend/**
+
+# Optional: Celery Flower (Monitoring) - FIXED
+#  - type: web
+#    name: oyi-flower
+#    env: docker
+#    region: oregon
+#    plan: starter
+#    dockerfilePath: ./Dockerfile
+#    dockerContext: .
+#    dockerCommand: celery -A app.workers.celery_app flower --port=5555
+#    envVars:
+#      - key: REDIS_URL
+#        fromService:
+#          name: oyi-redis
+#          type: redis
+#          property: connectionString
+#      - key: CELERY_BROKER_URL
+#        fromService:
+#          name: oyi-redis
+#          type: redis
+#          property: connectionString
+#    autoDeploy: false

@@ -191,7 +191,12 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "service": "oyi-backend"}
+    from datetime import datetime
+    return {
+        "status": "healthy", 
+        "service": "oyi-backend",
+        "timestamp": datetime.utcnow().isoformat() + "Z"
+    }
 
 @app.get("/favicon.ico", include_in_schema=False)
 async def favicon():

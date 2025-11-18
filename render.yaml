@@ -23,7 +23,7 @@ services:
     name: oyi-backend
     env: docker
     region: oregon
-    plan: starter  # $7/month - scale up as needed
+    plan: standard  # 2GB RAM plan
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
@@ -37,17 +37,29 @@ services:
           name: oyi-redis
           type: redis
           property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
       - key: SECRET_KEY
         generateValue: true
         length: 64
       - key: ALGORITHM
         value: HS256
       - key: ACCESS_TOKEN_EXPIRE_MINUTES
-        value: 30
+        value: 1440  # 24 hours - sliding session
       - key: ENVIRONMENT
         value: production
       - key: DEBUG
         value: false
+      - key: LOG_LEVEL
+        value: INFO
       - key: ALLOWED_ORIGINS
         value: https://oyidrive.sics.co.za,https://oyi-frontend-v2r6.onrender.com,https://oyi-frontend.onrender.com,http://localhost:5173,http://localhost:3000
       - key: EMAIL_TRACKING_DOMAIN
@@ -85,10 +97,10 @@ services:
     name: oyi-celery-worker
     env: docker
     region: oregon
-    plan: starter
+    plan: standard  # 2GB RAM plan
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    dockerCommand: celery -A app.core.celery_app worker --loglevel=info -Q campaigns,email,scraping,celery --concurrency=2 --pool=solo
+    dockerCommand: celery -A app.workers.celery_app worker --loglevel=info -Q emails,campaigns,followups,scraping --concurrency=4 --max-tasks-per-child=100
     envVars:
       - key: DATABASE_URL
         fromDatabase:
@@ -99,10 +111,22 @@ services:
           name: oyi-redis
           type: redis
           property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
       - key: SECRET_KEY
         sync: false  # Use same as backend
       - key: ENVIRONMENT
         value: production
+      - key: LOG_LEVEL
+        value: INFO
       # Playwright configuration (for scraping tasks)
       - key: PLAYWRIGHT_BROWSERS_PATH
         value: /ms-playwright
@@ -113,10 +137,10 @@ services:
     name: oyi-celery-beat
     env: docker
     region: oregon
-    plan: starter
+    plan: standard  # 2GB RAM plan
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    dockerCommand: celery -A app.core.celery_app beat --loglevel=info
+    dockerCommand: celery -A app.workers.celery_app beat --loglevel=info
     envVars:
       - key: DATABASE_URL
         fromDatabase:
@@ -127,10 +151,22 @@ services:
           name: oyi-redis
           type: redis
           property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          name: oyi-redis
+          type: redis
+          property: connectionString
       - key: SECRET_KEY
         sync: false
       - key: ENVIRONMENT
         value: production
+      - key: LOG_LEVEL
+        value: INFO
     autoDeploy: true
 
   # Frontend (React + Nginx)
@@ -138,7 +174,7 @@ services:
     name: oyi-frontend
     env: docker
     region: oregon
-    plan: starter
+    plan: standard  # 2GB RAM plan for better performance
     dockerfilePath: ./frontend/Dockerfile
     dockerContext: ./frontend
     healthCheckPath: /
