@@ -896,6 +896,19 @@ def scrape_google_places_task(
             f"(created: {total_leads_created}, updated: {total_leads_updated}, total scraped: {total_scraped})"
         )
         
+        # Prepare result object
+        result = {
+            "success": True,
+            "total_scraped": total_scraped,
+            "leads_created": total_leads_created,
+            "leads_updated": total_leads_updated,
+            "leads_with_emails": leads_with_emails,
+            "complete_leads": leads_with_emails,  # Leads with BOTH email AND phone
+            "batches_processed": batch_number,
+            "target_reached": leads_with_emails >= max_results,
+            "enriched": leads_with_emails  # For compatibility with frontend
+        }
+        
         # Final progress update
         final_percentage = min(int((leads_with_emails / max_results) * 100), 100)
         final_meta = {
@@ -907,23 +920,15 @@ def scrape_google_places_task(
         }
         self.update_state(state='PROGRESS', meta=final_meta)
         
-        # Publish final status to WebSocket clients
+        # Publish final status to WebSocket clients with FULL result data
         publish_progress(self.request.id, {
             **final_meta,
             'type': 'completed',
-            'task_id': self.request.id
+            'task_id': self.request.id,
+            'result': result  # Include full result object for accurate count display
         })
         
-        return {
-            "success": True,
-            "total_scraped": total_scraped,
-            "leads_created": total_leads_created,
-            "leads_updated": total_leads_updated,
-            "leads_with_emails": leads_with_emails,
-            "complete_leads": leads_with_emails,  # Leads with BOTH email AND phone
-            "batches_processed": batch_number,
-            "target_reached": leads_with_emails >= max_results
-        }
+        return result
         
     except Exception as e:
         logger.error(f"❌ Error in Google Places scraping: {str(e)}", exc_info=True)

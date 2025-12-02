@@ -47,9 +47,14 @@ celery_app.conf.beat_schedule = {
         'task': 'app.workers.email_automation_tasks.poll_email_responses',
         'schedule': crontab(minute='*/15'),  # Every 15 minutes
     },
-    # Check for follow-ups every 10 minutes
+    # Check for follow-ups every 10 minutes (OLD - checks EmailSend table)
     'check-pending-followups': {
         'task': 'app.workers.followup_tasks.check_pending_followups',
+        'schedule': crontab(minute='*/10'),  # Every 10 minutes
+    },
+    # Process scheduled follow-ups every 10 minutes (NEW - processes FollowUp table)
+    'process-scheduled-followups': {
+        'task': 'app.workers.followup_tasks.process_scheduled_followups',
         'schedule': crontab(minute='*/10'),  # Every 10 minutes
     },
     # Process scheduled campaigns every 5 minutes

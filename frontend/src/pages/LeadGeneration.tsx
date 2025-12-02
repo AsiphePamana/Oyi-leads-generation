@@ -243,11 +243,18 @@ export function LeadGeneration() {
         }
         else if (data.type === 'completed' || data.status === 'completed') {
           setProgress(100);
-          const leadsCount = data.current || 0;
-          setProgressMessage(`✅ Lead generation completed! Found ${leadsCount} complete leads.`);
           
-          // Show success toast
-          setToastMessage(`✅ Successfully generated ${leadsCount} leads!`);
+          // Use actual leads_created from result, with fallback to current
+          const leadsCreated = data.result?.leads_created || data.current || 0;
+          const enriched = data.result?.enriched || data.result?.leads_with_emails || leadsCreated;
+          
+          setProgressMessage(
+            `✅ Lead generation completed! Successfully generated ${leadsCreated} new leads ` +
+            `(${enriched} with emails). Redirecting to Campaigns page...`
+          );
+          
+          // Show success toast with accurate count
+          setToastMessage(`✅ Success! Generated ${leadsCreated} new leads with ${enriched} verified emails!`);
           setToastType('success');
           setShowToast(true);
           
