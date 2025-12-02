@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, ForeignKey, Enum as SQLEnum
+from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, ForeignKey, Enum as SQLEnum, JSON
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from enum import Enum
@@ -40,6 +40,9 @@ class EmailSend(Base):
     subject = Column(String(500), nullable=False)
     html_content = Column(Text)
     text_content = Column(Text)
+    
+    # Attachments (JSON array of attachment metadata from template)
+    attachments = Column(JSON)  # JSON: [{"filename": "doc.pdf", "path": "/uploads/...", "size": 12345, "content_type": "application/pdf"}]
     
     # Sending status and tracking
     status = Column(SQLEnum(EmailStatus), nullable=False, default=EmailStatus.PENDING)

@@ -9,7 +9,8 @@ import asyncio
 import json
 import redis.asyncio as aioredis
 
-from app.core.websocket_manager import manager
+# Import with keepalive extension
+from app.core.websocket_keepalive import manager
 from app.core.security import verify_token, get_current_user
 from app.core.config import settings
 from app.core.database import get_db
@@ -86,7 +87,7 @@ async def websocket_endpoint(
             "user_id": user_id
         })
         
-        logger.info(f"Connection established for user {user_id}, keeping alive...")
+        logger.info(f"Connection established for user {user_id}, keeping alive with enhanced keepalive...")
         
         # TEMPORARY: Skip Redis for now to test basic WebSocket
         # Create Redis subscriber for this user

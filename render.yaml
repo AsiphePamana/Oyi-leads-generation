@@ -27,7 +27,18 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
+    buildCommand: |
+      # Install system dependencies for enhanced email finding
+      apt-get update -y && apt-get install -y whois dnsutils
+      pip install dnspython python-whois cryptography
+      # Install Playwright and browsers
+      pip install playwright
+      python -m playwright install
     envVars:
+      - key: PYTHONUTF8
+        value: "1"
+      - key: NODE_OPTIONS
+        value: --max_old_space_size=512
       - key: DATABASE_URL
         fromDatabase:
           name: oyi-postgres
@@ -82,6 +93,17 @@ services:
       # Playwright configuration
       - key: PLAYWRIGHT_BROWSERS_PATH
         value: /ms-playwright
+      # Email finding enhancement configurations
+      - key: EMAIL_FINDING_ENHANCED
+        value: "true"
+      - key: WHOIS_MINING_ENABLED
+        value: "true"
+      - key: DNS_MINING_ENABLED
+        value: "true"
+      - key: SOCIAL_MEDIA_MINING_ENABLED
+        value: "true"
+      - key: DIRECTORY_MINING_ENABLED
+        value: "true"
     autoDeploy: true
     buildFilter:
       paths:
@@ -97,7 +119,7 @@ services:
     name: oyi-celery-worker
     env: docker
     region: oregon
-    plan: standard  # 2GB RAM plan
+    plan: standard  # 2GB RAM plan - increased for enhanced email finding
     dockerfilePath: ./Dockerfile
     dockerContext: .
     dockerCommand: celery -A app.workers.celery_app worker --loglevel=info -Q emails,campaigns,followups,scraping --concurrency=4 --max-tasks-per-child=100
@@ -130,6 +152,17 @@ services:
       # Playwright configuration (for scraping tasks)
       - key: PLAYWRIGHT_BROWSERS_PATH
         value: /ms-playwright
+      # Email finding enhancement configurations
+      - key: EMAIL_FINDING_ENHANCED
+        value: "true"
+      - key: WHOIS_MINING_ENABLED
+        value: "true"
+      - key: DNS_MINING_ENABLED
+        value: "true"
+      - key: SOCIAL_MEDIA_MINING_ENABLED
+        value: "true"
+      - key: DIRECTORY_MINING_ENABLED
+        value: "true"
     autoDeploy: true
 
   # Celery Beat (Scheduler)
@@ -167,6 +200,17 @@ services:
         value: production
       - key: LOG_LEVEL
         value: INFO
+      # Email finding enhancement configurations
+      - key: EMAIL_FINDING_ENHANCED
+        value: "true"
+      - key: WHOIS_MINING_ENABLED
+        value: "true"
+      - key: DNS_MINING_ENABLED
+        value: "true"
+      - key: SOCIAL_MEDIA_MINING_ENABLED
+        value: "true"
+      - key: DIRECTORY_MINING_ENABLED
+        value: "true"
     autoDeploy: true
 
   # Frontend (React + Nginx)

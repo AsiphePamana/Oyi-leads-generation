@@ -208,6 +208,12 @@ def start_campaign(self, campaign_id: int) -> Dict[str, Any]:
         
         logger.info(f"Campaign {campaign_id}: Status={campaign.status}, total_recipients={len(target_leads)}")
         
+        # Get attachments from template if available
+        attachments = None
+        if campaign.email_template_id and template and template.attachments:
+            attachments = template.attachments
+            logger.info(f"Campaign {campaign_id}: Template has {len(attachments)} attachment(s)")
+        
         # Create email send records
         email_sends = []
         for lead in target_leads:
@@ -219,6 +225,7 @@ def start_campaign(self, campaign_id: int) -> Dict[str, Any]:
                 subject=subject,
                 html_content=html_content,
                 text_content=text_content,
+                attachments=attachments,  # Copy attachments from template
                 status=EmailStatus.PENDING
             )
             db.add(email_send)

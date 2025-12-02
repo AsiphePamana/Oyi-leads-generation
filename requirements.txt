@@ -41,6 +41,11 @@ hunter==2.2.0
 geopy>=2.4.0
 apify-client>=2.2.0  # Apify platform client for Facebook/LinkedIn scraping
 
+# Enhanced Email Finding - FREE Methods
+dnspython>=2.4.0  # For DNS TXT and MX record mining
+python-whois>=0.7.3  # For WHOIS record mining
+cryptography>=41.0.0  # For SSL certificate parsing
+
 # Data Processing & File Processing
 pandas==2.2.3  # Python 3.13 compatible
 numpy>=1.26.0  # Python 3.13 compatible
@@ -62,3 +67,7 @@ pytest==7.4.0
 pytest-asyncio==0.21.1
 pytest-cov==4.1.0
 httpx==0.24.1
+
+# Enhanced Email Finding Tests
+socket==0.1.0  # For socket operations in WHOIS/DNS mining
+typing-extensions>=4.6.0  # Extended typing support

@@ -36,6 +36,7 @@ class Lead(Base):
     first_name = Column(String(100), nullable=False)
     last_name = Column(String(100), nullable=False)
     email = Column(String(255), nullable=True, index=True)  # Email is optional - phone is often enough!
+    email_source = Column(String(50), nullable=True)  # Source of the email (website, domain_pattern, directory_mining, social_media, whois_dns, multi_engine_search)
     phone = Column(String(20), nullable=True)
     company = Column(String(200), nullable=True)
     job_title = Column(String(150), nullable=True)
@@ -95,6 +96,9 @@ class Lead(Base):
     notes_history = relationship("LeadNote", back_populates="lead", cascade="all, delete-orphan")
     activities = relationship("LeadActivity", back_populates="lead", cascade="all, delete-orphan")
     
+    # Business Relationship
+    business = relationship("Business", back_populates="lead", uselist=False, cascade="all, delete-orphan")
+    
     # Email Campaign Relationships
     email_sends = relationship("EmailSend", back_populates="lead", cascade="all, delete-orphan")
     email_responses = relationship("EmailResponse", back_populates="lead", cascade="all, delete-orphan")
@@ -109,7 +113,7 @@ class Lead(Base):
     scores = relationship("LeadScore", back_populates="lead", cascade="all, delete-orphan")
     
     def __repr__(self):
-        return f"<Lead(id={self.id}, name='{self.first_name} {self.last_name}', email='{self.email}', status='{self.status}')>"
+        return f"<Lead(id={self.id}, name='{self.first_name} {self.last_name}', email='{self.email}', source='{self.email_source}', status='{self.status}')>"
     
     @property
     def full_name(self):
