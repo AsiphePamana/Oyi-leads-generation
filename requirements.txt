@@ -69,5 +69,5 @@ pytest-cov==4.1.0
 httpx==0.24.1
 
 # Enhanced Email Finding Tests
-socket==0.1.0  # For socket operations in WHOIS/DNS mining
+# socket is a built-in Python module - no need to install via pip
 typing-extensions>=4.6.0  # Extended typing support
