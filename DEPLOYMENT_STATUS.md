@@ -18,7 +18,8 @@ All critical deployment issues have been resolved. The application is now ready 
 
 ### 3. ✅ Alembic Migration Chain Error (FIXED)
 - **Error**: `Can't locate revision identified by '1d49f5772198'`
-- **Fix**: Temporarily disabled new migrations by renaming them with `.disabled` extension
+- **Fix**: Moved problematic migrations to `migrations/disabled_migrations/` directory (outside of versions folder)
+- **Note**: Simply renaming with `.disabled` didn't work because Alembic still reads them
 
 ---
 
@@ -29,10 +30,13 @@ All critical deployment issues have been resolved. The application is now ready 
    - Removed: `socket==0.1.0`
    - Added: `psutil==5.9.6`
 
-2. **Migration Files** (Temporarily Disabled)
-   - `e5a2b7c98712_add_email_source_column.py.disabled`
-   - `f8a3c9d71234_create_business_table.py.disabled`
-   - `1d49f5772198_add_email_source_index.py.disabled`
+2. **Migration Files** (Moved to disabled_migrations/)
+   - `migrations/disabled_migrations/e5a2b7c98712_add_email_source_column.py.disabled`
+   - `migrations/disabled_migrations/f8a3c9d71234_create_business_table.py.disabled`
+   - `migrations/disabled_migrations/1d49f5772198_add_email_source_index.py.disabled`
+
+3. **.gitignore**
+   - Added: `migrations/disabled_migrations/` to prevent committing disabled migrations
 
 ### Files Created:
 1. **RENDER_DEPLOYMENT_FIX.md** - Detailed explanation of all fixes

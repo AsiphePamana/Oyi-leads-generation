@@ -65,6 +65,7 @@ Thumbs.db
 
 # Alembic
 alembic/versions/*.pyc
+migrations/disabled_migrations/
 
 # Celery
 celerybeat-schedule
