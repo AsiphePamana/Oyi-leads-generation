@@ -1,3 +1,0 @@
-# Copy this to .env file
-DATABASE_URL=postgresql://postgres:Oyintando@33@localhost:5432/oyi_db
-SECRET_KEY=your-secret-key-change-this-in-production
