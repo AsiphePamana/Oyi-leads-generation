@@ -38,11 +38,6 @@ logs/
 .env.local
 .env.*.local
 
-# Frontend (for backend build)
-frontend/node_modules/
-frontend/dist/
-frontend/build/
-
 # Database files
 *.db
 *.sqlite

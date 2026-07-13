@@ -79,63 +79,23 @@ jobs:
           flags: backend
           name: backend-coverage
   
-  # Test Frontend
-  test-frontend:
-    runs-on: ubuntu-latest
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '18'
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-      
-      - name: Install dependencies
-        working-directory: ./frontend
-        run: npm ci
-      
-      - name: Run linting
-        working-directory: ./frontend
-        run: npm run lint
-      
-      - name: Run tests
-        working-directory: ./frontend
-        run: npm test -- --coverage
-      
-      - name: Build frontend
-        working-directory: ./frontend
-        run: npm run build
-      
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v3
-        with:
-          name: frontend-build
-          path: frontend/dist
-  
-  # Build and Push Docker Images
+  # Build and Push Docker Image
   build-and-push:
-    needs: [test-backend, test-frontend]
+    needs: [test-backend]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    
+
     permissions:
       contents: read
       packages: write
-    
+
     strategy:
       matrix:
         include:
           - context: .
             dockerfile: Dockerfile
             image: backend
-          - context: ./frontend
-            dockerfile: Dockerfile
-            image: frontend
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -201,17 +161,12 @@ jobs:
             --cluster oyi-production \
             --service oyi-backend \
             --force-new-deployment
-          
-          aws ecs update-service \
-            --cluster oyi-production \
-            --service oyi-frontend \
-            --force-new-deployment
-      
+
       - name: Wait for deployment
         run: |
           aws ecs wait services-stable \
             --cluster oyi-production \
-            --services oyi-backend oyi-frontend
+            --services oyi-backend
       
       - name: Run database migrations
         run: |

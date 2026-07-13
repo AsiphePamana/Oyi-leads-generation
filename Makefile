@@ -24,7 +24,6 @@ help:
 	@echo "Testing:"
 	@echo "  make test           - Run all tests"
 	@echo "  make test-backend   - Run backend tests"
-	@echo "  make test-frontend  - Run frontend tests"
 	@echo "  make coverage       - Generate coverage report"
 	@echo ""
 	@echo "Code Quality:"
@@ -46,7 +45,6 @@ build:
 up:
 	docker-compose up -d
 	@echo "Services started! Access:"
-	@echo "  Frontend: http://localhost"
 	@echo "  Backend API: http://localhost:8000"
 	@echo "  API Docs: http://localhost:8000/docs"
 	@echo "  Flower: http://localhost:5555"
@@ -68,9 +66,6 @@ logs-backend:
 
 logs-celery:
 	docker-compose logs -f celery-worker
-
-logs-frontend:
-	docker-compose logs -f frontend
 
 # Database migrations
 migrate:
@@ -109,9 +104,6 @@ test:
 test-backend:
 	docker-compose exec backend pytest tests/ -v --cov=app
 
-test-frontend:
-	cd frontend && npm test
-
 coverage:
 	docker-compose exec backend pytest tests/ -v --cov=app --cov-report=html
 	@echo "Coverage report generated in htmlcov/"
@@ -120,15 +112,12 @@ coverage:
 lint:
 	docker-compose exec backend flake8 app
 	docker-compose exec backend black --check app
-	cd frontend && npm run lint
 
 format:
 	docker-compose exec backend black app
-	cd frontend && npm run format
 
 security:
 	docker-compose exec backend bandit -r app
-	cd frontend && npm audit
 
 # Shell access
 shell:
@@ -136,9 +125,6 @@ shell:
 
 backend-shell:
 	docker-compose exec backend bash
-
-frontend-shell:
-	docker-compose exec frontend sh
 
 # Celery Flower
 flower:
@@ -166,7 +152,6 @@ deploy-prod:
 # Install dependencies
 install:
 	pip install -r requirements.txt
-	cd frontend && npm install
 
 # Create .env file
 env:
@@ -180,12 +165,11 @@ env:
 # Initialize project
 init: env build up migrate seed
 	@echo "Project initialized successfully!"
-	@echo "Access the application at http://localhost"
+	@echo "Access the API at http://localhost:8000"
 
 # Health check
 health:
 	@echo "Checking service health..."
 	@curl -f http://localhost:8000/health || echo "Backend: DOWN"
-	@curl -f http://localhost/health || echo "Frontend: DOWN"
 	@docker-compose exec redis redis-cli ping || echo "Redis: DOWN"
 	@docker-compose exec postgres pg_isready -U postgres || echo "PostgreSQL: DOWN"

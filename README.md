@@ -40,22 +40,16 @@ A powerful AI-driven lead generation and email campaign management system with c
 - **Email Verification**: Account verification system
 - **Permission System**: Granular access control
 
+This repository contains the **backend only**. The frontend is maintained in a separate repository.
+
 ## 🛠️ Tech Stack
 
-### Backend
-- **Framework**: FastAPI, Python 3.13+
+- **Framework**: FastAPI, Python 3.11+
 - **Database**: PostgreSQL with SQLAlchemy ORM
 - **Authentication**: JWT with bcrypt password hashing
 - **File Processing**: pandas, openpyxl, PyPDF2, pdfplumber
-- **Task Queue**: Celery with Redis (planned)
-- **AI Integration**: OpenAI GPT-4 / Anthropic Claude (planned)
-
-### Frontend
-- **Framework**: React 18 with JavaScript
-- **Styling**: Custom CSS with responsive design
-- **State Management**: React hooks and context
-- **HTTP Client**: Fetch API with custom service layer
-- **File Upload**: Drag & drop interface with progress tracking
+- **Task Queue**: Celery with Redis
+- **AI Integration**: OpenAI GPT-4
 
 ## 🚀 Quick Start
 
@@ -88,29 +82,13 @@ alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-### Frontend Setup
-
-1. **Navigate to frontend directory:**
-```bash
-cd frontend
-```
-
-2. **Install dependencies:**
-```bash
-npm install
-```
-
-3. **Start the development server:**
-```bash
-npm start
-```
-
 ### 🌐 Access the Application
 
-- **Frontend**: http://localhost:3000
 - **Backend API**: http://localhost:8000
 - **API Documentation**: http://localhost:8000/docs
 - **ReDoc**: http://localhost:8000/redoc
+
+For the frontend, see its own repository.
 
 ## API Documentation
 
@@ -121,59 +99,28 @@ Once running, visit:
 ## 📁 Project Structure
 
 ```
-oyi-leads-generation/
-├── 📁 backend/
-│   ├── app/
-│   │   ├── main.py              # FastAPI application entry point
-│   │   ├── core/                # Core functionality
-│   │   │   ├── config.py        # Configuration settings
-│   │   │   ├── database.py      # Database connection
-│   │   │   └── security.py      # Authentication & security
-│   │   ├── api/                 # API routes
-│   │   │   └── v1/              # API version 1
-│   │   │       ├── leads.py     # Lead management endpoints
-│   │   │       ├── import_leads.py # Multi-format import endpoints
-│   │   │       ├── lead_sources.py # Lead source management
-│   │   │       ├── lead_notes.py   # Notes and activities
-│   │   │       ├── auth.py      # Authentication endpoints
-│   │   │       ├── users.py     # User management
-│   │   │       ├── organizations.py # Organization management
-│   │   │       └── teams.py     # Team management
-│   │   ├── models/              # SQLAlchemy models
-│   │   │   ├── lead.py          # Lead model with relationships
-│   │   │   ├── lead_source.py   # Lead source model
-│   │   │   ├── lead_note.py     # Notes and activities models
-│   │   │   ├── user.py          # User model
-│   │   │   ├── organization.py  # Organization model
-│   │   │   └── team.py          # Team model
-│   │   ├── schemas/             # Pydantic schemas
-│   │   ├── services/            # Business logic
-│   │   │   ├── lead_service.py  # Lead management service
-│   │   │   ├── file_parser_service.py # Multi-format file parsing
-│   │   │   └── lead_source_service.py # Lead source service
-│   │   └── workers/             # Celery tasks (planned)
-│   ├── migrations/              # Alembic database migrations
-│   ├── requirements.txt         # Python dependencies
-│   └── alembic.ini             # Database migration config
-├── 📁 frontend/
-│   ├── public/                  # Static files
-│   ├── src/
-│   │   ├── components/          # React components
-│   │   │   └── leads/           # Lead management components
-│   │   │       ├── LeadForm.js  # Lead creation/editing form
-│   │   │       ├── LeadList.js  # Lead listing with filters
-│   │   │       ├── LeadDetails.js # Lead detail view
-│   │   │       └── ImportLeads.js # Multi-format import wizard
-│   │   ├── pages/               # Page components
-│   │   │   └── Leads.js         # Main leads page
-│   │   ├── services/            # API service layer
-│   │   │   └── leadService.js   # Lead API calls
-│   │   ├── App.js               # Main application component
-│   │   └── index.css            # Global styles
-│   ├── package.json             # Node.js dependencies
-│   └── README.md                # Frontend documentation
-└── README.md                    # This file
+oyi-leads-generation/ (backend)
+├── app/
+│   ├── main.py              # FastAPI application entry point
+│   ├── core/                # Core functionality
+│   │   ├── config.py        # Configuration settings
+│   │   ├── database.py      # Database connection
+│   │   └── security.py      # Authentication & security
+│   ├── api/                 # API routes
+│   ├── models/              # SQLAlchemy models
+│   ├── schemas/             # Pydantic schemas
+│   ├── services/            # Business logic
+│   └── workers/             # Celery tasks
+├── migrations/               # Alembic database migrations
+├── tests/                     # Pytest test suite
+├── requirements.txt          # Python dependencies
+├── alembic.ini               # Database migration config
+├── Dockerfile
+├── docker-compose.yml
+└── start.sh                  # Container entrypoint (migrations + uvicorn)
 ```
+
+The frontend lives in its own repository and is not part of this codebase.
 
 ## 🚧 Development Phases
 
