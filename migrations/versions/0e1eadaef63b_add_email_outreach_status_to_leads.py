@@ -90,10 +90,12 @@ def upgrade() -> None:
     op.create_index(op.f('ix_user_sessions_id'), 'user_sessions', ['id'], unique=False)
     op.create_index(op.f('ix_user_sessions_session_id'), 'user_sessions', ['session_id'], unique=True)
     op.create_index(op.f('ix_user_sessions_user_id'), 'user_sessions', ['user_id'], unique=False)
-    op.drop_table('subscriptions')
-    op.drop_table('api_keys')
-    op.drop_table('trial_requests')
-    op.drop_table('webhooks')
+    # These legacy tables may not exist on a fresh database (they predate the
+    # migration chain), so drop them only if present to keep the upgrade idempotent.
+    op.execute('DROP TABLE IF EXISTS subscriptions CASCADE')
+    op.execute('DROP TABLE IF EXISTS api_keys CASCADE')
+    op.execute('DROP TABLE IF EXISTS trial_requests CASCADE')
+    op.execute('DROP TABLE IF EXISTS webhooks CASCADE')
     op.add_column('leads', sa.Column('email_outreach_status', sa.Enum('NEW', 'PENDING', 'SENT', name='emailoutreachstatus'), nullable=False, server_default='NEW'))
     op.create_index(op.f('ix_leads_email_outreach_status'), 'leads', ['email_outreach_status'], unique=False)
     op.create_index(op.f('ix_verification_tokens_is_used'), 'verification_tokens', ['is_used'], unique=False)
