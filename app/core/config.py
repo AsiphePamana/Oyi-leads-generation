@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
     
     # Database
-    DATABASE_URL: str = os.getenv("DATABASE_URL", "postgresql://oyi_leads_user:OyiLeads2025!Secure@localhost:5432/oyi_leads_db")
+    DATABASE_URL: str = os.getenv("DATABASE_URL", "postgresql://user:password@localhost:5432/oyi_db")
     
     # Security
     SECRET_KEY: str = os.getenv("SECRET_KEY", "your-secret-key-change-this-in-production")
@@ -131,7 +131,7 @@ class Settings(BaseSettings):
     
     # Apify (for Google Maps, LinkedIn & Facebook scraping)
     # Facebook scraping now uses Apify exclusively
-    APIFY_API_KEY: str = os.getenv("APIFY_API_KEY", "apify_api_IyvFC8UzVIAaW3GJ3c1cHCMs1zRSkA37yaoT")
+    APIFY_API_KEY: str = os.getenv("APIFY_API_KEY", "")
     APIFY_API_KEY_SECONDARY: str = os.getenv("APIFY_API_KEY_SECONDARY", "")
     APIFY_GOOGLE_MAPS_ACTOR_ID: str = os.getenv("APIFY_GOOGLE_MAPS_ACTOR_ID", "nwua9Gu5YrADL7ZDj")
     # Working LinkedIn actor - Profile URL based scraper
