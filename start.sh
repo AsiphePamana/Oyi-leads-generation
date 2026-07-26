@@ -3,6 +3,12 @@ set -e
 
 echo " Starting OYI Backend..."
 
+# SQLAlchemy 1.4 dropped the bare "postgres" dialect name; some hosts
+# (e.g. Coolify's managed Postgres) still hand out postgres:// URLs.
+if [[ "$DATABASE_URL" == postgres://* ]]; then
+    export DATABASE_URL="postgresql://${DATABASE_URL#postgres://}"
+fi
+
 # Fix alembic version if needed (one-time fix for removed migrations)
 echo " Fixing database version if needed..."
 python fix_db_version.py || echo "⚠️  Version fix script failed, trying migrations anyway..."
