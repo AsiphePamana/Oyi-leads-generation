@@ -55,9 +55,10 @@ Dockerfile
 .DS_Store
 Thumbs.db
 
-# Scripts (except start.sh which is needed for migrations)
+# Scripts (except the entrypoint and healthcheck, which the image runs)
 *.sh
 !start.sh
+!healthcheck.sh
 deploy-*.sh
 
 # Deployment configs
