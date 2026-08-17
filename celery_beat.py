@@ -6,6 +6,15 @@ Usage:
     python celery_beat.py
 
 This script starts the Celery beat scheduler that runs periodic tasks.
+
+The schedule itself lives in app/workers/celery_app.py. This script used to
+declare a second, conflicting beat_schedule; whichever entrypoint you happened
+to start then decided which periodic tasks existed. Edit the schedule in the
+app, not here.
+
+Deployments use `start.sh` with PROCESS_TYPE=beat instead; this script is for
+running the scheduler locally. Run only one beat instance -- a second one
+double-fires every scheduled task.
 """
 
 import os
@@ -16,44 +25,7 @@ from pathlib import Path
 project_root = Path(__file__).parent
 sys.path.insert(0, str(project_root))
 
-from app.core.celery_app import celery_app
-
-# Configure periodic tasks
-celery_app.conf.beat_schedule = {
-    # Check for campaigns to start every minute
-    'schedule-campaigns': {
-        'task': 'app.workers.campaign_tasks.schedule_campaigns',
-        'schedule': 60.0,  # Every 60 seconds
-    },
-    
-    # Check campaign completion every 5 minutes
-    'check-campaign-completion': {
-        'task': 'app.workers.campaign_tasks.check_campaign_completion',
-        'schedule': 300.0,  # Every 5 minutes
-    },
-    
-    # Process email bounces every 10 minutes
-    'process-email-bounces': {
-        'task': 'app.workers.email_tasks.process_email_bounces',
-        'schedule': 600.0,  # Every 10 minutes
-    },
-    
-    # Clean up old email events daily at 2 AM
-    'cleanup-old-events': {
-        'task': 'app.workers.email_tasks.cleanup_old_email_events',
-        'schedule': 86400.0,  # Every 24 hours
-        'options': {'expires': 3600}  # Task expires after 1 hour
-    },
-    
-    # Test email configuration daily at 6 AM
-    'test-email-config': {
-        'task': 'app.workers.email_tasks.test_email_configuration',
-        'schedule': 86400.0,  # Every 24 hours
-        'options': {'expires': 1800}  # Task expires after 30 minutes
-    }
-}
-
-celery_app.conf.timezone = 'UTC'
+from app.workers.celery_app import celery_app
 
 if __name__ == "__main__":
     # Start Celery beat scheduler
@@ -61,6 +33,6 @@ if __name__ == "__main__":
         argv=[
             "beat",
             "--loglevel=info",
-            "--scheduler=celery.beat:PersistentScheduler"
+            "--scheduler=celery.beat:PersistentScheduler",
         ]
     )

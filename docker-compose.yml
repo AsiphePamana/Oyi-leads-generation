@@ -79,7 +79,9 @@ services:
       dockerfile: Dockerfile
     container_name: oyi-celery-worker
     restart: unless-stopped
-    command: celery -A app.workers.celery_app worker --loglevel=info --queues=emails,campaigns,followups --concurrency=4
+    # Queue names must match the routes in app/workers/celery_app.py.
+    # 'celery' is Celery's default queue, for anything unrouted.
+    command: celery -A app.workers.celery_app worker --loglevel=info --queues=emails,campaigns,followups,celery --concurrency=4
     env_file:
       - .env.app
     environment:

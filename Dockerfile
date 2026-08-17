@@ -64,6 +64,8 @@ RUN apt-get update && apt-get install -y \
     whois \
     dnsutils \
     openssl \
+    # procps provides pgrep, used by the beat role's healthcheck
+    procps \
     && rm -rf /var/lib/apt/lists/*
 
 # Set working directory
@@ -77,7 +79,7 @@ COPY --from=builder /usr/local/bin /usr/local/bin
 COPY . .
 
 # Make start script executable and create necessary directories
-RUN chmod +x /app/start.sh && \
+RUN chmod +x /app/start.sh /app/healthcheck.sh && \
     mkdir -p /app/logs /app/uploads && \
     chown -R appuser:appuser /app
 
@@ -100,9 +102,10 @@ USER appuser
 # Expose port
 EXPOSE 8000
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD ["curl", "-f", "http://localhost:8000/health"]
+# Health check. Role-aware: a worker or beat container has no HTTP endpoint,
+# so probing /health there would mark it unhealthy forever.
+HEALTHCHECK --interval=30s --timeout=15s --start-period=60s --retries=3 \
+    CMD ["/app/healthcheck.sh"]
 
 # Run the application with migrations
 # start.sh runs database migrations first, then starts uvicorn

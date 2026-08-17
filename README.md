@@ -90,6 +90,38 @@ uvicorn app.main:app --reload
 
 For the frontend, see its own repository.
 
+### ⚙️ Background Workers (required for email)
+
+Campaign sending is entirely asynchronous. The API only enqueues work: it
+writes the `EmailSend` rows and hands the batches to Celery. **With no worker
+running, campaigns sit at `running` forever and no email is ever sent** — the
+API returns success either way, so this failure is silent.
+
+Three roles run from the same image, selected by `PROCESS_TYPE` (see
+`start.sh`):
+
+| `PROCESS_TYPE` | Process | Needed for |
+|---|---|---|
+| `web` (default) | Uvicorn + `alembic upgrade head` | the API; the only role that migrates |
+| `worker` | Celery worker | actually sending queued email |
+| `beat` | Celery scheduler | scheduled campaigns, follow-ups, stats |
+
+Locally, `docker-compose up` starts all three. On a Dockerfile-based host
+(Coolify, Render, Railway), deploy the **same image three times** and set
+`PROCESS_TYPE` per service; every role needs the same `DATABASE_URL` and
+`REDIS_URL`. Run exactly one `beat` — a second instance double-fires every
+scheduled task.
+
+Queue names are defined once, in `app/workers/celery_app.py`. The worker's
+`--queues` list must match the routes there: a task routed to a queue nobody
+consumes is accepted by the broker and then waits forever, which is
+indistinguishable from a task that is merely slow. To check what a running
+worker actually consumes:
+
+```bash
+celery -A app.workers.celery_app inspect active_queues
+```
+
 ## API Documentation
 
 Once running, visit:
